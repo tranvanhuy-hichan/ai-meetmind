@@ -1,0 +1,91 @@
+"""Bound local Whisper utterances in the pinned Attendee checkout. Idempotent; fails on source drift."""
+from pathlib import Path
+import sys
+
+
+def patch(source: str) -> str:
+    if "# MeetMind local Whisper chunks" in source:
+        return source
+    size_method = "    def non_streaming_audio_utterance_size_limit(self):\n"
+    silence_method = "    def non_streaming_audio_silence_duration_limit(self):\n"
+    for anchor in (size_method, silence_method):
+        if source.count(anchor) != 1:
+            raise RuntimeError("Attendee source changed; review the Whisper chunk patch before starting bots")
+    source = source.replace(size_method, size_method + '''        # MeetMind local Whisper chunks: size is PCM bytes at the adapter's actual sample rate.
+        if os.getenv("MEETMIND_LOCAL_WHISPER") == "1" and self.get_recording_transcription_provider() == TranscriptionProviders.OPENAI:
+            seconds = max(1.0, min(30.0, float(os.getenv("WHISPER_CHUNK_SECONDS", "5"))))
+            return int(seconds * self.get_per_participant_audio_sample_rate() * 2)
+''')
+    return source.replace(silence_method, silence_method + '''        if os.getenv("MEETMIND_LOCAL_WHISPER") == "1" and self.get_recording_transcription_provider() == TranscriptionProviders.OPENAI:
+            return max(0.2, min(3.0, float(os.getenv("WHISPER_SILENCE_SECONDS", "0.8"))))
+''')
+
+
+def patch_provider(source: str) -> str:
+    before = '        transcription = {"transcript": result.get("text", "")}'
+    after = '        transcription = {"transcript": result.get("text", ""), "language": result.get("language", "")}'
+    if after in source:
+        return source
+    if source.count(before) != 1:
+        raise RuntimeError("Attendee provider changed; review the Whisper language patch")
+    return source.replace(before, after)
+
+
+def patch_streaming(source: str) -> str:
+    before = '        if self.should_capture_audio_chunks():\n            sinks.append('
+    after = ('        # MeetMind: raw streaming owns recognition; avoid running the batch provider twice.\n'
+             '        if self.should_capture_audio_chunks() and not (os.getenv("MEETMIND_WHISPER_STREAMING") == "1" and self.pipeline_configuration.websocket_stream_per_participant_audio):\n            sinks.append(')
+    if '# MeetMind: raw streaming owns recognition' not in source:
+        if source.count(before) != 1:
+            raise RuntimeError('Attendee audio routing changed')
+        source = source.replace(before, after)
+    anchor = '        self.websocket_client_manager.send_per_participant_audio(payload)'
+    if '# MeetMind: attach the platform speaker name' not in source:
+        if source.count(anchor) != 1:
+            raise RuntimeError('Attendee audio payload changed')
+        source = source.replace(anchor, '''        # MeetMind: attach the platform speaker name to raw audio.
+        participant = self.get_participant(speaker_id) or {}
+        payload["data"]["participant_name"] = participant.get("participant_full_name") or participant.get("full_name") or participant.get("name") or "Người nói"
+''' + anchor)
+    return source
+
+
+def patch_local_socket(source: str) -> str:
+    before = '                    if not audio_url.lower().startswith("wss://"):'
+    after = '''                    # MeetMind: permit plaintext only on the local Docker/loopback transport.
+                    from urllib.parse import urlparse
+                    local_socket = (os.getenv("MEETMIND_LOCAL_WHISPER") == "1" and
+                                    audio_url.startswith("ws://") and
+                                    urlparse(audio_url).hostname in {"host.docker.internal", "localhost", "127.0.0.1", "transcription"})
+                    if not audio_url.lower().startswith("wss://") and not local_socket:'''
+    if '# MeetMind: permit plaintext only' in source:
+        return source.replace('{"host.docker.internal", "localhost", "127.0.0.1"}',
+                              '{"host.docker.internal", "localhost", "127.0.0.1", "transcription"}')
+    if source.count(before) != 1:
+        raise RuntimeError('Attendee websocket validation changed')
+    return source.replace(before, after)
+
+
+def patch_socket_client(source: str) -> str:
+    before = '        if self.connection_state == self.CONNECTED:\n            self.send_queue.put(message)'
+    after = ('        # MeetMind: retain the first audio frames while the socket connects.\n'
+             '        if self.connection_state in [self.CONNECTED, self.CONNECTING] and self.send_queue.qsize() < 1000:\n'
+             '            self.send_queue.put(message)')
+    if '# MeetMind: retain the first audio frames' in source:
+        return source
+    if source.count(before) != 1:
+        raise RuntimeError('Attendee websocket send queue changed')
+    return source.replace(before, after)
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else "third_party/attendee")
+    files = [(root / "bots/bot_controller/bot_controller.py", lambda s: patch_streaming(patch(s))),
+             (root / "bots/tasks/process_utterance_task.py", patch_provider),
+             (root / "bots/serializers.py", patch_local_socket),
+             (root / "bots/bot_controller/bot_websocket_client.py", patch_socket_client)]
+    updates = [(path, transform(path.read_text())) for path, transform in files]
+    for path, result in updates:
+        if result != path.read_text():
+            path.write_text(result)
+    print("Attendee: local Whisper chunk limits and detected language ready")

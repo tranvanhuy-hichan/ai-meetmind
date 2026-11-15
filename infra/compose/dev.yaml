@@ -1,0 +1,24 @@
+# Source reload only; combine with compose.yaml and, when needed, host.yaml.
+services:
+  api:
+    environment:
+      PYTHONPATH: /workspace/apps/api/src
+    volumes:
+      - ./apps/api/src:/workspace/apps/api/src:ro
+    command: [python, -m, uvicorn, "meetmind.api.main:create_app", --factory, --host, 0.0.0.0, --port, "8000", --loop, asyncio, --reload, --reload-dir, /workspace/apps/api/src]
+  web:
+    build:
+      target: development
+    environment:
+      NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8000}
+      NEXT_TELEMETRY_DISABLED: "1"
+    read_only: false
+    volumes:
+      - ./apps/web/src:/app/src:ro
+      - ./apps/web/public:/app/public:ro
+  transcription:
+    environment:
+      PYTHONPATH: /workspace/services/transcription/src:/workspace/packages/speech/src
+    volumes:
+      - ./services/transcription/src:/workspace/services/transcription/src:ro
+      - ./packages/speech/src:/workspace/packages/speech/src:ro

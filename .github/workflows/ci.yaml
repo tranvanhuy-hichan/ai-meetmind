@@ -1,0 +1,56 @@
+name: CI
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {version: "0.11.33"}
+      - run: uv sync --locked --all-packages --extra postgres --extra whisper
+      - run: uv run --no-sync pytest -q
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci --prefix apps/web --no-audit --no-fund
+      - run: npm --prefix apps/web run typecheck
+      - run: npm --prefix apps/web run build
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: python3 scripts/bootstrap.py
+      - name: Validate both deployment modes
+        env:
+          MINIO_ACCESS_KEY: ci-minio
+          MINIO_SECRET_KEY: ci-minio-secret
+          DATABASE_URL: postgresql+asyncpg://ci:ci@localhost/ci
+        run: |
+          docker compose --env-file .env -f compose.yaml --profile ai config -q
+          docker compose --env-file .env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/api.Dockerfile
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/transcription.Dockerfile
+          cache-from: type=gha,scope=transcription
+          cache-to: type=gha,scope=transcription,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max

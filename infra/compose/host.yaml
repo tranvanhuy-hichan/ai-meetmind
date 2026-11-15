@@ -1,0 +1,20 @@
+# Compatibility for services bound to 127.0.0.1 on this Linux host.
+# Only the API uses host networking; web and transcription keep the runtime bridge.
+services:
+  api:
+    network_mode: host
+    networks: !reset []
+    ports: !reset []
+    environment:
+      MEETMIND_DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      ATTENDEE_URL: ${ATTENDEE_URL:-http://localhost:8010}
+      WHISPER_HEALTH_URL: ${WHISPER_HEALTH_URL:-http://localhost:8178/health}
+      WHISPER_WS_BASE_URL: ${WHISPER_WS_BASE_URL:-ws://host.docker.internal:8178}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://localhost:11434/v1}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-localhost:9000}
+  cloudflared:
+    network_mode: host
+    networks: !reset []
+  transcription:
+    # Attendee lives on another bridge and reaches this port through the host gateway in host mode.
+    ports: !override ["${WHISPER_BIND_ADDRESS:-0.0.0.0}:${WHISPER_PORT:-8178}:8178"]

@@ -1,0 +1,67 @@
+# Docker và triển khai
+
+## Các image
+
+| Image | Dockerfile | Nội dung runtime |
+|---|---|---|
+| `meetmind/api:local` | `infra/docker/api.Dockerfile` | API + dependencies khóa trong uv.lock + LibreOffice |
+| `meetmind/web:local` | `infra/docker/web.Dockerfile` | Next.js standalone + static/public; không mang source hoặc dev node_modules |
+| `meetmind/transcription:local` | `infra/docker/transcription.Dockerfile` | service phiên âm + speech engine; không cài API nghiệp vụ |
+| `meetmind/attendee:local` | Dockerfile upstream đã ghim | một image chung cho ba process Attendee |
+
+Python image dùng wheel không editable và venv cùng đường dẫn `/app/.venv` ở build/runtime để giữ đúng shebang. Build context ở root; `.dockerignore` loại secrets, vendor checkout, dữ liệu, venv và node_modules. Runtime dùng user không đặc quyền, healthcheck, graceful stop và log rotation. Web/phiên âm dùng root filesystem chỉ đọc với tmpfs riêng.
+
+## Hai chế độ mạng
+
+`compose.yaml` là cấu hình bridge chuẩn: API gọi `transcription` và `attendee` bằng DNS trên network `meetmind-runtime`. Attendee giữ database/Redis trong network riêng, và nối API/worker/scheduler vào runtime network để truyền audio. Network runtime là external network dùng chung giữa hai project, được `make network` tạo và không bị `compose down` của một project xóa. Các lệnh Make chạy dịch vụ đều bảo đảm network đã tồn tại.
+
+```bash
+make check DEPLOY_MODE=bridge
+make up DEPLOY_MODE=bridge
+```
+
+Bridge mode cần `DATABASE_URL` hoặc `DOCKER_DATABASE_URL` là địa chỉ Postgres mà container truy cập được; tương tự với `DOCKER_MINIO_ENDPOINT`/`MINIO_ENDPOINT` và `LLM_BASE_URL`. Một dịch vụ chỉ bind `127.0.0.1` trên host không tự truy cập được qua host gateway.
+
+Máy hiện tại dùng các dịch vụ host đã cài sẵn nên Make mặc định `DEPLOY_MODE=host`:
+
+```bash
+make up
+# Tương đương:
+docker compose --env-file .env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
+```
+
+Overlay host chỉ đưa API (và tunnel nếu bật) lên host network. Web và transcription vẫn chạy bridge. Transcription publish cổng 8178 trên host để worker ở project Attendee truy cập bằng `host.docker.internal`; token bắt buộc cho phiên âm và từng audio socket.
+
+## Cấu hình và profile
+
+- `config/api/docker.yaml`: template container, không chứa secret.
+- `config/api/runtime.yaml`: bản override local được tạo khi setup và mount `/config/api.yaml:ro`.
+- `config/api/local.yaml`: chạy API trực tiếp; `config/api/example.yaml`: các adapter tùy chọn.
+- `.env`: giá trị Compose/chung. `config/env/*.env`: override cho process chạy trực tiếp, không đi vào image.
+- Profile `ai`: dịch vụ transcription. Profile `tunnel`: cloudflared. `make up` tự bật tunnel khi đã có `CLOUDFLARE_TUNNEL_TOKEN`; có thể dùng riêng `make tunnel-start`, `make tunnel-stop`, `make tunnel-logs`. `make start` chỉ chạy API/web; `make whisper-start` bật AI.
+- `PUBLIC_API_BASE`: địa chỉ **trình duyệt** gọi API, gắn lúc build web. `MEETMIND_APP_URL`, `PUBLIC_API_URL` và CORS phải khớp hostname thực tế.
+
+Để source reload trong Docker: `make dev` (hoặc `make dev DEPLOY_MODE=bridge`). Overlay nằm ở `infra/compose/dev.yaml`, không làm thay đổi image runtime mặc định.
+
+## Dữ liệu và quyền
+
+Project Compose mặc định vẫn là `ai-meeting`. Volume API và cache model giữ tên `ai-meeting_backend-data`, `ai-meeting_whisper-models`; có thể chọn tên khác qua `API_DATA_VOLUME`, `WHISPER_MODELS_VOLUME`. Project/volume Postgres và Redis của Attendee vẫn là `meetmind-attendee_*`.
+
+`make start`/`make whisper-start` chạy một container init ngắn để sửa owner volume từ phiên bản root trước đây sang APP_UID/APP_GID (mặc định 1000). Các volume được khai báo external vì do bước init này tạo/quản lý, nên Compose không cảnh báo volume tạo từ ngoài. Đây chỉ là sửa owner trong named volume, không xóa nội dung hoặc mount thư mục host. Các container ứng dụng vẫn chạy không đặc quyền. Không dùng `down -v` trong các lệnh thông thường.
+
+Postgres, MinIO và Ollama là dịch vụ ngoài stack ứng dụng; refactor này không dựng database mới, di chuyển database hay reset bucket. `.local/api` dành cho chạy trực tiếp, không phải named volume Docker.
+
+## Vận hành
+
+```bash
+make check
+make logs
+make ps
+make status
+make restart
+make down
+```
+
+Đổi biến môi trường thì cần tạo lại container; `make restart` thực hiện việc đó cho API. Cấu hình tunnel hiện tại trên máy trỏ về `localhost:8000` nên dùng host overlay; bridge mode cần sửa origin tunnel thành địa chỉ mà container tunnel thấy, chẳng hạn `http://api:8000`.
+
+Kiến trúc ứng dụng hiện dùng event bus/presence trong process. Chạy một API worker; chưa nhân bản API cho đến khi thay bus và state bằng hạ tầng dùng chung.

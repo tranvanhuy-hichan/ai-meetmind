@@ -1,0 +1,11 @@
+# Local Whisper process, or API/AI services reached through this Linux host.
+services:
+  attendee-app-local:
+    environment:
+      OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://host.docker.internal:8178/v1}
+  attendee-worker-local:
+    environment:
+      OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://host.docker.internal:8178/v1}
+  attendee-scheduler-local:
+    environment:
+      OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://host.docker.internal:8178/v1}

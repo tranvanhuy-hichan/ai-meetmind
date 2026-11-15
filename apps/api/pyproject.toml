@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meetmind-api"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi", "uvicorn", "websockets", "sqlalchemy[asyncio]", "aiosqlite",
+  "pydantic-settings", "pyjwt", "python-multipart", "httpx", "python-docx",
+  "pypdf", "pyyaml", "minio", "google-auth", "requests",
+]
+
+[project.optional-dependencies]
+whisper = ["meetmind-speech"]
+postgres = ["asyncpg"]
+mysql = ["aiomysql", "cryptography"]
+
+[tool.uv.sources]
+meetmind-speech = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["meetmind*"]
+
+[tool.setuptools.package-data]
+meetmind = ["prompts/*.md"]

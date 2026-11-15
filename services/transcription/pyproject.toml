@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meetmind-transcription"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["meetmind-speech", "fastapi", "uvicorn", "pydantic-settings", "python-multipart", "websockets"]
+
+[tool.uv.sources]
+meetmind-speech = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]

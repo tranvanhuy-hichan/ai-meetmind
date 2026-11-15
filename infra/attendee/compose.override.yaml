@@ -1,0 +1,36 @@
+# Applied to the pinned upstream compose file; upstream source remains isolated in third_party/.
+services:
+  attendee-app-local:
+    image: meetmind/attendee:local
+    environment:
+      MEETMIND_LOCAL_WHISPER: "1"
+      OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://transcription:8178/v1}
+      OPENAI_MODEL_NAME: local-whisper
+    ports: !override ["${BIND_ADDRESS:-127.0.0.1}:8010:8000"]
+    extra_hosts: [host.docker.internal:host-gateway]
+    networks:
+      attendee_network: {}
+      meetmind_runtime:
+        aliases: [attendee]
+  attendee-worker-local:
+    image: meetmind/attendee:local
+    environment:
+      OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://transcription:8178/v1}
+      OPENAI_MODEL_NAME: local-whisper
+      MEETMIND_LOCAL_WHISPER: "1"
+      MEETMIND_WHISPER_STREAMING: "1"
+      WHISPER_CHUNK_SECONDS: ${WHISPER_CHUNK_SECONDS:-5}
+      WHISPER_SILENCE_SECONDS: ${WHISPER_SILENCE_SECONDS:-0.6}
+    extra_hosts: [host.docker.internal:host-gateway]
+    networks: [attendee_network, meetmind_runtime]
+  attendee-scheduler-local:
+    image: meetmind/attendee:local
+    environment:
+      OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://transcription:8178/v1}
+      OPENAI_MODEL_NAME: local-whisper
+    extra_hosts: [host.docker.internal:host-gateway]
+    networks: [attendee_network, meetmind_runtime]
+networks:
+  meetmind_runtime:
+    name: ${MEETMIND_NETWORK_NAME:-meetmind-runtime}
+    external: true

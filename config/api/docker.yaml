@@ -1,0 +1,27 @@
+# Container template; copy to runtime.yaml for deployment-specific overrides.
+bot:
+  adapter: ${BOT_ADAPTER:-attendee}
+  base_url: ${ATTENDEE_URL:-http://attendee:8000}
+  api_key: ${ATTENDEE_API_KEY:-}
+  transcript_source: whisper
+  whisper_health_url: ${WHISPER_HEALTH_URL:-http://transcription:8178/health}
+  whisper_api_key: ${WHISPER_API_KEY:-}
+  whisper_ws_base_url: ${WHISPER_WS_BASE_URL:-ws://transcription:8178}
+asr:
+  adapter: none
+llm:
+  adapter: openai_compat
+  base_url: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  realtime_model: ${OLLAMA_MODEL:-qwen2.5:3b}
+  report_model: ${OLLAMA_MODEL:-qwen2.5:3b}
+  timeout_s: 180
+translator:
+  adapter: llm
+storage:
+  adapter: minio
+  endpoint: ${MINIO_ENDPOINT:-host.docker.internal:9000}
+  access_key: ${MINIO_ACCESS_KEY}
+  secret_key: ${MINIO_SECRET_KEY}
+  bucket: ${MINIO_BUCKET:-meetmind}
+email:
+  adapter: console
