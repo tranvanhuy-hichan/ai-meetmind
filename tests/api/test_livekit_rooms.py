@@ -82,6 +82,23 @@ def test_no_pass_for_a_meeting_on_another_platform(client):
     assert client.post(f"/api/meetings/{meeting['id']}/video-token", headers=owner.headers).status_code == 400
 
 
+def test_room_modes_are_kept_for_livekit_and_an_audio_only_pass_has_no_camera(client):
+    owner = Session(client, "a@x.vn", "Lan")
+    org = client.post("/api/orgs", json={"name": "Nhóm"}, headers=owner.headers).json()["id"]
+    body = {"org_id": org, "title": "Họp", "audio_only": True, "push_to_talk": True}
+
+    def create(platform):
+        return client.post("/api/meetings", json={**body, "platform": platform}, headers=owner.headers).json()
+
+    meeting = create("livekit")
+    assert meeting["audio_only"] and meeting["push_to_talk"]
+    issued = client.post(f"/api/meetings/{meeting['id']}/video-token", headers=owner.headers).json()
+    sources = jwt.decode(issued["token"], SECRET, algorithms=["HS256"])["video"]["canPublishSources"]
+    assert "microphone" in sources and "camera" not in sources
+    other = create("zoom")
+    assert not other["audio_only"] and not other["push_to_talk"]
+
+
 def test_livekit_link_is_recognised():
     assert detect_platform(livekit_link("m1")) == "livekit"
 

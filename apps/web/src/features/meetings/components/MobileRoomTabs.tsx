@@ -1,8 +1,14 @@
 "use client";
 
+import { IconChat, IconDoc, IconFile, IconPlay, IconPoll, IconTranscript, IconUsers, IconVideo } from "@/components/ui/Icons";
 import type { SideTab, StageTab } from "@/features/meetings/roomView";
 
 export type MobileTab = SideTab | StageTab;
+
+const ICONS: Partial<Record<MobileTab, typeof IconDoc>> = {
+  video: IconVideo, minutes: IconFile, recordings: IconPlay, docs: IconDoc,
+  transcript: IconTranscript, chat: IconChat, polls: IconPoll, people: IconUsers,
+};
 
 interface Props {
   tab: MobileTab;
@@ -28,18 +34,22 @@ export function MobileRoomTabs({ tab, stageTabs, hasPollPanel, unreadCount, onTa
 
   return (
     <div className="mobile-room-tab-bar" role="tablist">
-      {tabs.map((item) => (
-        <button
-          key={item.id}
-          role="tab"
-          aria-selected={tab === item.id}
-          className={`mobile-rtab ${tab === item.id ? "active" : ""}`}
-          onClick={() => onTab(item.id)}
-        >
-          {item.label}
-          {!!item.badge && <span className="unread num">{item.badge}</span>}
-        </button>
-      ))}
+      {tabs.map((item) => {
+        const Icon = ICONS[item.id];
+        return (
+          <button
+            key={item.id}
+            role="tab"
+            aria-selected={tab === item.id}
+            className={`mobile-rtab ${tab === item.id ? "active" : ""}`}
+            onClick={() => onTab(item.id)}
+          >
+            {Icon && <Icon size={19} />}
+            <span>{item.label}</span>
+            {!!item.badge && <span className="unread num">{item.badge}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

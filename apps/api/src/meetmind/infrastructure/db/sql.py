@@ -6,7 +6,7 @@ from dataclasses import fields
 from datetime import datetime, timezone
 from typing import Any, TypeVar
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, inspect, select, text, true, update
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, false, inspect, select, text, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -82,6 +82,8 @@ class MeetingRow(Base):
     meet_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     platform: Mapped[str] = mapped_column(String(12), default="meet", server_default="meet")
     invite_only: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    audio_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    push_to_talk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     zoom_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
     zoom_zak: Mapped[str | None] = mapped_column(Text, nullable=True)
     zoom_zak_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -167,6 +169,9 @@ def _add_missing_columns(conn) -> None:
     if "invite_only" not in have:
         # meetings made before the choice existed stay closed to the rest of the organization
         conn.execute(text("ALTER TABLE meetings ADD COLUMN invite_only BOOLEAN NOT NULL DEFAULT TRUE"))
+    for column in ("audio_only", "push_to_talk"):
+        if column not in have:
+            conn.execute(text(f"ALTER TABLE meetings ADD COLUMN {column} BOOLEAN NOT NULL DEFAULT FALSE"))
     if "zoom_password" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_password VARCHAR(64)"))
     if "zoom_zak" not in have:
@@ -363,6 +368,8 @@ class SqlRepository:
         scheduled_at,
         platform: str = "meet",
         invite_only: bool = True,
+        audio_only: bool = False,
+        push_to_talk: bool = False,
     ) -> m.Meeting:
         row = await self._add(
             MeetingRow(
@@ -373,6 +380,8 @@ class SqlRepository:
                 meet_url=meet_url,
                 platform=platform,
                 invite_only=invite_only,
+                audio_only=audio_only,
+                push_to_talk=push_to_talk,
                 scheduled_at=scheduled_at,
                 invite_code=secrets.token_hex(4).upper(),
             )

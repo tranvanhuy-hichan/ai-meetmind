@@ -26,6 +26,8 @@ class CreateBody(BaseModel):
     platform: str | None = None
     scheduled_at: datetime | None = None
     invite_only: bool = True
+    audio_only: bool = False
+    push_to_talk: bool = False
 
 
 class JoinBody(BaseModel):
@@ -64,6 +66,8 @@ def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None
         "meet_url": meeting.meet_url if role else None,
         "platform": meeting.platform,
         "invite_only": meeting.invite_only,
+        "audio_only": meeting.audio_only,
+        "push_to_talk": meeting.push_to_talk,
         "invite_code": meeting.invite_code if can_manage else None,
         "scheduled_at": meeting.scheduled_at,
         "started_at": meeting.started_at,
@@ -109,7 +113,8 @@ async def overview(user: User = Depends(current_user), c: Container = Depends(ge
 @router.post("")
 async def create_meeting(body: CreateBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
     meeting = await c.meetings.create(
-        user.id, body.org_id, body.title, body.meet_url, body.scheduled_at, body.platform, body.invite_only
+        user.id, body.org_id, body.title, body.meet_url, body.scheduled_at, body.platform, body.invite_only,
+        audio_only=body.audio_only, push_to_talk=body.push_to_talk,
     )
     return meeting_view(meeting, "host")
 

@@ -8,6 +8,7 @@ import {
   Pause,
   RotateCcw,
   RotateCw,
+  CircleDot,
   Plus,
   Minus,
   X,
@@ -59,6 +60,7 @@ export {
   FileText,
   Upload,
   Download,
+  CircleDot,
   Plus,
   Minus,
   X,
@@ -145,6 +147,7 @@ export const IconPoll = wrapIcon(ChartColumn);
 export const IconExpand = wrapIcon(Maximize2);
 export const IconSend = wrapIcon(SendHorizontal);
 export const IconMic = wrapIcon(Mic);
+export const IconRecord = wrapIcon(CircleDot);
 export const IconMicOff = wrapIcon(MicOff);
 export const IconVideoOff = wrapIcon(VideoOff);
 export const IconScreenShare = wrapIcon(ScreenShare);

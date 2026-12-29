@@ -15,6 +15,8 @@ export interface Call {
   title: string;
   pass: VideoPass;
   media: MediaChoice;
+  audioOnly: boolean;
+  pushToTalk: boolean;
 }
 
 interface CallState {

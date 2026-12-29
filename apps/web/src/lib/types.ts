@@ -66,6 +66,10 @@ export interface MeetingSummary {
   ended_at: string | null;
   created_at: string | null;
   invite_only: boolean;
+  /** LiveKit only: no cameras. */
+  audio_only: boolean;
+  /** LiveKit only: a microphone is open while its button is held. */
+  push_to_talk: boolean;
   /** Recording, or a LiveKit room with people inside. */
   is_live: boolean;
   /** Where a search found its words, when not in the title. */

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  IconArrowLeft, IconBot, IconCaption, IconChat, IconExternal, IconMic, IconPoll, IconStop, IconTranscript, IconUsers,
+  IconArrowLeft, IconBot, IconCaption, IconChat, IconExternal, IconMic, IconRecord, IconPoll, IconStop, IconTranscript, IconUsers,
 } from "@/components/ui/Icons";
 import { RoomClock } from "@/features/meetings/components/RoomClock";
 import type { SideTab, StageTab } from "@/features/meetings/roomView";
@@ -101,7 +101,7 @@ export function HostControls(props: Props) {
     <>
       {props.canManage && status === "live" && meeting.platform === "livekit" && (
         <button className={`btn sm record-toggle ${isRecording ? "on" : ""}`} aria-label={isRecording ? "Dừng ghi âm" : "Ghi âm"} disabled={props.busy} onClick={props.onToggleRecording}>
-          <IconMic size={16} /><span>{isRecording ? "Dừng ghi âm" : "Ghi âm"}</span>
+          <IconRecord size={16} /><span>{isRecording ? "Dừng ghi âm" : "Ghi âm"}</span>
         </button>
       )}
       <HostAction {...props} />

@@ -29,5 +29,5 @@ class VideoRoomService:
         meeting = await self._access.open_meeting(meeting_id)
         if meeting.platform != LIVEKIT:
             raise Invalid("Phiên họp này không dùng phòng LiveKit")
-        token = self._rooms.issue_token(livekit_room(meeting_id), user.id, user.name)
+        token = self._rooms.issue_token(livekit_room(meeting_id), user.id, user.name, audio_only=meeting.audio_only)
         return VideoPass(self._rooms.url, token)

@@ -16,10 +16,12 @@ class LiveKitRooms:
         self._secret = api_secret
         self._token_ttl = timedelta(seconds=token_ttl_s)
 
-    def issue_token(self, room: str, identity: str, name: str) -> str:
+    def issue_token(self, room: str, identity: str, name: str, audio_only: bool = False) -> str:
         grants = api.VideoGrants(
             room_join=True, room=room, can_publish=True, can_subscribe=True, can_publish_data=False
         )
+        if audio_only:
+            grants.can_publish_sources = ["microphone", "screen_share", "screen_share_audio"]
         return self._sign(identity, name, grants)
 
     def issue_bot_token(self, room: str) -> str:

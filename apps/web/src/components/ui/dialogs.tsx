@@ -1,5 +1,6 @@
 "use client";
 
+import { ChoicePills } from "@/components/ui/ChoicePills";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { fromLocalInput, ScheduleField } from "@/features/meetings/components/ScheduleField";
@@ -27,6 +28,8 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
   const [makeRoom, setMakeRoom] = useState(true);
   const [time, setTime] = useState("");
   const [isInviteOnly, setIsInviteOnly] = useState(false);
+  const [isAudioOnly, setIsAudioOnly] = useState(false);
+  const [isPushToTalk, setIsPushToTalk] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const platforms: Platform[] = meetRooms.livekit ? ["meet", "zoom", "livekit"] : ["meet", "zoom"];
@@ -38,7 +41,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
     setBusy(true);
     setError("");
     try {
-      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly, scheduled_at: fromLocalInput(time) });
+      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly, audio_only: isAudioOnly, push_to_talk: isPushToTalk, scheduled_at: fromLocalInput(time) });
       if (wantRoom) {
         try {
           window.location.href = (await api.createMeetRoom(meeting.id)).authorize_url; // Google or Zoom asks once, then sends the user back to the room
@@ -80,27 +83,32 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
       </div>
       <div className="field">
         <label>Nền tảng họp</label>
-        <div className="choice-grid" role="radiogroup" aria-label="Nền tảng họp">
-          {platforms.map((p) => (
-            <label key={p} className="choice">
-              <input type="radio" name="platform" checked={platform === p} onChange={() => { setPlatform(p); setUrl(""); }} />
-              {PLATFORM_LABEL[p]}
-            </label>
-          ))}
-        </div>
+        <ChoicePills
+          label="Nền tảng họp"
+          value={platform}
+          choices={platforms.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))}
+          onChange={(p) => { setPlatform(p); setUrl(""); }}
+        />
       </div>
       {needsLink ? (
         <LinkField platform={platform} url={url} onUrl={setUrl} canMakeRoom={canMakeRoom} makeRoom={makeRoom} onMakeRoom={setMakeRoom} />
       ) : (
-        <p className="muted small" style={{ margin: 0 }}>Họp ngay trong MeetMind, không cần link hay tài khoản khác.</p>
+        <>
+          <div className="field">
+            <label>Hình ảnh</label>
+            <ChoicePills label="Hình ảnh" value={isAudioOnly} onChange={setIsAudioOnly} choices={[{ value: false, label: "Có camera" }, { value: true, label: "Chỉ âm thanh" }]} />
+          </div>
+          <div className="field">
+            <label>Micro</label>
+            <ChoicePills label="Micro" value={isPushToTalk} onChange={setIsPushToTalk} choices={[{ value: false, label: "Nói tự do" }, { value: true, label: "Nhấn để nói" }]} />
+            {isPushToTalk && <span className="muted small">Micro chỉ mở khi giữ nút nói, hợp với nhiều người ngồi chung một phòng.</span>}
+          </div>
+        </>
       )}
       <ScheduleField id="s" label="Giờ hẹn (để trống nếu họp ngay)" value={time} onChange={setTime} />
       <div className="field">
         <label>Ai vào được</label>
-        <label className="row small" style={{ gap: 8 }}>
-          <input type="checkbox" checked={isInviteOnly} onChange={(e) => setIsInviteOnly(e.target.checked)} />
-          Chỉ người được mời
-        </label>
+        <ChoicePills label="Ai vào được" value={isInviteOnly} onChange={setIsInviteOnly} choices={[{ value: false, label: "Cả tổ chức" }, { value: true, label: "Người được mời" }]} />
         <span className="muted small">
           {isInviteOnly
             ? "Người khác trong tổ chức không thấy phiên này. Mời họ bằng email hoặc mã tham gia."
@@ -128,10 +136,16 @@ function LinkField({ platform, url, onUrl, canMakeRoom, makeRoom, onMakeRoom }: 
       <label htmlFor="u">Link {PLATFORM_LABEL[platform]}</label>
       <input id="u" className="input" placeholder={platform === "zoom" ? "https://zoom.us/j/123456789" : "https://meet.google.com/abc-defg-hij"} value={url} onChange={(e) => onUrl(e.target.value)} />
       {canMakeRoom ? (
-        <label className="row small" style={{ gap: 8 }}>
-          <input type="checkbox" checked={makeRoom} disabled={!!url.trim()} onChange={(e) => onMakeRoom(e.target.checked)} />
-          Để MeetMind tạo {platform === "zoom" ? "cuộc họp Zoom" : "phòng Google Meet"} cho tôi ({platform === "zoom" ? "Zoom" : "Google"} sẽ hỏi quyền một lần)
-        </label>
+        <>
+          <ChoicePills
+            label="Cách tạo phòng"
+            value={makeRoom && !url.trim()}
+            disabled={!!url.trim()}
+            onChange={onMakeRoom}
+            choices={[{ value: true, label: "Tạo giúp tôi" }, { value: false, label: "Dán link sau" }]}
+          />
+          {makeRoom && !url.trim() && <span className="muted small">{platform === "zoom" ? "Zoom" : "Google"} sẽ hỏi quyền một lần để MeetMind tạo phòng.</span>}
+        </>
       ) : platform === "zoom" ? (
         <span className="muted small">
           Tạo cuộc họp trong Zoom rồi dán link mời vào đây. Có thể bổ sung sau; cần có link trước khi gọi bot vào họp.

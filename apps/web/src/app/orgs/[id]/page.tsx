@@ -129,7 +129,7 @@ function OrgView({ id }: { id: string }) {
             </div>
           </div>
 
-          <div className="page-tabs" role="tablist">
+          <div className="page-tabs spread" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => goTab(t.id)}>
                 {t.label}

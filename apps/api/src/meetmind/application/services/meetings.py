@@ -66,6 +66,8 @@ class MeetingService:
         scheduled_at: datetime | None,
         platform: str | None = None,
         invite_only: bool = True,
+        audio_only: bool = False,
+        push_to_talk: bool = False,
     ) -> Meeting:
         title = title.strip()
         if not title:
@@ -76,7 +78,9 @@ class MeetingService:
             raise PermissionDenied("Bạn không thuộc tổ chức này")
         platform = validate_platform(platform or detect_platform(meet_url))
         meeting = await self._repo.create_meeting(
-            org_id, owner_id, title, check_url(meet_url, platform), validate_schedule(scheduled_at), platform, invite_only
+            org_id, owner_id, title, check_url(meet_url, platform), validate_schedule(scheduled_at), platform, invite_only,
+            # the two room modes mean nothing to Meet and Zoom, whose clients we do not control
+            audio_only=audio_only and platform == LIVEKIT, push_to_talk=push_to_talk and platform == LIVEKIT,
         )
         await self._repo.add_participant(meeting.id, owner_id, Role.HOST.value, None)
         return meeting

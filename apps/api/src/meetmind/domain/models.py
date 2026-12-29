@@ -110,6 +110,8 @@ class Meeting:
     meet_url: str | None = None
     platform: str = "meet"
     invite_only: bool = True  # False: members of the organization see it while it is live and may join without a code
+    audio_only: bool = False  # LiveKit only: nobody sends a camera
+    push_to_talk: bool = False  # LiveKit only: microphones are closed except while their button is held
     zoom_password: str | None = None
     zoom_zak: str | None = None  # secret: never put it in a response for anyone but the host it belongs to
     zoom_zak_at: datetime | None = None

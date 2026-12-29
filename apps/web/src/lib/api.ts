@@ -114,6 +114,8 @@ interface NewMeeting {
   meet_url: string | null;
   platform: Platform;
   invite_only: boolean;
+  audio_only: boolean;
+  push_to_talk: boolean;
   scheduled_at: string | null;
 }
 

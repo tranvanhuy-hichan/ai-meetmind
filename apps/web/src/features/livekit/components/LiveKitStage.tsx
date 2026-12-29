@@ -9,12 +9,14 @@ interface Props {
   meetingId: string;
   title: string;
   userName: string;
+  audioOnly: boolean;
+  pushToTalk: boolean;
 }
 
 /** The LiveKit room of a meeting: a lobby to choose microphone and camera, then the place the call is shown in. */
-export function LiveKitStage({ meetingId, title, userName }: Props) {
+export function LiveKitStage({ meetingId, title, userName, audioOnly, pushToTalk }: Props) {
   const { call, ended, join, setSlot } = useCall();
-  const [media, setMedia] = useState<MediaChoice>({ microphone: true, camera: true });
+  const [media, setMedia] = useState<MediaChoice>({ microphone: !pushToTalk, camera: !audioOnly });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dock = useCallback((element: HTMLDivElement | null) => setSlot(element), [setSlot]);
@@ -23,7 +25,7 @@ export function LiveKitStage({ meetingId, title, userName }: Props) {
     setBusy(true);
     setError("");
     try {
-      join({ meetingId, title, media, pass: await api.videoPass(meetingId) });
+      join({ meetingId, title, media, audioOnly, pushToTalk, pass: await api.videoPass(meetingId) });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không vào được phòng họp");
     } finally {
@@ -34,5 +36,5 @@ export function LiveKitStage({ meetingId, title, userName }: Props) {
   if (call?.meetingId === meetingId) return <div className="call-slot" ref={dock} />;
 
   const message = error || (ended?.meetingId === meetingId ? ended.message : "");
-  return <Lobby userName={userName} media={media} onMedia={setMedia} busy={busy} message={message} onEnter={enter} />;
+  return <Lobby userName={userName} audioOnly={audioOnly} pushToTalk={pushToTalk} media={media} onMedia={setMedia} busy={busy} message={message} onEnter={enter} />;
 }

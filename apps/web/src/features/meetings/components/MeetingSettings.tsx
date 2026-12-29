@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChoicePills } from "@/components/ui/ChoicePills";
 import { fromLocalInput, ScheduleField, toLocalInput } from "@/features/meetings/components/ScheduleField";
 import type { MeetingPatch } from "@/lib/api";
 import { parseTime } from "@/lib/format";
@@ -34,10 +35,13 @@ export function MeetingSettings({ meeting, status, onUpdate }: Props) {
   return (
     <section className="pp-section">
       <div className="pp-title"><span>Thiết lập phiên</span></div>
-      <label className="row small" style={{ gap: 8 }}>
-        <input type="checkbox" checked={meeting.invite_only} disabled={isSaving} onChange={(e) => update({ invite_only: e.target.checked })} />
-        Chỉ người được mời
-      </label>
+      <ChoicePills
+        label="Ai vào được"
+        value={meeting.invite_only}
+        disabled={isSaving}
+        onChange={(invite_only) => update({ invite_only })}
+        choices={[{ value: false, label: "Cả tổ chức" }, { value: true, label: "Người được mời" }]}
+      />
       {!meeting.invite_only && <span className="muted small">Thành viên tổ chức thấy phiên này khi đang diễn ra và vào được không cần mã.</span>}
       {status === "created" && (
         <>

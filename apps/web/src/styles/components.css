@@ -151,6 +151,16 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 .page-tabs button:hover { background: #e2d9ff; }
 .page-tabs button.active { background: var(--violet); color: #fff; }
 .page-tabs .count { height: 20px; min-width: 22px; padding: 0 6px; background: var(--card); font-size: 12px; }
+@media (max-width: 600px) {
+  /* sections of a page: equal parts of one underlined row, without counts */
+  .page-tabs.spread { gap: 0; border-bottom: 1px solid var(--line); }
+  .page-tabs.spread button, .page-tabs.spread button:hover { flex: 1 1 0; justify-content: center; min-width: max-content; height: 42px; padding: 0 4px; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
+  .page-tabs.spread button.active { border-bottom-color: var(--violet); color: var(--violet); }
+  .page-tabs.spread .count { display: none; }
+  /* filters of a list: two by two, all visible */
+  .toolbar.loose .page-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .toolbar.loose .page-tabs button { justify-content: center; min-width: 0; padding: 0 8px; white-space: nowrap; }
+}
 
 /* ---------- Dialog ---------- */
 .dialog-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(26, 21, 48, 0.5); overflow-y: auto; }
@@ -159,10 +169,14 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 .dialog-head h2 { font-size: 21px; }
 .dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 12px 26px 8px; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 18px 26px 24px; }
-.choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
 .choice { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); font-weight: 600; cursor: pointer; }
 .choice input { flex: none; margin: 0; }
 .choice:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); }
+.pills { display: flex; gap: 8px; }
+.pill-choice { flex: 1 1 0; min-width: 0; height: 40px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--pill); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 120ms, border-color 120ms; }
+.pill-choice:hover:not(:disabled) { border-color: var(--violet); }
+.pill-choice[aria-pressed="true"] { border-color: var(--violet); background: var(--violet); color: #fff; }
+.pill-choice:disabled { opacity: 0.6; cursor: default; }
 
 /* ---------- Menus ---------- */
 .menu-wrap { position: relative; }

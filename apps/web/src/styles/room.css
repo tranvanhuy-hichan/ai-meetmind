@@ -137,7 +137,9 @@ body.resizing iframe, body.resizing canvas { pointer-events: none; }
   .room-notes { padding: 8px 12px 0; }
   .room-notes:not(:has(*)) { display: none; }
   .mobile-room-tab-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; border-bottom: 1px solid var(--line); }
-  .mobile-rtab { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 42px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  /* icon over name: every tab of a meeting fits one row of a phone */
+  .mobile-rtab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 52px; padding: 0 1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .mobile-rtab .unread { position: absolute; top: 3px; left: 50%; margin-left: 5px; }
   .mobile-rtab.active { color: var(--violet); border-bottom-color: var(--violet); }
   .room-body { display: flex; flex-direction: column; }
   .room-live .room-body { padding: 0; }
@@ -158,4 +160,6 @@ body.resizing iframe, body.resizing canvas { pointer-events: none; }
   .record-toggle { width: 36px; padding: 0; }
   .record-toggle span { display: none; }
   .roombar .recording-badge.has-button { display: none; } /* the red record button says it already */
+  /* with the buttons of the host in the bar, the state is a dot and the title keeps its room */
+  .roombar:has(.record-toggle) .status { flex: none; gap: 0; padding: 0 5px; font-size: 0; }
 }

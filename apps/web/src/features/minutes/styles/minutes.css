@@ -65,9 +65,9 @@
 }
 @media (max-width: 900px) {
   .minutes-bar { padding: 8px 12px; }
-  .minutes-actions { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .minutes-actions .btn { flex: 0 0 auto; }
-  .minutes-bar .minutes-actions:has(.ghost) { margin-left: 0; }
+  /* every action stays on screen: rows of equal buttons */
+  .minutes-actions { width: 100%; margin-left: 0; }
+  .minutes-actions .btn { flex: 1 0 30%; justify-content: center; white-space: nowrap; }
   .minutes-body { padding: 0; background: var(--card); }
   .mn-paper { max-width: none; padding: 20px 16px 36px; border-radius: 0; box-shadow: none; }
   .mn-header { padding-bottom: 20px; }
