@@ -10,7 +10,7 @@ import type { SideTab, StageTab } from "@/features/meetings/roomView";
 import { PLATFORM_LABEL, STATUS_LABEL } from "@/lib/format";
 import type { MeetingStatus, MeetingSummary } from "@/lib/types";
 
-interface Props {
+export interface Props {
   meeting: MeetingSummary;
   status: MeetingStatus;
   canManage: boolean;
@@ -30,6 +30,8 @@ interface Props {
   hasPollPanel: boolean;
   isRecording: boolean;
   onToggleRecording: () => void;
+  /** The host buttons are in the bar over the video: here they are only for a phone that is showing another pane. */
+  hostInCall: "no" | "yes" | "out-of-sight";
   onToggleCaptions: () => void;
   onToggleSide: (tab: SideTab) => void;
   onStage: (tab: StageTab) => void;
@@ -85,18 +87,29 @@ export function RoomBar(props: Props) {
           <BarButton desktopOnly label="Bỏ phiếu" badge={props.waitingPollCount} active={side === "polls"} onClick={() => props.onToggleSide("polls")} icon={<IconPoll size={20} />} />
         )}
         <BarButton desktopOnly label="Thành viên" count={props.participantCount} active={side === "people"} onClick={() => props.onToggleSide("people")} icon={<IconUsers size={20} />} />
-        {props.canManage && status === "live" && meeting.platform === "livekit" && (
-          <button className={`btn sm record-toggle ${props.isRecording ? "on" : ""}`} aria-label={props.isRecording ? "Dừng ghi âm" : "Ghi âm"} disabled={props.busy} onClick={props.onToggleRecording}>
-            <IconMic size={16} /><span>{props.isRecording ? "Dừng ghi âm" : "Ghi âm"}</span>
-          </button>
-        )}
-        <HostAction {...props} />
+        {props.hostInCall === "no" && <HostControls {...props} />}
+        {props.hostInCall === "out-of-sight" && <span className="host-phone"><HostControls {...props} /></span>}
       </div>
     </header>
   );
 }
 
-/** Start or stop transcribing the meeting; only the host and co-hosts see it. */
+/** What only the host and co-hosts can do with the meeting: record it and end it. */
+export function HostControls(props: Props) {
+  const { meeting, status, isRecording } = props;
+  return (
+    <>
+      {props.canManage && status === "live" && meeting.platform === "livekit" && (
+        <button className={`btn sm record-toggle ${isRecording ? "on" : ""}`} aria-label={isRecording ? "Dừng ghi âm" : "Ghi âm"} disabled={props.busy} onClick={props.onToggleRecording}>
+          <IconMic size={16} /><span>{isRecording ? "Dừng ghi âm" : "Ghi âm"}</span>
+        </button>
+      )}
+      <HostAction {...props} />
+    </>
+  );
+}
+
+/** Start or stop transcribing the meeting. */
 function HostAction({ meeting, status, canManage, busy, onStart, onEnd }: Props) {
   if (!canManage) return null;
 

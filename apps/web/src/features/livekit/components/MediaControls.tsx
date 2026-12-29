@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { StartAudio, useRoomContext, useTrackToggle } from "@livekit/components-react";
 import { Track } from "livekit-client";
+import { useCall } from "@/features/livekit/call/CallProvider";
 import { IconLeave, IconMic, IconMicOff, IconScreenShare, IconVideo, IconVideoOff } from "@/components/ui/Icons";
 
 type Source = Track.Source.Microphone | Track.Source.Camera | Track.Source.ScreenShare;
@@ -15,6 +16,7 @@ function canShareScreen(): boolean {
 /** `compact` leaves out screen sharing, which has no room in the corner window. */
 export function MediaControls({ onError, compact = false }: { onError: (message: string) => void; compact?: boolean }) {
   const room = useRoomContext();
+  const { setBarSlot } = useCall();
   return (
     <div className="lk-buttons lk-bar" role="toolbar" aria-label="Micro, camera và màn hình">
       <Toggle source={Track.Source.Microphone} name="micro" on={<IconMic size={20} />} off={<IconMicOff size={20} />} onError={onError} />
@@ -25,6 +27,7 @@ export function MediaControls({ onError, compact = false }: { onError: (message:
       <button type="button" className="lk-button leave" aria-label="Rời phòng" title="Rời phòng" onClick={() => room.disconnect()}>
         <IconLeave size={20} />
       </button>
+      {!compact && <span className="lk-host" ref={setBarSlot} />}
       <StartAudio className="btn sm" label="Bật âm thanh" />
     </div>
   );

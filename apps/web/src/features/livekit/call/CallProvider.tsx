@@ -25,6 +25,9 @@ interface CallState {
   hangUp: (meetingId: string, message: string) => void;
   /** Where on the page the call belongs; with no place for it, it floats in a corner. */
   setSlot: (slot: HTMLElement | null) => void;
+  /** A place in the bar over the video, where the meeting page puts the buttons of the host. */
+  barSlot: HTMLElement | null;
+  setBarSlot: (slot: HTMLElement | null) => void;
 }
 
 const CallContext = createContext<CallState | null>(null);
@@ -42,6 +45,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [ended, setEnded] = useState<CallState["ended"]>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => setHost(document.createElement("div")), []);
 
@@ -67,7 +71,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     setCall((current) => (current?.meetingId === meetingId ? null : current));
   }, []);
 
-  const state = useMemo(() => ({ call, ended, join, hangUp, setSlot }), [call, ended, join, hangUp]);
+  const state = useMemo(() => ({ call, ended, join, hangUp, setSlot, barSlot, setBarSlot }), [call, ended, join, hangUp, barSlot]);
 
   return (
     <CallContext.Provider value={state}>

@@ -62,3 +62,17 @@
   .call-mini { right: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); width: 210px; height: 190px; } /* above the bottom menu */
   .call-mini .lk-bar { gap: 6px; }
 }
+
+/* the buttons of the host, after the controls everybody has */
+.lk-host { display: contents; }
+.lk-bar .lk-host > * { height: 40px; }
+.lk-bar .lk-host > :first-child { margin-left: 10px; }
+.lk-bar .record-toggle { background: #3a3156; border-color: transparent; color: #fff; }
+.lk-bar .record-toggle:hover:not(:disabled) { background: #4b4070; }
+.lk-bar .record-toggle.on { background: #fff; color: var(--red); }
+.host-phone { display: none; }
+@media (max-width: 900px) {
+  .host-phone { display: contents; }
+  .lk-bar .lk-host > * { width: 40px; padding: 0; border-radius: 50%; }
+  .lk-bar .lk-host > :first-child { margin-left: 4px; }
+}

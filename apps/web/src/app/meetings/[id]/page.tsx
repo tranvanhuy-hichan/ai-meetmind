@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AppBar } from "@/components/layout/AppBar";
 import { ChatPanel } from "@/features/chat/components/ChatPanel";
 import { useChat } from "@/features/chat/hooks/useChat";
@@ -8,7 +9,8 @@ import { DocumentPane } from "@/features/documents/components/DocumentPane";
 import { LiveCaptions } from "@/features/meetings/components/LiveCaptions";
 import { MobileRoomTabs, type MobileTab } from "@/features/meetings/components/MobileRoomTabs";
 import { ParticipantsPanel } from "@/features/meetings/components/ParticipantsPanel";
-import { RoomBar } from "@/features/meetings/components/RoomBar";
+import { HostControls, RoomBar, type Props as RoomBarProps } from "@/features/meetings/components/RoomBar";
+import { useCall } from "@/features/livekit/call/CallProvider";
 import { hasEmbeddedVideo, RoomStage } from "@/features/meetings/components/RoomStage";
 import { TranscriptPanel } from "@/features/meetings/components/TranscriptPanel";
 import { MinutesStage } from "@/features/minutes/components/MinutesStage";
@@ -45,6 +47,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [side, setSide] = useState<SideTab | null>("transcript");
   const [mobilePane, setMobilePane] = useState<"stage" | "side" | null>(null);
   const [stageTab, setStageTab] = useState<StageTab>("video");
+  const { call, barSlot } = useCall();
   const chat = useChat(room.detail ? params.id : "", user?.id ?? "", room, side === "chat");
   const polls = usePolls(room.detail ? params.id : "", room);
   const { recordings, reload: reloadRecordings } = useRecordings(room.detail ? params.id : "", room);
@@ -166,35 +169,42 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     setMobilePane("side");
   }
 
+  const barProps: Omit<RoomBarProps, "hostInCall"> = {
+    meeting: meeting,
+    status: room.status,
+    canManage: manage,
+    busy: busy,
+    isOver: meetingOver,
+    captionsOn: captionsOn,
+    participantCount: room.participants.length,
+    documentCount: room.documents.length,
+    side: openSide,
+    hasPollPanel: hasPollPanel,
+    stageTab: shownStage,
+    stageTabs: stageTabs,
+    unreadCount: chat.unreadCount,
+    waitingPollCount: shownPolls.filter((poll) => poll.is_open && poll.my_choices.length === 0).length,
+    onToggleCaptions: toggleCaptions,
+    isRecording: isRecording,
+    onToggleRecording: () => run(async () => {
+      await (isRecording ? api.stopRecording(meeting.id) : api.startRecording(meeting.id));
+      reloadRecordings();
+    }),
+    onToggleSide: toggleSide,
+    onStage: showStage,
+    onOpenMeet: openMeet,
+    onStart: () => run(() => api.startMeeting(meeting.id)),
+    onEnd: endMeeting,
+  };
+  // in a call that is on screen, the host buttons sit with the other controls over the video
+  const callBar = call?.meetingId === meeting.id && shownStage === "video" ? barSlot : null;
+  let hostInCall: RoomBarProps["hostInCall"] = "no";
+  if (callBar) hostInCall = isStageOnMobile ? "yes" : "out-of-sight";
+
   return (
     <div className="room room-live">
-      <RoomBar
-        meeting={meeting}
-        status={room.status}
-        canManage={manage}
-        busy={busy}
-        isOver={meetingOver}
-        captionsOn={captionsOn}
-        participantCount={room.participants.length}
-        documentCount={room.documents.length}
-        side={openSide}
-        hasPollPanel={hasPollPanel}
-        stageTab={shownStage}
-        stageTabs={stageTabs}
-        unreadCount={chat.unreadCount}
-        waitingPollCount={shownPolls.filter((poll) => poll.is_open && poll.my_choices.length === 0).length}
-        onToggleCaptions={toggleCaptions}
-        isRecording={isRecording}
-        onToggleRecording={() => run(async () => {
-          await (isRecording ? api.stopRecording(meeting.id) : api.startRecording(meeting.id));
-          reloadRecordings();
-        })}
-        onToggleSide={toggleSide}
-        onStage={showStage}
-        onOpenMeet={openMeet}
-        onStart={() => run(() => api.startMeeting(meeting.id))}
-        onEnd={endMeeting}
-      />
+      <RoomBar {...barProps} hostInCall={hostInCall} />
+      {callBar && createPortal(<HostControls {...barProps} hostInCall={hostInCall} />, callBar)}
 
       <MobileRoomTabs tab={mobileTab} stageTabs={stageTabs} hasPollPanel={hasPollPanel} unreadCount={chat.unreadCount} onTab={showMobileTab} />
 
