@@ -24,6 +24,8 @@ import {
   Clock,
   Menu,
   ChevronRight,
+  ChevronLeft,
+  ListChecks,
   ArrowRight,
   Mail,
   Inbox,
@@ -115,6 +117,8 @@ export const IconSparkles = wrapIcon(Sparkles);
 export const IconClock = wrapIcon(Clock);
 export const IconMenu = wrapIcon(Menu, 20);
 export const IconChevronRight = wrapIcon(ChevronRight, 16);
+export const IconChevronLeft = wrapIcon(ChevronLeft, 16);
+export const IconTasks = wrapIcon(ListChecks);
 export const IconArrowRight = wrapIcon(ArrowRight, 16);
 export const IconMail = wrapIcon(Mail);
 export const IconInbox = wrapIcon(Inbox);

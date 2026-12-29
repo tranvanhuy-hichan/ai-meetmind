@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
+from meetmind.api.routes.tasks import task_view
 from meetmind.domain.errors import Invalid, NotFound
 from meetmind.domain.models import MinutesRecord, User
 from meetmind.application.services.minutes import minutes_to_dict
@@ -20,29 +21,36 @@ class MinutesBody(BaseModel):
     status: str = "draft"
 
 
-def _view(record: MinutesRecord) -> dict:
-    return {"minutes": minutes_to_dict(record.minutes), "status": record.status, "updated_at": record.updated_at}
+async def _view(record: MinutesRecord, user: User, role: str, c: Container) -> dict:
+    tasks = await c.tasks.list_for(record.meeting_id)
+    return {
+        "minutes": minutes_to_dict(record.minutes),
+        "tasks": [task_view(task, user.id, role) for task in tasks],
+        "status": record.status,
+        "updated_at": record.updated_at,
+    }
 
 
 @router.get("")
 async def get_minutes(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict | None:
-    await c.access.member(meeting_id, user.id)
+    actor = await c.access.member(meeting_id, user.id)
     record = await c.minutes.get(meeting_id)
-    return _view(record) if record else None
+    return await _view(record, user, actor.role.value, c) if record else None
 
 
 @router.post("/generate")
 async def generate_minutes(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
-    await c.access.manager(meeting_id, user.id)
+    actor = await c.access.manager(meeting_id, user.id)
     record = await c.minutes.generate(meeting_id)
     await c.bus.publish(meeting_topic(meeting_id), {"type": "minutes.ready"})
-    return _view(record)
+    return await _view(record, user, actor.role.value, c)
 
 
 @router.put("")
 async def save_minutes(meeting_id: str, body: MinutesBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
-    await c.access.manager(meeting_id, user.id)
-    return _view(await c.minutes.update(meeting_id, body.minutes, body.status))
+    actor = await c.access.manager(meeting_id, user.id)
+    record = await c.minutes.update(meeting_id, body.minutes, body.status)
+    return await _view(record, user, actor.role.value, c)
 
 
 @router.get("/export")

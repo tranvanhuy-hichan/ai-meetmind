@@ -288,7 +288,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               online={room.online}
               presenter={room.presenter}
               onChanged={room.refreshParticipants}
-              onMeetUrl={room.setMeetUrl}
+              status={room.status}
+              onUpdate={room.updateMeeting}
               meetRooms={meetRooms}
               speaking={room.speaking}
             />

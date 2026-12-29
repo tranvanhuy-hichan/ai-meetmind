@@ -29,6 +29,14 @@ flowchart LR
 
 `AccessService` trả lời ai được làm gì trong một phiên họp. Thành viên tổ chức thấy phiên **đang diễn ra** của tổ chức và tự vào không cần mã (`POST /api/meetings/{id}/join`), trừ phiên `invite_only`. API mặc định `invite_only = true`, phiên tạo trước khi có lựa chọn này cũng vậy; web gửi lựa chọn của người tạo.
 
+`MeetingDirectory` trả mọi danh sách phiên họp: phân trang ở server, đếm theo trạng thái, tìm trong tên phiên, tên tổ chức, lời nói và biên bản. Tìm kiếm không phân biệt dấu nhờ các cột `search_text` lưu sẵn chữ đã bỏ dấu (`meetmind.domain.text.fold`). Người chưa tham gia chỉ tìm được theo tên phiên và tổ chức. Phòng LiveKit có người bên trong được tính là đang diễn ra, kể cả khi chưa bấm ghi.
+
+Mỗi lần lưu biên bản, `MinutesService` ghép từng công việc với bản ghi trong bảng `tasks` (theo id, rồi theo nội dung), nên sửa hay tạo lại biên bản không làm mất trạng thái đã xong. Biên bản cũ được chuyển một lần khi API khởi động.
+
+`ReminderService` chạy trong mọi bản API: email trước giờ họp 15 phút và một ngày trước hạn công việc (8 giờ đến 20 giờ, giờ Việt Nam). Mỗi việc được "nhận" trong database trước khi gửi nên không gửi trùng. Email chỉ đi thật khi đặt `EMAIL_ADAPTER=smtp`, `SMTP_USERNAME`, `SMTP_PASSWORD` trong `.env`; mặc định `console` không gửi đi đâu.
+
+Socket phòng họp nhận token qua subprotocol (`meetmind`, token), không qua địa chỉ, để token không nằm trong log.
+
 `meetmind.api.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Domain không import FastAPI, SQLAlchemy, HTTP client hoặc adapter. Test kiến trúc chặn các phụ thuộc đi ngược hướng này.
 
 Prompt nằm trong package API để wheel và Docker image có cùng tài nguyên, không phụ thuộc thư mục làm việc. Config triển khai nằm ngoài package trong `config/`, được truyền qua biến môi trường và mount chỉ đọc.

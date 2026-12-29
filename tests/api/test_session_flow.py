@@ -53,7 +53,7 @@ def test_full_session(client, make_user, make_org):
     assert client.post(f"/api/meetings/{mid}/documents", files={"file": ("x.exe", b"MZ", "application/octet-stream")}, headers=host.headers).status_code == 400
 
     # the member reads in English; Vietnamese lines must be translated for them
-    with client.websocket_connect(f"/ws/meetings/{mid}?token={member.token}") as ws:
+    with client.websocket_connect(f"/ws/meetings/{mid}", subprotocols=member.socket) as ws:
         assert ws.receive_json()["type"] == "hello"
         ws.send_json({"type": "set_lang", "lang": "en"})
         assert client.post(f"/api/meetings/{mid}/start", headers=host.headers).status_code == 202
@@ -114,7 +114,7 @@ def test_access_rules(client, make_user, make_org):
     assert client.post("/api/meetings", json={"org_id": org, "title": "x"}, headers=outsider.headers).status_code == 403
 
     with pytest.raises(Exception):
-        with client.websocket_connect(f"/ws/meetings/{mid}?token={outsider.token}"):
+        with client.websocket_connect(f"/ws/meetings/{mid}", subprotocols=outsider.socket):
             pass
 
 

@@ -6,19 +6,19 @@ import { useRouter } from "next/navigation";
 import { Shell } from "@/components/layout/Shell";
 import { CreateDialog, OrgDialog } from "@/components/ui/dialogs";
 import { IconPlus } from "@/components/ui/Icons";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { HomeHero } from "@/features/home/components/HomeHero";
 import { MeetingCards } from "@/features/meetings/components/MeetingCards";
 import { OrgList } from "@/features/home/components/OrgList";
 import { RecentMinutes } from "@/features/home/components/RecentMinutes";
-import { TaskList } from "@/features/home/components/TaskList";
+import { TaskList } from "@/features/tasks/components/TaskList";
 import { useRecentMinutes } from "@/features/home/hooks/useRecentMinutes";
-import { isLive } from "@/features/meetings/components/MeetingTable";
-import { useMeetingList } from "@/features/meetings/hooks/useMeetingList";
 import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
+import { usePolled } from "@/lib/hooks/usePolled";
 import type { OrgSummary, Platform } from "@/lib/types";
 
-const RECENT_LIMIT = 4;
+const TASK_LIMIT = 6;
 
 /** A name to start with, so that a quick call needs no typing. */
 function getQuickTitle(): string {
@@ -29,13 +29,14 @@ function getQuickTitle(): string {
 export default function HomePage() {
   const router = useRouter();
   const { user, logout, refreshOrgs } = useRequireUser();
-  const meetings = useMeetingList(user !== null);
+  const { data: overview, error } = usePolled(user ? "overview" : null, api.meetingOverview);
+  const tasks = usePolled(user ? "tasks" : null, () => api.listTasks({ scope: "all", state: "open", page: 1, page_size: TASK_LIMIT }));
   const [orgs, setOrgs] = useState<OrgSummary[] | null>(null);
   const [demo, setDemo] = useState(false);
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
   const [newMeeting, setNewMeeting] = useState<Platform | null>(null);
   const [isCreatingOrg, setIsCreatingOrg] = useState(false);
-  const recentMinutes = useRecentMinutes(meetings);
+  const recentMinutes = useRecentMinutes(overview?.ready ?? null);
 
   const load = useCallback(() => {
     api.listOrgs().then(setOrgs).catch(() => setOrgs([]));
@@ -54,8 +55,9 @@ export default function HomePage() {
   }, [user, load]);
 
   const orgName = useMemo(() => new Map((orgs ?? []).map((org) => [org.id, org.name])), [orgs]);
-  const live = (meetings ?? []).filter(isLive);
-  const recent = meetings && meetings.filter((meeting) => !isLive(meeting)).slice(0, RECENT_LIMIT);
+  const live = overview?.live ?? [];
+  const upcoming = overview?.upcoming ?? [];
+  const recent = overview?.recent ?? null;
   const userName = user?.name ?? "";
 
   function openNewOrg(org: OrgSummary) {
@@ -74,7 +76,7 @@ export default function HomePage() {
 
       <HomeHero
         userName={userName}
-        meetings={meetings}
+        overview={overview}
         hasNoOrg={orgs !== null && orgs.length === 0}
         isReady={orgs !== null}
         meetRooms={meetRooms}
@@ -89,7 +91,18 @@ export default function HomePage() {
         </section>
       )}
 
-      {(recent === null || recent.length > 0) && (
+      {upcoming.length > 0 && (
+        <section className="hm-section">
+          <div className="hm-head">
+            <h2>Sắp diễn ra</h2>
+            <Link href="/meetings?state=upcoming" className="btn sm">Xem tất cả</Link>
+          </div>
+          <MeetingCards isStrip meetings={upcoming} orgName={orgName} />
+        </section>
+      )}
+
+      {error && <div className="notice warn" role="alert" style={{ marginTop: 16 }}>{error}</div>}
+      {!error && (recent === null || recent.length > 0) && (
         <section className="hm-section">
           <div className="hm-head">
             <h2>Phiên họp gần đây</h2>
@@ -108,8 +121,16 @@ export default function HomePage() {
 
       <div className="hm-section hm-pair">
         <section>
-          <div className="hm-head"><h2>Việc cần làm</h2></div>
-          <div className="card"><TaskList recent={recentMinutes} userName={userName} /></div>
+          <div className="hm-head">
+            <h2>Việc cần làm</h2>
+            <Link href="/tasks" className="btn sm">Xem tất cả</Link>
+          </div>
+          <div className="card">
+            {tasks.data === null && !tasks.error && <Skeleton height={220} rounded={14} style={{ margin: 16 }} />}
+            {tasks.error && <p className="hm-blank">{tasks.error}</p>}
+            {tasks.data?.items.length === 0 && <p className="hm-blank">Không còn việc nào đang làm.</p>}
+            {tasks.data !== null && <TaskList tasks={tasks.data.items} onChanged={tasks.reload} />}
+          </div>
         </section>
         <section>
           <div className="hm-head">

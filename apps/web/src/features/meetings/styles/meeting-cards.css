@@ -16,14 +16,16 @@ button.mc-card:disabled { opacity: 0.6; cursor: progress; }
 .mc-foot .grow { min-width: 0; }
 .mc-foot b { display: block; }
 .mc-foot .small { display: block; margin-top: 2px; }
-.mc-more { display: flex; justify-content: center; margin-top: 24px; }
+.mc-match { display: -webkit-box; margin: 0 16px 14px; padding-left: 10px; border-left: 3px solid var(--violet-soft); color: var(--ink-2); font-size: 14px; line-height: 1.5; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.split .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px 20px 20px; }
 
 @media (max-width: 1180px) {
   .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .mc-card .cover { height: 120px; }
-  .mc-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .mc-grid, .split .mc-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .split .mc-grid { padding: 14px; }
   /* covers slide sideways, so four of them do not fill four screens */
   .mc-grid.strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(78vw, 300px); gap: 12px; margin: 0 -16px; padding: 2px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 16px; scrollbar-width: none; }
   .mc-grid.strip > * { scroll-snap-align: start; }

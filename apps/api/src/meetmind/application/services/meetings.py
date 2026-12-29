@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
+from meetmind.domain.dates import as_utc
 from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.languages import LANGUAGES
 from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
@@ -17,6 +18,15 @@ from meetmind.application.services.orgs import MAX_INVITES_AT_ONCE, login_link
 from meetmind.application.services.topics import meeting_topic
 
 MAX_TITLE_LENGTH = 200  # the column holds 255
+
+
+def validate_schedule(scheduled_at: datetime | None) -> datetime | None:
+    if scheduled_at is None:
+        return None
+    moment = as_utc(scheduled_at)
+    if moment < datetime.now(timezone.utc) - timedelta(minutes=5):
+        raise Invalid("Giờ họp đã qua, hãy chọn giờ khác")
+    return moment
 
 
 def validate_lang(lang: str | None) -> str | None:
@@ -63,7 +73,7 @@ class MeetingService:
             raise PermissionDenied("Bạn không thuộc tổ chức này")
         platform = validate_platform(platform or detect_platform(meet_url))
         meeting = await self._repo.create_meeting(
-            org_id, owner_id, title, check_url(meet_url, platform), scheduled_at, platform, invite_only
+            org_id, owner_id, title, check_url(meet_url, platform), validate_schedule(scheduled_at), platform, invite_only
         )
         await self._repo.add_participant(meeting.id, owner_id, Role.HOST.value, None)
         return meeting
@@ -92,7 +102,7 @@ class MeetingService:
                 result.skipped.append(email)
                 continue
             link = login_link(self._app_url, email, f"/meetings/{meeting_id}")
-            await self._invitations.notify(meeting_invite_mail(email, meeting.title, actor.name, link), result)
+            await self._invitations.notify(meeting_invite_mail(email, meeting.title, actor.name, link, meeting.scheduled_at), result)
         if result.added:
             await self._publish_participants(meeting_id)
         return result
@@ -103,12 +113,6 @@ class MeetingService:
             raise NotFound("Mã tham gia không đúng")
         await self._add_member(meeting.id, user_id)
         return meeting
-
-    async def list_for_user(self, user_id: str) -> list[tuple[Meeting, str | None]]:
-        """The user's meetings with their role, after the live ones of their organizations they may join (no role yet)."""
-        live = [status.value for status in MeetingStatus if status.is_live]
-        joinable = await self._repo.list_open_org_meetings(user_id, live)
-        return [(meeting, None) for meeting in joinable] + await self._repo.list_meetings_for_user(user_id)
 
     async def join_from_org(self, user_id: str, meeting_id: str) -> Meeting:
         """A member of the organization walks in without a code, unless the meeting is for invited people only."""
@@ -132,6 +136,20 @@ class MeetingService:
         await self._access.manager(meeting_id, user_id)
         meeting = await self._access.meeting(meeting_id)
         await self._repo.update_meeting(meeting_id, meet_url=check_url(meet_url, meeting.platform))
+
+    async def set_invite_only(self, meeting_id: str, user_id: str, invite_only: bool) -> None:
+        """Closing the meeting keeps those already in it."""
+        await self._access.manager(meeting_id, user_id)
+        await self._access.open_meeting(meeting_id)
+        await self._repo.update_meeting(meeting_id, invite_only=invite_only)
+
+    async def set_schedule(self, meeting_id: str, user_id: str, scheduled_at: datetime | None) -> None:
+        await self._access.manager(meeting_id, user_id)
+        meeting = await self._access.meeting(meeting_id)
+        if meeting.status != MeetingStatus.CREATED.value:
+            raise Invalid("Phiên họp đã bắt đầu nên không đổi giờ được nữa")
+        planned = validate_schedule(scheduled_at)
+        await self._repo.update_meeting(meeting_id, scheduled_at=planned, reminded_at=None)
 
     async def start(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)

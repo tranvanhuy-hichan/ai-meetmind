@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 
@@ -116,6 +116,7 @@ class Meeting:
     zoom_host_id: str | None = None  # the MeetMind user whose Zoom account the token belongs to
     status: str = MeetingStatus.CREATED.value
     scheduled_at: datetime | None = None
+    reminded_at: datetime | None = None  # when the email about the coming start was sent
     started_at: datetime | None = None
     ended_at: datetime | None = None
     created_at: datetime | None = None
@@ -187,6 +188,7 @@ class ActionItem:
     owner: str = ""
     due_date: str = ""
     evidence_segment_id: str | None = None
+    id: str = ""  # of the task that follows it; empty until the minutes are saved
 
 
 @dataclass
@@ -262,3 +264,74 @@ class Poll:
     revision: int = 0  # grows with every change, so that a late event never replaces a newer result
     votes: list[int] = field(default_factory=list)  # one total per option
     voter_count: int = 0
+
+
+@dataclass
+class Task:
+    """An action item of some minutes, followed until it is done."""
+
+    id: str
+    meeting_id: str
+    task: str
+    owner: str = ""  # as written in the minutes
+    owner_id: str | None = None  # the participant it names, when that is clear
+    due_date: str = ""  # as said in the meeting
+    due_on: date | None = None  # the day it stands for, when that is clear
+    position: int = 0
+    is_done: bool = False
+
+
+@dataclass
+class ListedTask:
+    task: Task
+    meeting_title: str
+    role: str  # of the reader, in that meeting
+
+
+class MeetingFilter(str, Enum):
+    ALL = "all"
+    LIVE = "live"
+    UPCOMING = "upcoming"
+    READY = "ready"
+    RECENT = "recent"  # neither live nor upcoming
+
+
+@dataclass
+class MeetingQuery:
+    user_id: str
+    show: MeetingFilter = MeetingFilter.ALL
+    org_id: str | None = None
+    text: str = ""  # folded; empty = no search
+    text_org_ids: list[str] = field(default_factory=list)  # organizations whose name matches the text
+    occupied_ids: list[str] = field(default_factory=list)  # LiveKit rooms with people inside: live as well
+    page: int = 1
+    page_size: int = 12
+
+
+@dataclass
+class TextMatch:
+    """Where a search found its words, when not in the title."""
+
+    kind: str  # transcript | minutes
+    text: str
+    speaker: str = ""
+
+
+@dataclass
+class ListedMeeting:
+    meeting: Meeting
+    role: str | None  # None: may join, has not yet
+    is_live: bool
+    match: TextMatch | None = None
+
+
+@dataclass
+class MeetingPage:
+    items: list[ListedMeeting]
+    counts: dict[str, int]  # per MeetingFilter, for the same organization and search
+
+
+@dataclass
+class Page:
+    items: list
+    total: int

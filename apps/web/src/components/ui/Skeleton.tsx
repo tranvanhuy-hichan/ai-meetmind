@@ -19,25 +19,6 @@ export function Skeleton({ width, height, rounded, className = "", style, ...pro
   return <div className={`skeleton-shimmer ${className}`} style={styles} {...props} />;
 }
 
-export function MeetingTableSkeleton({ rows = 5 }: { rows?: number }) {
-  return (
-    <div>
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="mt-row skeleton-card">
-          <Skeleton className="icon-tile" />
-          <span className="mt-main">
-            <Skeleton width="55%" height={16} style={{ marginBottom: 7 }} />
-            <Skeleton width="35%" height={13} />
-          </span>
-          <span className="mt-status"><Skeleton width={96} height={26} rounded={13} /></span>
-          <span className="mt-role"><Skeleton width={74} height={24} rounded={12} /></span>
-          <span className="mt-time"><Skeleton width={116} height={14} /></span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function OrgDetailSkeleton() {
   return (
     <div>
@@ -53,7 +34,7 @@ export function OrgDetailSkeleton() {
       <div className="page-tabs" style={{ marginBottom: 20 }}>
         {[1, 2, 3, 4].map((i) => <Skeleton key={i} width={108} height={38} rounded={19} style={{ flexShrink: 0 }} />)}
       </div>
-      <section className="card"><MeetingTableSkeleton rows={4} /></section>
+      <Skeleton height={320} rounded={20} />
     </div>
   );
 }

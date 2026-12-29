@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { avatarClass, initials } from "@/components/ui/Icons";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { isLive } from "@/features/meetings/components/MeetingTable";
+import { getMeetingTime, getStatusLabel } from "@/features/meetings/meetingState";
 import { useJoinFromOrg } from "@/features/meetings/hooks/useJoinFromOrg";
-import { dateTime, PLATFORM_LABEL, ROLE_LABEL, STATUS_LABEL } from "@/lib/format";
+import { dateTime, PLATFORM_LABEL, ROLE_LABEL } from "@/lib/format";
 import type { MeetingSummary } from "@/lib/types";
 
 interface Props {
@@ -46,12 +46,12 @@ function JoinableCard({ meeting, org }: { meeting: MeetingSummary; org: string }
 }
 
 function CardBody({ meeting, org, role, error = "" }: { meeting: MeetingSummary; org: string; role: string; error?: string }) {
-  const live = isLive(meeting);
+  const live = meeting.is_live;
   return (
     <>
       <span className={`cover ${avatarClass(meeting.title)}`}>
         <span aria-hidden="true">{initials(meeting.title)}</span>
-        <span className={`mc-badge ${live ? "live" : ""}`}>{live && <span className="live-dot" />}{STATUS_LABEL[meeting.status]}</span>
+        <span className={`mc-badge ${live ? "live" : ""}`}>{live && <span className="live-dot" />}{getStatusLabel(meeting)}</span>
         <span className="mc-badge platform">{PLATFORM_LABEL[meeting.platform ?? "meet"]}</span>
         {role && <span className="mc-badge role">{role}</span>}
       </span>
@@ -60,10 +60,13 @@ function CardBody({ meeting, org, role, error = "" }: { meeting: MeetingSummary;
           <b className="truncate">{meeting.title}</b>
           {error
             ? <span className="error small" role="alert">{error}</span>
-            : <span className="muted small truncate num">{org} · {dateTime(meeting.started_at ?? meeting.created_at)}</span>}
+            : <span className="muted small truncate num">{org} · {dateTime(getMeetingTime(meeting))}</span>}
         </span>
         {live && <span className="btn sm primary">Tham gia</span>}
       </span>
+      {meeting.match && (
+        <span className="mc-match">{meeting.match.kind === "minutes" ? "Biên bản" : meeting.match.speaker}: “{meeting.match.text}”</span>
+      )}
     </>
   );
 }

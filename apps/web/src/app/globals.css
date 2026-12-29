@@ -5,6 +5,7 @@
 @import "../styles/pages.css";
 @import "../styles/room.css";
 @import "../features/meetings/styles/meeting-cards.css";
+@import "../features/tasks/styles/tasks.css";
 @import "../features/home/styles/home.css";
 @import "../features/livekit/styles/livekit.css";
 @import "../features/chat/styles/chat.css";

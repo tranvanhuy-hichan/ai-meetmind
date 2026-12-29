@@ -1,10 +1,18 @@
 import { avatarClass, initials } from "@/components/ui/Icons";
 import { Evidence } from "@/features/minutes/components/Evidence";
 import { MinutesSection } from "@/features/minutes/components/MinutesSection";
-import type { ActionItem, Decision, MinutesData, Segment } from "@/lib/types";
+import { DueTag } from "@/features/tasks/components/DueTag";
+import type { ActionItem, Decision, MinutesData, Segment, Task } from "@/lib/types";
 
-/** The minutes as a document to read. */
-export function MinutesReader({ minutes, segments }: { minutes: MinutesData; segments: Segment[] }) {
+interface Props {
+  minutes: MinutesData;
+  segments: Segment[];
+  tasks: Task[];
+  onToggleTask: (task: Task) => void;
+}
+
+/** The minutes as a document to read, with tasks to tick off. */
+export function MinutesReader({ minutes, segments, tasks, onToggleTask }: Props) {
   return (
     <>
       <MinutesSection title="Tóm tắt">
@@ -14,7 +22,7 @@ export function MinutesReader({ minutes, segments }: { minutes: MinutesData; seg
         <DecisionList items={minutes.decisions} segments={segments} />
       </MinutesSection>
       <MinutesSection title="Công việc được giao" count={minutes.action_items.length}>
-        <TaskTable items={minutes.action_items} segments={segments} />
+        <TaskTable items={minutes.action_items} segments={segments} tasks={tasks} onToggle={onToggleTask} />
       </MinutesSection>
       <MinutesSection title="Nội dung thảo luận">
         <TopicList items={minutes.topics} />
@@ -40,7 +48,14 @@ function DecisionList({ items, segments }: { items: Decision[]; segments: Segmen
   );
 }
 
-function TaskTable({ items, segments }: { items: ActionItem[]; segments: Segment[] }) {
+interface TaskTableProps {
+  items: ActionItem[];
+  segments: Segment[];
+  tasks: Task[];
+  onToggle: (task: Task) => void;
+}
+
+function TaskTable({ items, segments, tasks, onToggle }: TaskTableProps) {
   if (items.length === 0) return <p className="mn-none">Không có công việc nào được giao.</p>;
   return (
     <div className="mn-tasks" role="table" aria-label="Công việc được giao">
@@ -49,18 +64,33 @@ function TaskTable({ items, segments }: { items: ActionItem[]; segments: Segment
         <span role="columnheader">Người phụ trách</span>
         <span role="columnheader">Thời hạn</span>
       </div>
-      {items.map((item, index) => (
-        <div className="mn-task" role="row" key={index}>
-          <div role="cell">
-            <p>{item.task}</p>
-            <Evidence segmentId={item.evidence_segment_id} segments={segments} />
+      {items.map((item, index) => {
+        const task = tasks.find((candidate) => candidate.id === item.id);
+        return (
+          <div className={`mn-task ${task?.is_done ? "done" : ""}`} role="row" key={index}>
+            <div role="cell" className="mn-task-main">
+              {task && (
+                <input
+                  type="checkbox"
+                  checked={task.is_done}
+                  disabled={!task.can_update}
+                  title={task.can_update ? undefined : "Chỉ người phụ trách hoặc chủ trì đánh dấu được"}
+                  aria-label={`Đã xong: ${item.task}`}
+                  onChange={() => onToggle(task)}
+                />
+              )}
+              <div className="grow">
+                <p>{item.task}</p>
+                <Evidence segmentId={item.evidence_segment_id} segments={segments} />
+              </div>
+            </div>
+            <div role="cell" className="mn-owner"><Owner name={item.owner} /></div>
+            <div role="cell">
+              {task && item.due_date ? <DueTag task={task} /> : <span className="mn-none">Chưa đặt hạn</span>}
+            </div>
           </div>
-          <div role="cell" className="mn-owner"><Owner name={item.owner} /></div>
-          <div role="cell">
-            {item.due_date ? <span className="mn-due">{item.due_date}</span> : <span className="mn-none">Chưa đặt hạn</span>}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

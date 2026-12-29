@@ -9,7 +9,9 @@ from typing import Any, Awaitable, Callable
 
 from meetmind.infrastructure.auth.google import GoogleIdentityVerifier
 from meetmind.infrastructure.db.collaboration import SqlChatStore, SqlPollStore
+from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
 from meetmind.infrastructure.db.sql import SqlRepository
+from meetmind.infrastructure.db.tasks import SqlTaskStore
 from meetmind.infrastructure.docproc.libreoffice import LibreOfficeProcessor
 from meetmind.infrastructure.email.console import ConsoleEmailSender
 from meetmind.infrastructure.export.docx import DocxExporter
@@ -27,6 +29,7 @@ from meetmind.application.services.auth import AuthService
 from meetmind.application.services.chat import ChatService
 from meetmind.application.services.invitations import InvitationService
 from meetmind.application.services.orgs import OrgService
+from meetmind.application.services.directory import MeetingDirectory
 from meetmind.application.services.documents import DocumentService
 from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.application.services.meetings import MeetingService
@@ -37,10 +40,14 @@ from meetmind.application.services.post_meeting import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.presenter import PresenterService
 from meetmind.application.services.recovery import RecoveryService
+from meetmind.application.services.reminders import ReminderService
+from meetmind.application.services.tasks import TaskService
 from meetmind.application.services.translation import TranslationService
 from meetmind.application.services.video_rooms import VideoRoomService
 
 log = logging.getLogger(__name__)
+
+_TRACKING_LEASE = "older-minutes"  # leases are named by meeting id; this name cannot be one
 
 
 @dataclass
@@ -63,11 +70,14 @@ class Container:
     video_rooms: VideoRoomService | None
     orgs: OrgService
     meetings: MeetingService
+    directory: MeetingDirectory
     documents: DocumentService
     presenter: PresenterService
     chat: ChatService
     polls: PollService
     minutes: MinutesService
+    tasks: TaskService
+    reminders: ReminderService
     exporters: dict[str, MinutesExporter]
     finalize: Callable[[str], Awaitable[None]]
     recovery: RecoveryService
@@ -88,7 +98,17 @@ class Container:
         await self.store.ensure_ready()
         await self.shared.open()
         self.pipeline.open()
+        self.spawn(self._track_older_minutes())
         self.spawn(self.recovery.run())
+        self.spawn(self.reminders.run())
+
+    async def _track_older_minutes(self) -> None:
+        if not await self.shared.leases.acquire(_TRACKING_LEASE):
+            return  # another process is doing it
+        try:
+            await self.minutes.track_older_minutes()
+        finally:
+            await self.shared.leases.release(_TRACKING_LEASE)
 
     async def close(self) -> None:
         await self.pipeline.shutdown()
@@ -128,7 +148,8 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         bus,
         partials=bool(translator_cfg.get("partial", translator_cfg.get("adapter", "demo") != "demo")),
     )
-    minutes = MinutesService(repo, report_llm, output_lang=config["minutes"].get("output_lang", "Vietnamese"))
+    task_store = SqlTaskStore(repo.session)
+    minutes = MinutesService(repo, report_llm, task_store, output_lang=config["minutes"].get("output_lang", "Vietnamese"))
     post_meeting = PostMeetingService(
         repo, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
     )
@@ -190,6 +211,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         zoom_rooms=zoom_rooms,
         video_rooms=VideoRoomService(access, livekit) if livekit else None,
         orgs=OrgService(repo, invitations, settings.app_url),
+        directory=MeetingDirectory(SqlMeetingIndex(repo.session), repo, presence),
         meetings=MeetingService(repo, access, pipeline, bus, invitations, settings.app_url),
         documents=DocumentService(
             repo,
@@ -203,6 +225,8 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         chat=ChatService(SqlChatStore(repo.session), access, bus),
         polls=PollService(SqlPollStore(repo.session), access, bus),
         minutes=minutes,
+        tasks=TaskService(task_store, access),
+        reminders=ReminderService(repo, task_store, mailer, settings.app_url),
         exporters={"docx": DocxExporter(), "md": MarkdownExporter()},
         finalize=post_meeting.finalize,
         recovery=recovery,

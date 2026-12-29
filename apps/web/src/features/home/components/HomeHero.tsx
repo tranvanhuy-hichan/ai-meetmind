@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { IconBolt, IconPlus, IconVideo } from "@/components/ui/Icons";
 import { MeetingArt } from "@/features/home/components/MeetingArt";
 import { JoinCodeForm } from "@/features/meetings/components/JoinCodeForm";
-import { isLive } from "@/features/meetings/components/MeetingTable";
-import type { Rooms } from "@/lib/api";
-import type { MeetingSummary, Platform } from "@/lib/types";
+import { getMinutesLeft } from "@/features/meetings/meetingState";
+import type { Overview, Rooms } from "@/lib/api";
+import type { Platform } from "@/lib/types";
+
+const SOON_MINUTES = 60;
 
 function getGreeting(hour: number): string {
   if (hour < 11) return "Chào buổi sáng";
@@ -14,16 +16,22 @@ function getGreeting(hour: number): string {
   return "Chào buổi tối";
 }
 
-function getSubtitle(meetings: MeetingSummary[] | null, hasNoOrg: boolean): string {
+function getSubtitle(overview: Overview | null, hasNoOrg: boolean): string {
   if (hasNoOrg) return "Tạo tổ chức đầu tiên để bắt đầu họp cùng đồng nghiệp.";
-  const liveCount = (meetings ?? []).filter(isLive).length;
+  const liveCount = overview?.live.length ?? 0;
   if (liveCount > 0) return `${liveCount} phiên họp đang diễn ra.`;
+  const next = overview?.upcoming[0];
+  if (next?.scheduled_at) {
+    const minutesLeft = getMinutesLeft(next.scheduled_at);
+    if (minutesLeft <= 0) return `“${next.title}” đã đến giờ họp.`;
+    if (minutesLeft <= SOON_MINUTES) return `“${next.title}” bắt đầu sau ${minutesLeft} phút.`;
+  }
   return "Bắt đầu một cuộc họp, MeetMind sẽ ghi lời nói và soạn biên bản.";
 }
 
 interface Props {
   userName: string;
-  meetings: MeetingSummary[] | null;
+  overview: Overview | null;
   hasNoOrg: boolean;
   isReady: boolean;
   meetRooms: Rooms;
@@ -42,7 +50,7 @@ export function HomeHero(props: Props) {
     <section className="hm-hero">
       <div className="hm-hello">
         <h1>{greeting}{firstName && <>, <em>{firstName}</em></>}</h1>
-        <p>{getSubtitle(props.meetings, props.hasNoOrg)}</p>
+        <p>{getSubtitle(props.overview, props.hasNoOrg)}</p>
         <div className="hm-actions">
           <StartButtons {...props} />
           <JoinCodeForm />

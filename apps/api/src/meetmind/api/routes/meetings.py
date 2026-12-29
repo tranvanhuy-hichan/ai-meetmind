@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from meetmind.api.container import Container
@@ -10,7 +10,7 @@ from meetmind.api.deps import current_user, get_container
 from meetmind.infrastructure.meet.zoom import sdk_signature
 from meetmind.domain.errors import Invalid
 from meetmind.domain.languages import LANGUAGES
-from meetmind.domain.models import Meeting, Participant, User
+from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant, User
 from meetmind.domain.platforms import zoom_meeting_number
 from meetmind.application.services.documents import document_view
 
@@ -33,7 +33,11 @@ class JoinBody(BaseModel):
 
 
 class UpdateBody(BaseModel):
+    """Only the fields that are sent are changed."""
+
     meet_url: str | None = None
+    invite_only: bool | None = None
+    scheduled_at: datetime | None = None
 
 
 class LangBody(BaseModel):
@@ -48,7 +52,7 @@ class InviteBody(BaseModel):
     emails: list[str] = Field(max_length=200)
 
 
-def meeting_view(meeting: Meeting, role: str | None) -> dict:
+def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None) -> dict:
     """`role` is None for someone who may join but has not: they do not get the link to the call."""
     can_manage = role in ("host", "cohost")
     return {
@@ -56,6 +60,7 @@ def meeting_view(meeting: Meeting, role: str | None) -> dict:
         "org_id": meeting.org_id,
         "title": meeting.title,
         "status": meeting.status,
+        "is_live": MeetingStatus(meeting.status).is_live if is_live is None else is_live,
         "meet_url": meeting.meet_url if role else None,
         "platform": meeting.platform,
         "invite_only": meeting.invite_only,
@@ -68,13 +73,37 @@ def meeting_view(meeting: Meeting, role: str | None) -> dict:
     }
 
 
+def listed_view(listed: ListedMeeting) -> dict:
+    match = listed.match
+    return {
+        **meeting_view(listed.meeting, listed.role, listed.is_live),
+        "match": match and {"kind": match.kind, "text": match.text, "speaker": match.speaker},
+    }
+
+
 def participant_view(p: Participant) -> dict:
     return {"user_id": p.user_id, "name": p.name, "email": p.email, "role": p.role, "display_lang": p.display_lang}
 
 
 @router.get("")
-async def list_meetings(user: User = Depends(current_user), c: Container = Depends(get_container)) -> list[dict]:
-    return [meeting_view(m, role) for m, role in await c.meetings.list_for_user(user.id)]
+async def list_meetings(
+    state: MeetingFilter = MeetingFilter.ALL,
+    org_id: str | None = None,
+    q: str = Query("", max_length=100),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(12, ge=1, le=100),
+    user: User = Depends(current_user),
+    c: Container = Depends(get_container),
+) -> dict:
+    found = await c.directory.page(user.id, state, org_id, q, page, page_size)
+    items = [listed_view(listed) for listed in found.items]
+    return {"items": items, "page": page, "page_size": page_size, "total": found.counts[state.value], "counts": found.counts}
+
+
+@router.get("/overview")
+async def overview(user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+    lists = await c.directory.overview(user.id)
+    return {name: [listed_view(listed) for listed in items] for name, items in lists.items()}
 
 
 @router.post("")
@@ -106,7 +135,7 @@ async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Co
     participants = await c.meetings.participants(meeting_id)
     mine = next((p for p in participants if p.user_id == user.id), None)
     return {
-        "meeting": meeting_view(meeting, actor.role.value),
+        "meeting": meeting_view(meeting, actor.role.value, await c.directory.is_live(meeting)),
         "me": {"user_id": user.id, "name": user.name, "role": actor.role.value, "display_lang": mine.display_lang if mine else None},
         "participants": [participant_view(p) for p in participants],
         "documents": [document_view(d) for d in await c.repo.list_documents(meeting_id)],
@@ -118,7 +147,12 @@ async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Co
 
 @router.patch("/{meeting_id}")
 async def update_meeting(meeting_id: str, body: UpdateBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
-    await c.meetings.set_meet_url(meeting_id, user.id, body.meet_url)
+    if "meet_url" in body.model_fields_set:
+        await c.meetings.set_meet_url(meeting_id, user.id, body.meet_url)
+    if body.invite_only is not None:
+        await c.meetings.set_invite_only(meeting_id, user.id, body.invite_only)
+    if "scheduled_at" in body.model_fields_set:
+        await c.meetings.set_schedule(meeting_id, user.id, body.scheduled_at)
     actor = await c.access.member(meeting_id, user.id)
     return meeting_view(await c.access.meeting(meeting_id), actor.role.value)
 

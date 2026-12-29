@@ -4,6 +4,7 @@ Adapters live in `adapters/`; the core never imports them.
 """
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Any, AsyncIterator, Protocol
 
 from meetmind.domain.models import (
@@ -15,15 +16,20 @@ from meetmind.domain.models import (
     LoginCode,
     Meeting,
     MeetingEvent,
+    MeetingPage,
+    MeetingQuery,
     Minutes,
     MinutesRecord,
     OrgMember,
     Organization,
+    Page,
     Participant,
     Poll,
     PresenterState,
     ProcessedDocument,
     Segment,
+    Task,
+    TextMatch,
     Translation,
     User,
     VerifiedIdentity,
@@ -212,6 +218,40 @@ class MinutesExporter(Protocol):
     def export(self, meeting: Meeting, minutes: Minutes, participants: list[Participant]) -> bytes: ...
 
 
+class MeetingIndex(Protocol):
+    """Finds the meetings a person may see: their own, and the live open ones of their organizations."""
+
+    async def find(self, query: MeetingQuery) -> MeetingPage: ...
+
+    async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
+        """Ids of LiveKit meetings, visible to the user once live, whose recording is not running."""
+        ...
+
+    async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
+        """The first line of each meeting that contains the folded text."""
+        ...
+
+
+class TaskStore(Protocol):
+    async def list_for(self, meeting_id: str) -> list[Task]: ...
+
+    async def replace(self, meeting_id: str, tasks: list[Task]) -> None:
+        """Makes these the tasks of the meeting. Those already known keep whether they are done."""
+        ...
+
+    async def get(self, task_id: str) -> Task | None: ...
+
+    async def set_done(self, task_id: str, is_done: bool) -> None: ...
+
+    async def find(self, user_id: str, only_mine: bool, is_done: bool, page: int, page_size: int) -> Page:
+        """ListedTask items of the meetings the user is in: their own first, then by due date."""
+        ...
+
+    async def claim_due(self, first: date, last: date) -> list[Task]:
+        """Open tasks with an owner, due in that range, that nobody was reminded of. Each is returned only once."""
+        ...
+
+
 class Repository(Protocol):
     # users and sign-in
     async def create_user(self, email: str, name: str) -> User: ...
@@ -243,11 +283,10 @@ class Repository(Protocol):
     async def create_meeting(self, org_id: str, owner_id: str, title: str, meet_url: str | None, scheduled_at, platform: str = "meet", invite_only: bool = True) -> Meeting: ...
     async def get_meeting(self, meeting_id: str) -> Meeting | None: ...
     async def get_meeting_by_code(self, code: str) -> Meeting | None: ...
-    async def list_meetings_for_user(self, user_id: str) -> list[tuple[Meeting, str]]: ...
-    async def list_open_org_meetings(self, user_id: str, statuses: list[str]) -> list[Meeting]:
-        """Meetings of the user's organizations that are open to members and that the user is not in yet."""
-        ...
     async def list_meetings_by_status(self, statuses: list[str]) -> list[Meeting]: ...
+    async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
+        """Meetings planned in that range and not reminded of yet. Each is returned only once, to one process."""
+        ...
     async def update_meeting(self, meeting_id: str, **fields: Any) -> None: ...
     # participants
     async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> Participant: ...
@@ -267,4 +306,7 @@ class Repository(Protocol):
     async def list_translations(self, meeting_id: str, lang: str) -> dict[str, Translation]: ...
     # minutes
     async def get_minutes(self, meeting_id: str) -> MinutesRecord | None: ...
-    async def save_minutes(self, meeting_id: str, minutes: Minutes, status: str) -> MinutesRecord: ...
+    async def save_minutes(self, meeting_id: str, minutes: Minutes, status: str, updated_at: datetime | None = None) -> MinutesRecord: ...
+    async def list_untracked_minutes(self) -> list[MinutesRecord]:
+        """Minutes from before tasks and search existed: they have to be saved once more."""
+        ...

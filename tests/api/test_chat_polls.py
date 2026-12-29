@@ -27,7 +27,7 @@ def create_poll(client, host, path, **extra) -> dict:
 
 def test_a_message_reaches_everybody_and_is_kept(client, room):
     host, guest, path = room
-    with client.websocket_connect(f"/ws{path.removeprefix('/api')}?token={host.token}") as ws:
+    with client.websocket_connect(f"/ws{path.removeprefix('/api')}", subprotocols=host.socket) as ws:
         sent = client.post(f"{path}/messages", json={"text": "  Chào cả nhà  "}, headers=guest.headers).json()
         assert until(ws, "chat.message")["message"] == sent
     assert sent["text"] == "Chào cả nhà" and sent["name"] == "Đức"
@@ -44,7 +44,7 @@ def test_chat_refuses_empty_text_and_strangers(client, room, make_user):
 
 def test_everybody_sees_the_poll_and_its_totals_but_not_who_voted(client, room):
     host, guest, path = room
-    with client.websocket_connect(f"/ws{path.removeprefix('/api')}?token={guest.token}") as ws:
+    with client.websocket_connect(f"/ws{path.removeprefix('/api')}", subprotocols=guest.socket) as ws:
         poll = create_poll(client, host, path)
         assert until(ws, "poll.changed")["poll"]["question"] == "Chốt lịch nào?"
         client.put(f"{path}/polls/{poll['id']}/vote", json={"choices": [1]}, headers=host.headers)

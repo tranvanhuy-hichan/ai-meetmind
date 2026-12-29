@@ -7,14 +7,15 @@ import { CreateDialog } from "@/components/ui/dialogs";
 import { Dialog } from "@/components/ui/Dialog";
 import { avatarClass, IconCaption, IconDoc, IconMail, IconPlus, IconSearch, IconUsers, IconVideo, initials } from "@/components/ui/Icons";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
-import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
-import { useMeetingList } from "@/features/meetings/hooks/useMeetingList";
+import { MeetingBrowser } from "@/features/meetings/components/MeetingBrowser";
+import { MeetingCards } from "@/features/meetings/components/MeetingCards";
 import { ORG_ROLE_LABEL as ROLE_LABEL } from "@/features/orgs/orgRole";
 import { Shell } from "@/components/layout/Shell";
 import { OrgDetailSkeleton } from "@/components/ui/Skeleton";
 import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import { dateShort, dateTime } from "@/lib/format";
+import { usePolled } from "@/lib/hooks/usePolled";
 import type { OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
 
 type Tab = "overview" | "members" | "meetings" | "settings";
@@ -24,6 +25,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "meetings", label: "Phiên họp" },
   { id: "settings", label: "Cài đặt" },
 ];
+
+const RECENT_COUNT = 4;
 
 export default function OrgPage({ params }: { params: { id: string } }) {
   return (
@@ -38,7 +41,7 @@ function OrgView({ id }: { id: string }) {
   const query = useSearchParams();
   const { user, logout } = useRequireUser();
   const [org, setOrg] = useState<OrgDetail | null>(null);
-  const meetings = useMeetingList(user !== null);
+  const { data: latest } = usePolled(user ? id : null, () => api.listMeetings({ org_id: id, state: "all", q: "", page: 1, page_size: RECENT_COUNT }));
   const [allOrgs, setAllOrgs] = useState<OrgSummary[]>([]);
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
   const [error, setError] = useState("");
@@ -71,7 +74,8 @@ function OrgView({ id }: { id: string }) {
     }
   }
 
-  const mine = useMemo(() => (meetings ?? []).filter((m) => m.org_id === id), [meetings, id]);
+  const counts = latest?.counts ?? { all: 0, live: 0, upcoming: 0, ready: 0, recent: 0 };
+  const orgName = useMemo(() => new Map(org ? [[org.id, org.name]] : []), [org]);
 
   const manage = org?.role === "owner" || org?.role === "admin";
   const isOwner = org?.role === "owner";
@@ -106,7 +110,7 @@ function OrgView({ id }: { id: string }) {
                   <span className={`tag ${manage ? "accent" : ""}`}>{ROLE_LABEL[org.role]}</span>
                 </div>
                 <p>
-                  {org.members.length} thành viên · {mine.length} phiên họp · tạo ngày {dateShort(org.created_at)}
+                  {org.members.length} thành viên · {counts.all} phiên họp · tạo ngày {dateShort(org.created_at)}
                 </p>
               </div>
             </div>
@@ -130,7 +134,7 @@ function OrgView({ id }: { id: string }) {
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => goTab(t.id)}>
                 {t.label}
                 {t.id === "members" && <span className="count">{org.members.length}</span>}
-                {t.id === "meetings" && <span className="count">{mine.length}</span>}
+                {t.id === "meetings" && <span className="count">{counts.all}</span>}
               </button>
             ))}
           </div>
@@ -142,14 +146,14 @@ function OrgView({ id }: { id: string }) {
               <div className="col" style={{ gap: 18 }}>
                 <div className="stats">
                   <div className="stat"><span className="icon-tile av-3"><IconUsers /></span><div><b className="num">{org.members.length}</b><span>Thành viên</span></div></div>
-                  <div className="stat"><span className="icon-tile av-0"><IconVideo /></span><div><b className="num">{mine.length}</b><span>Phiên họp</span></div></div>
-                  <div className="stat"><span className="icon-tile av-5"><IconCaption /></span><div><b className="num">{mine.filter(isLive).length}</b><span>Đang diễn ra</span></div></div>
-                  <div className="stat"><span className="icon-tile av-4"><IconDoc /></span><div><b className="num">{mine.filter((m) => m.status === "ready").length}</b><span>Đã có biên bản</span></div></div>
+                  <div className="stat"><span className="icon-tile av-0"><IconVideo /></span><div><b className="num">{counts.all}</b><span>Phiên họp</span></div></div>
+                  <div className="stat"><span className="icon-tile av-5"><IconCaption /></span><div><b className="num">{counts.live}</b><span>Đang diễn ra</span></div></div>
+                  <div className="stat"><span className="icon-tile av-4"><IconDoc /></span><div><b className="num">{counts.ready}</b><span>Đã có biên bản</span></div></div>
                 </div>
 
                 <section className="card">
                   <div className="panel-head"><h2 className="grow">Phiên họp gần đây</h2><button className="btn sm ghost" onClick={() => goTab("meetings")}>Xem tất cả</button></div>
-                  <MeetingTable meetings={meetings === null ? null : mine.slice(0, 5)} empty="Tổ chức này chưa có phiên họp nào." />
+                  {latest?.items.length === 0 ? <p className="hm-blank">Tổ chức này chưa có phiên họp nào.</p> : <MeetingCards showRole meetings={latest?.items ?? null} orgName={orgName} />}
                 </section>
               </div>
 
@@ -272,9 +276,9 @@ function OrgView({ id }: { id: string }) {
           )}
 
           {tab === "meetings" && (
-            <section className="card" style={{ marginTop: 18 }}>
-              <MeetingTable meetings={meetings === null ? null : mine} empty="Tổ chức này chưa có phiên họp nào. Bấm “Tạo phiên họp” để bắt đầu." />
-            </section>
+            <div style={{ marginTop: 18 }}>
+              <MeetingBrowser isReady={user !== null} orgId={id} orgName={orgName} emptyText="Tổ chức này chưa có phiên họp nào. Bấm “Tạo phiên họp” để bắt đầu." />
+            </div>
           )}
 
           {tab === "settings" && <Settings org={org} manage={manage} onRenamed={load} onLeave={() => act(async () => { if (user) { await api.removeOrgMember(org.id, user.id); } router.push("/"); })} />}

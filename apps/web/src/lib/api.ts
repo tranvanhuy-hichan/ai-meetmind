@@ -4,6 +4,7 @@ import type {
   Poll,
   PollDraft,
   InviteResult,
+  ListedTask,
   Language,
   MeetingDetail,
   MeetingSummary,
@@ -81,6 +82,49 @@ export interface VideoPass {
   token: string;
 }
 
+export type MeetingState = "all" | "live" | "upcoming" | "ready" | "recent";
+export type TaskScope = "mine" | "all";
+export type TaskState = "open" | "done";
+
+export interface Page<T> {
+  items: T[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface MeetingPage extends Page<MeetingSummary> {
+  counts: Record<MeetingState, number>;
+}
+
+/** What the home page shows. */
+export type Overview = Record<"live" | "upcoming" | "recent" | "ready", MeetingSummary[]>;
+
+/** Only the fields that are given change. */
+export interface MeetingPatch {
+  meet_url?: string | null;
+  invite_only?: boolean;
+  scheduled_at?: string | null;
+}
+
+interface NewMeeting {
+  org_id: string;
+  title: string;
+  meet_url: string | null;
+  platform: Platform;
+  invite_only: boolean;
+  scheduled_at: string | null;
+}
+
+/** Empty values are left out of the address. */
+function toQuery(params: Record<string, string | number>): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== "") query.set(name, String(value));
+  }
+  return query.toString();
+}
+
 export interface Session {
   token: string;
   user: User;
@@ -108,8 +152,13 @@ export const api = {
   config: () => json<AppConfig>("/api/config"),
   googleLogin: (credential: string) => json<Session>("/api/auth/google", { method: "POST", ...body({ credential }) }),
 
-  listMeetings: () => json<MeetingSummary[]>("/api/meetings"),
-  createMeeting: (meeting: { org_id: string; title: string; meet_url: string | null; platform: Platform; invite_only: boolean }) =>
+  listMeetings: (params: { org_id: string; state: MeetingState; q: string; page: number; page_size: number }) =>
+    json<MeetingPage>(`/api/meetings?${toQuery(params)}`),
+  meetingOverview: () => json<Overview>("/api/meetings/overview"),
+  listTasks: (params: { scope: TaskScope; state: TaskState; page: number; page_size: number }) =>
+    json<Page<ListedTask>>(`/api/tasks?${toQuery(params)}`),
+  setTaskDone: (id: string, is_done: boolean) => json(`/api/tasks/${id}`, { method: "PATCH", ...body({ is_done }) }),
+  createMeeting: (meeting: NewMeeting) =>
     json<MeetingSummary>("/api/meetings", { method: "POST", ...body(meeting) }),
   inviteToMeeting: (id: string, emails: string[]) =>
     json<InviteResult>(`/api/meetings/${id}/invitations`, { method: "POST", ...body({ emails }) }),
@@ -136,8 +185,7 @@ export const api = {
   vote: (id: string, pollId: string, choices: number[]) =>
     json<Poll>(`/api/meetings/${id}/polls/${pollId}/vote`, { method: "PUT", ...body({ choices }) }),
   closePoll: (id: string, pollId: string) => raw(`/api/meetings/${id}/polls/${pollId}/close`, { method: "POST" }),
-  setMeetUrl: (id: string, meet_url: string | null) =>
-    json<MeetingSummary>(`/api/meetings/${id}`, { method: "PATCH", ...body({ meet_url }) }),
+  updateMeeting: (id: string, patch: MeetingPatch) => json<MeetingSummary>(`/api/meetings/${id}`, { method: "PATCH", ...body(patch) }),
   createMeetRoom: (id: string) => json<{ authorize_url: string }>(`/api/meetings/${id}/meet-room`, { method: "POST" }),
   // Zoom only: keep the room and sign in again so the owner can join it as host (lets the bot record)
   zoomHostLogin: (id: string) => json<{ authorize_url: string }>(`/api/meetings/${id}/meet-room?host=true`, { method: "POST" }),
@@ -179,6 +227,7 @@ function saveBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function socketUrl(meetingId: string, token: string): string {
-  return `${API_BASE.replace(/^http/, "ws")}/ws/meetings/${meetingId}?token=${encodeURIComponent(token)}`;
+/** The token travels as a subprotocol: in the address it would be written to the logs of every server on the way. */
+export function openMeetingSocket(meetingId: string, token: string): WebSocket {
+  return new WebSocket(`${API_BASE.replace(/^http/, "ws")}/ws/meetings/${meetingId}`, ["meetmind", token]);
 }

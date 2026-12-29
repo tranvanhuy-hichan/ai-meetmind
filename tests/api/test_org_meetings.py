@@ -36,7 +36,7 @@ def set_status(client, meeting_id: str, status: str) -> None:
 
 
 def listed(client, user) -> dict[str, dict]:
-    return {m["id"]: m for m in client.get("/api/meetings", headers=user.headers).json()}
+    return {m["id"]: m for m in client.get("/api/meetings", headers=user.headers).json()["items"]}
 
 
 def test_a_live_open_meeting_is_shown_to_the_organization_only(client, team):
@@ -66,7 +66,7 @@ def test_a_member_joins_without_a_code(client, team):
         joined = client.post(f"/api/meetings/{meeting_id}/join", headers=colleague.headers)
         assert joined.status_code == 200 and joined.json()["role"] == "member"
         assert joined.json()["meet_url"] == MEET_LINK
-    mine = [m for m in client.get("/api/meetings", headers=colleague.headers).json() if m["id"] == meeting_id]
+    mine = [m for m in client.get("/api/meetings", headers=colleague.headers).json()["items"] if m["id"] == meeting_id]
     assert [m["role"] for m in mine] == ["member"]
 
 

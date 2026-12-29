@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import datetime, timedelta, timezone
+
+from meetmind.application.ports import EmailSender, Repository, TaskStore
+from meetmind.application.services.mail import meeting_reminder_mail, task_reminder_mail
+from meetmind.application.services.orgs import login_link
+from meetmind.domain.dates import LOCAL_TIME
+from meetmind.domain.models import EmailMessage, Meeting, Task
+
+log = logging.getLogger(__name__)
+
+CHECK_EVERY_S = 60
+BEFORE_MEETING = timedelta(minutes=15)
+TASK_HOURS = range(8, 20)  # nobody wants a mail about a task at midnight
+
+
+class ReminderService:
+    """Emails before a planned meeting starts and the day before a task is due.
+
+    Every API process runs this. What is due is claimed in the database first, so each mail is sent by one of them;
+    a process that dies in between loses that mail rather than sending it twice."""
+
+    def __init__(self, repo: Repository, tasks: TaskStore, mailer: EmailSender, app_url: str):
+        self._repo = repo
+        self._tasks = tasks
+        self._mailer = mailer
+        self._app_url = app_url
+
+    async def run(self) -> None:
+        while True:
+            try:
+                await self.send_due(datetime.now(timezone.utc))
+            except Exception:
+                log.exception("could not send the reminders")
+            await asyncio.sleep(CHECK_EVERY_S)
+
+    async def send_due(self, now: datetime) -> None:
+        for meeting in await self._repo.claim_starting_meetings(now, now + BEFORE_MEETING):
+            await self._remind_of_meeting(meeting)
+        local_now = now.astimezone(LOCAL_TIME)
+        if local_now.hour in TASK_HOURS:
+            today = local_now.date()
+            for task in await self._tasks.claim_due(today, today + timedelta(days=1)):
+                await self._remind_of_task(task)
+
+    async def _remind_of_meeting(self, meeting: Meeting) -> None:
+        participants = await self._repo.list_participants(meeting.id)
+        invited = [i.email for i in await self._repo.list_invitations(meeting.org_id) if i.meeting_id == meeting.id]
+        for email in dict.fromkeys([*[p.email for p in participants], *invited]):
+            link = login_link(self._app_url, email, f"/meetings/{meeting.id}")
+            await self._send(meeting_reminder_mail(email, meeting.title, meeting.scheduled_at, link))
+
+    async def _remind_of_task(self, task: Task) -> None:
+        owner = await self._repo.get_user(task.owner_id or "")
+        meeting = await self._repo.get_meeting(task.meeting_id)
+        if owner is None or meeting is None or await self._repo.get_participant(meeting.id, owner.id) is None:
+            return
+        link = login_link(self._app_url, owner.email, "/tasks")
+        await self._send(task_reminder_mail(owner.email, task.task, meeting.title, task.due_on, link))
+
+    async def _send(self, message: EmailMessage) -> None:
+        try:
+            await self._mailer.send(message)
+        except Exception:
+            log.exception("could not send a reminder")

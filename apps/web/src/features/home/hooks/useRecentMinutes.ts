@@ -4,9 +4,6 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { MeetingSummary, MinutesData } from "@/lib/types";
 
-/** Tasks further back than this are old news on the home page. */
-const MEETINGS_TO_READ = 5;
-
 export interface MeetingMinutes {
   meeting: MeetingSummary;
   minutes: MinutesData;
@@ -21,21 +18,22 @@ async function readMinutes(meeting: MeetingSummary): Promise<MeetingMinutes | nu
   }
 }
 
-/** Minutes of the latest finished meetings, newest first; null while they load. */
+/** The minutes of these finished meetings; null while they load. */
 export function useRecentMinutes(meetings: MeetingSummary[] | null): MeetingMinutes[] | null {
   const [recent, setRecent] = useState<MeetingMinutes[] | null>(null);
+  const ids = meetings === null ? null : meetings.map((meeting) => meeting.id).join();
 
   useEffect(() => {
     if (meetings === null) return;
     let isCurrent = true;
-    const finished = meetings.filter((meeting) => meeting.status === "ready").slice(0, MEETINGS_TO_READ);
-    Promise.all(finished.map(readMinutes)).then((results) => {
+    Promise.all(meetings.map(readMinutes)).then((results) => {
       if (isCurrent) setRecent(results.filter((result): result is MeetingMinutes => result !== null));
     });
     return () => {
       isCurrent = false;
     };
-  }, [meetings]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the list is refreshed often; only other meetings need reading
+  }, [ids]);
 
   return recent;
 }

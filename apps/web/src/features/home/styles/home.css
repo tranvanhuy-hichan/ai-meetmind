@@ -19,7 +19,7 @@
 .hm-minute { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); color: var(--ink); overflow: hidden; transition: border-color 120ms; }
 .hm-minute:hover { border-color: var(--violet); text-decoration: none; }
 .hm-minute b, .hm-orgs b { display: block; }
-.hm-minute .grow, .hm-tasks .grow, .hm-orgs .grow { min-width: 0; }
+.hm-minute .grow, .hm-orgs .grow { min-width: 0; }
 
 .hm-minutes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .hm-minutes > :only-child { grid-column: 1 / -1; }
@@ -30,14 +30,10 @@
 
 .hm-pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 34px 18px; }
 .hm-pair .card { overflow: hidden; }
-.hm-tasks, .hm-orgs { margin: 0; padding: 0; list-style: none; }
-.hm-tasks a, .hm-orgs a { display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; color: var(--ink); transition: background 120ms; }
-.hm-tasks li + li, .hm-orgs li + li { border-top: 1px solid var(--line); }
-.hm-tasks a:hover, .hm-orgs a:hover { background: var(--soft); text-decoration: none; }
-.hm-tasks b { display: -webkit-box; font-size: 14.5px; font-weight: 600; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.hm-tasks .muted { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
-.hm-tasks .mn-due { flex: 0 0 auto; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-nobody { background: #eeecf5; color: var(--muted); }
+.hm-orgs { margin: 0; padding: 0; list-style: none; }
+.hm-orgs a { display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; color: var(--ink); transition: background 120ms; }
+.hm-orgs li + li { border-top: 1px solid var(--line); }
+.hm-orgs a:hover { background: var(--soft); text-decoration: none; }
 .hm-orgs a { align-items: center; }
 .hm-orgs .icon-tile { width: 42px; height: 42px; }
 .hm-orgs .icon { color: var(--muted); }

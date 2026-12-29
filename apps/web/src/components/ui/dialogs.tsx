@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
+import { fromLocalInput, ScheduleField } from "@/features/meetings/components/ScheduleField";
 import { api, type Rooms } from "@/lib/api";
 import { PLATFORM_LABEL } from "@/lib/format";
 import type { MeetingSummary, OrgSummary, Platform } from "@/lib/types";
@@ -24,6 +25,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
   const [url, setUrl] = useState("");
   const [makeRoom, setMakeRoom] = useState(true);
+  const [time, setTime] = useState("");
   const [isInviteOnly, setIsInviteOnly] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
     setBusy(true);
     setError("");
     try {
-      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly });
+      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly, scheduled_at: fromLocalInput(time) });
       if (wantRoom) {
         try {
           window.location.href = (await api.createMeetRoom(meeting.id)).authorize_url; // Google or Zoom asks once, then sends the user back to the room
@@ -92,6 +94,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
       ) : (
         <p className="muted small" style={{ margin: 0 }}>Họp ngay trong MeetMind, không cần link hay tài khoản khác.</p>
       )}
+      <ScheduleField id="s" label="Giờ hẹn (để trống nếu họp ngay)" value={time} onChange={setTime} />
       <div className="field">
         <label>Ai vào được</label>
         <label className="row small" style={{ gap: 8 }}>

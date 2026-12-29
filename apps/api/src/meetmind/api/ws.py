@@ -10,7 +10,7 @@ import logging
 import uuid
 
 import jwt
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 
 from meetmind.api.container import Container
@@ -24,6 +24,7 @@ from meetmind.application.services.topics import meeting_topic
 log = logging.getLogger(__name__)
 router = APIRouter()
 
+_PROTOCOL = "meetmind"
 _KEEP_PRESENT_S = 20  # a connection that is not confirmed for 60 seconds counts as gone
 
 
@@ -80,16 +81,25 @@ async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> No
         await c.presenter.move(meeting_id, actor, msg.get("position") or {})
 
 
+def _get_token(ws: WebSocket) -> str:
+    """The browser offers two subprotocols, "meetmind" and its token: a socket cannot carry an Authorization header,
+    and a token in the address would end up in the logs of every server on the way."""
+    offered = ws.scope.get("subprotocols") or []
+    if len(offered) != 2 or offered[0] != _PROTOCOL:
+        return ""
+    return offered[1]
+
+
 @router.websocket("/ws/meetings/{meeting_id}")
-async def meeting_socket(ws: WebSocket, meeting_id: str, token: str = Query("")) -> None:
+async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
     c: Container = ws.app.state.container
     try:
-        user_id = decode_token(token, c.settings.jwt_secret)
+        user_id = decode_token(_get_token(ws), c.settings.jwt_secret)
         actor = await c.access.member(meeting_id, user_id)
     except (jwt.PyJWTError, DomainError):
         await ws.close(code=4401)
         return
-    await ws.accept()
+    await ws.accept(subprotocol=_PROTOCOL)
 
     mine = await c.repo.get_participant(meeting_id, user_id)
     conn = Connection(uuid.uuid4().hex, meeting_id, user_id, actor.name, mine.display_lang if mine else None)

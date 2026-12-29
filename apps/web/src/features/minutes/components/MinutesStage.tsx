@@ -51,7 +51,7 @@ export function MinutesStage({ meeting, status, canManage, segments, participant
           {record.isEditing ? (
             <MinutesEditor minutes={minutes} names={participants.map((person) => person.name)} onEdit={edit} />
           ) : (
-            <MinutesReader minutes={minutes} segments={segments} />
+            <MinutesReader minutes={minutes} segments={segments} tasks={record.tasks} onToggleTask={record.toggleTask} />
           )}
         </article>
       </div>

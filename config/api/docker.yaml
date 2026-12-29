@@ -24,4 +24,10 @@ storage:
   secret_key: ${MINIO_SECRET_KEY}
   bucket: ${MINIO_BUCKET:-meetmind}
 email:
-  adapter: console
+  adapter: ${EMAIL_ADAPTER:-console}  # console: nothing is sent | smtp: needs SMTP_USERNAME and SMTP_PASSWORD
+  host: ${SMTP_HOST:-smtp.gmail.com}
+  port: ${SMTP_PORT:-587}
+  sender: ${SMTP_USERNAME:-}
+  sender_name: MeetMind
+  username: ${SMTP_USERNAME:-}
+  password: ${SMTP_PASSWORD:-}

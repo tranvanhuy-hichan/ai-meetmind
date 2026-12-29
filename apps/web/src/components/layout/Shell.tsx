@@ -12,6 +12,7 @@ import {
   IconLogout,
   IconMeetMark,
   IconPlus,
+  IconTasks,
   IconUser,
   IconVideo,
   initials,
@@ -65,6 +66,7 @@ export function Shell({ user, onLogout, children }: Props) {
     <>
       <Link href="/" className={navClass(path === "/")}><IconHome />Trang chủ</Link>
       <Link href="/meetings" className={navClass(path === "/meetings")}><IconVideo />Phiên họp</Link>
+      <Link href="/tasks" className={navClass(path === "/tasks")}><IconTasks />Công việc</Link>
     </>
   );
 

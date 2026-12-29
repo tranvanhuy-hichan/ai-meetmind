@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, socketUrl } from "@/lib/api";
+import { api, openMeetingSocket, type MeetingPatch } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import type { CaptionUpdate } from "@/features/meetings/components/LiveCaptions";
 import type {
@@ -221,7 +221,7 @@ export function useMeetingRoom(meetingId: string) {
     };
 
     const connect = () => {
-      const ws = new WebSocket(socketUrl(meetingId, token));
+      const ws = openMeetingSocket(meetingId, token);
       wsRef.current = ws;
       ws.onopen = () => {
         setConnected(true);
@@ -291,8 +291,8 @@ export function useMeetingRoom(meetingId: string) {
     requests,
     dismissRequest: (userId: string) => setRequests((prev) => prev.filter((r) => r.user_id !== userId)),
     hasMinutes,
-    setMeetUrl: (url: string | null) =>
-      api.setMeetUrl(meetingId, url).then((m) => setDetail((d) => (d ? { ...d, meeting: m } : d))),
+    updateMeeting: (patch: MeetingPatch) =>
+      api.updateMeeting(meetingId, patch).then((m) => setDetail((d) => (d ? { ...d, meeting: m } : d))),
     claim: () => send({ type: "presenter.claim" }),
     release: () => send({ type: "presenter.release" }),
     grant: (userId: string) => send({ type: "presenter.grant", user_id: userId }),

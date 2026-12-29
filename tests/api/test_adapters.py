@@ -164,14 +164,28 @@ async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
         async def list_segments(self, meeting_id):
             return segs
 
-        async def save_minutes(self, meeting_id, minutes, status):
+        async def save_minutes(self, meeting_id, minutes, status, updated_at):
             saved["minutes"] = minutes
             return minutes
 
-    await MinutesService(Repo(), ModelThatCitesLabels()).generate("m")
+        async def get_meeting(self, meeting_id):
+            return None
+
+        async def list_participants(self, meeting_id):
+            return []
+
+    class Tasks:
+        async def list_for(self, meeting_id):
+            return []
+
+        async def replace(self, meeting_id, tasks):
+            saved["tasks"] = tasks
+
+    await MinutesService(Repo(), ModelThatCitesLabels(), Tasks()).generate("m")
     m = saved["minutes"]
     assert m.decisions[0].evidence_segment_id == segs[1].id
     assert [a.evidence_segment_id for a in m.action_items] == [segs[2].id, None]
+    assert [t.id for t in saved["tasks"]] == [a.id for a in m.action_items] and all(a.id for a in m.action_items)
 
 
 def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_path):

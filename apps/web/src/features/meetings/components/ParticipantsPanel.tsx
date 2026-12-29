@@ -1,15 +1,17 @@
 "use client";
 
-import { api, type Rooms } from "@/lib/api";
+import { api, type MeetingPatch, type Rooms } from "@/lib/api";
 import { InviteCode } from "@/features/meetings/components/InviteCode";
+import { MeetingSettings } from "@/features/meetings/components/MeetingSettings";
 import { MeetingLink } from "@/features/meetings/components/MeetingLink";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
 import { avatarClass, initials } from "@/components/ui/Icons";
 import { ROLE_LABEL } from "@/lib/format";
-import type { MeetingSummary, Participant, PresenterRef } from "@/lib/types";
+import type { MeetingStatus, MeetingSummary, Participant, PresenterRef } from "@/lib/types";
 
 interface Props {
   meeting: MeetingSummary;
+  status: MeetingStatus;
   meId: string;
   isHost: boolean;
   canManage: boolean;
@@ -18,16 +20,16 @@ interface Props {
   online: Set<string>;
   presenter: PresenterRef | null;
   onChanged: () => void;
-  onMeetUrl: (url: string | null) => Promise<unknown>;
+  onUpdate: (patch: MeetingPatch) => Promise<unknown>;
   meetRooms: Rooms;
   speaking?: string[];
 }
 
-export function ParticipantsPanel({ meeting, meId, isHost, canManage, isOver, participants, online, presenter, onChanged, onMeetUrl, meetRooms, speaking = [] }: Props) {
+export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, isOver, participants, online, presenter, onChanged, onUpdate, meetRooms, speaking = [] }: Props) {
   return (
     <div className="pp">
       {!isOver && meeting.platform !== "livekit" && (
-        <MeetingLink meeting={meeting} canManage={canManage} meetRooms={meetRooms} onMeetUrl={onMeetUrl} />
+        <MeetingLink meeting={meeting} canManage={canManage} meetRooms={meetRooms} onMeetUrl={(url) => onUpdate({ meet_url: url })} />
       )}
 
       {!isOver && canManage && (
@@ -47,6 +49,8 @@ export function ParticipantsPanel({ meeting, meId, isHost, canManage, isOver, pa
           />
         </section>
       )}
+
+      {!isOver && canManage && <MeetingSettings meeting={meeting} status={status} onUpdate={onUpdate} />}
 
       <div className="pp-title pp-people-head">
         <span>Người tham gia ({participants.length})</span>

@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomEvents } from "@/features/meetings/hooks/useMeetingRoom";
 import { api } from "@/lib/api";
-import type { MeetingStatus, MinutesData, MinutesResponse } from "@/lib/types";
+import type { MeetingStatus, MinutesData, MinutesResponse, Task } from "@/lib/types";
 
 const EMPTY: MinutesData = { summary: "", topics: [], decisions: [], action_items: [] };
 
-type Task = "" | "generate" | "save";
+type Activity = "" | "generate" | "save";
 
 /** Minutes of one meeting. New ones from the server never replace edits that are not saved yet. */
 export function useMinutes(meetingId: string, meetingStatus: MeetingStatus, onEvent: RoomEvents["onEvent"]) {
@@ -15,7 +15,7 @@ export function useMinutes(meetingId: string, meetingStatus: MeetingStatus, onEv
   const [edited, setEdited] = useState<MinutesData | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [busy, setBusy] = useState<Task>("");
+  const [busy, setBusy] = useState<Activity>("");
   const [error, setError] = useState("");
   const isDirty = edited !== null;
   const isDirtyRef = useRef(isDirty);
@@ -42,7 +42,7 @@ export function useMinutes(meetingId: string, meetingStatus: MeetingStatus, onEv
     });
   }, [onEvent, load]);
 
-  async function run(task: Task, action: () => Promise<MinutesResponse>) {
+  async function run(task: Activity, action: () => Promise<MinutesResponse>) {
     setBusy(task);
     setError("");
     try {
@@ -63,6 +63,17 @@ export function useMinutes(meetingId: string, meetingStatus: MeetingStatus, onEv
     run("generate", () => api.generateMinutes(meetingId));
   }
 
+  async function toggleTask(task: Task) {
+    setError("");
+    try {
+      await api.setTaskDone(task.id, !task.is_done);
+      const replace = (item: Task) => (item.id === task.id ? { ...item, is_done: !task.is_done } : item);
+      setSaved((current) => current && { ...current, tasks: current.tasks.map(replace) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không cập nhật được công việc");
+    }
+  }
+
   function cancelEditing() {
     if (isDirty && !window.confirm("Bỏ các thay đổi chưa lưu?")) return;
     setEdited(null);
@@ -73,6 +84,8 @@ export function useMinutes(meetingId: string, meetingStatus: MeetingStatus, onEv
 
   return {
     minutes,
+    tasks: saved?.tasks ?? [],
+    toggleTask,
     isEditing,
     isFinal: saved?.status === "final",
     updatedAt: saved?.updated_at ?? null,

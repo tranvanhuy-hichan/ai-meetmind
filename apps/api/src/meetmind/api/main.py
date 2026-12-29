@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 
 from meetmind.api import ws
 from meetmind.api.container import build_container
-from meetmind.api.routes import auth, chat, documents, google, meetings, minutes, orgs, polls, transcript, video
+from meetmind.api.log_filter import hide_tokens_in_logs
+from meetmind.api.routes import auth, chat, documents, google, meetings, minutes, orgs, polls, tasks, transcript, video
 from meetmind.api.settings import DEV_SECRET, Settings, load_config
 from meetmind.domain.errors import DomainError, Invalid, NotFound, PermissionDenied
 
@@ -22,6 +23,7 @@ _STATUS = {NotFound: 404, PermissionDenied: 403, Invalid: 400}
 def create_app(settings: Settings | None = None, config: dict[str, Any] | None = None) -> FastAPI:
     settings = settings or Settings()
     config = config or load_config(settings.config_path)
+    hide_tokens_in_logs()
     if settings.jwt_secret == DEV_SECRET:
         log.warning("MEETMIND_JWT_SECRET is not set: using the insecure development secret")
 
@@ -45,7 +47,7 @@ def create_app(settings: Settings | None = None, config: dict[str, Any] | None =
     async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=_STATUS.get(type(exc), 400))
 
-    for module in (auth, orgs, meetings, documents, transcript, minutes, google, video, chat, polls):
+    for module in (auth, orgs, meetings, documents, transcript, minutes, google, video, chat, polls, tasks):
         app.include_router(module.router)
     app.include_router(meetings.languages_router)
     app.include_router(ws.router)

@@ -66,6 +66,10 @@ export interface MeetingSummary {
   ended_at: string | null;
   created_at: string | null;
   invite_only: boolean;
+  /** Recording, or a LiveKit room with people inside. */
+  is_live: boolean;
+  /** Where a search found its words, when not in the title. */
+  match?: { kind: "transcript" | "minutes"; text: string; speaker: string } | null;
   /** null: a live meeting of your organization that you may join but have not. */
   role: Role | null;
 }
@@ -141,6 +145,26 @@ export interface ActionItem {
   owner: string;
   due_date: string;
   evidence_segment_id: string | null;
+  /** The task that follows this item; missing until the minutes are saved. */
+  id?: string;
+}
+
+export interface Task {
+  id: string;
+  meeting_id: string;
+  task: string;
+  owner: string;
+  is_mine: boolean;
+  /** As said in the meeting. */
+  due_date: string;
+  /** The day it stands for, when that is clear. */
+  due_on: string | null;
+  is_done: boolean;
+  can_update: boolean;
+}
+
+export interface ListedTask extends Task {
+  meeting_title: string;
 }
 
 export interface MinutesData {
@@ -152,6 +176,7 @@ export interface MinutesData {
 
 export interface MinutesResponse {
   minutes: MinutesData;
+  tasks: Task[];
   status: "draft" | "final";
   updated_at: string | null;
 }
