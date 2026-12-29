@@ -1,11 +1,6 @@
 # Compatibility for services bound to 127.0.0.1 on this Linux host.
 # The API processes and the gateway use host networking; web, redis and transcription keep the runtime bridge.
 # On the host network the API processes need a port each. They listen on loopback only: the way in is the gateway.
-x-api-host: &api-host
-  network_mode: host
-  networks: !reset []
-  ports: !reset []
-
 x-api-host-environment: &api-host-environment
   API_HOST: 127.0.0.1
   MEETMIND_DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
@@ -18,7 +13,10 @@ x-api-host-environment: &api-host-environment
 
 services:
   api-1:
-    <<: *api-host
+    # written out, not merged from an anchor: older Compose releases lose the !reset tag through `<<`
+    network_mode: host
+    networks: !reset []
+    ports: !reset []
     environment:
       <<: *api-host-environment
       API_PORT: "8001"
