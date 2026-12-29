@@ -13,8 +13,8 @@ export function VideoGrid() {
   const screens = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
   const tiles = [...screens, ...cameras];
 
-  // Somebody else's screen is pinned by itself. `null` means this viewer unpinned everything.
-  const sharedScreen = screens.find((track) => !track.participant.isLocal);
+  // A shared screen is pinned by itself. `null` means this viewer unpinned everything.
+  const sharedScreen = screens[0];
   const sharedKey = sharedScreen ? tileKey(sharedScreen) : "";
   const [choice, setChoice] = useState<string | null | undefined>(undefined);
   useEffect(() => {
