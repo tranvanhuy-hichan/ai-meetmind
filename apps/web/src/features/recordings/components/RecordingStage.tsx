@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { IconDownload, IconTrash } from "@/components/ui/Icons";
+import { useState } from "react";
+import { IconDownload, IconMic, IconTrash } from "@/components/ui/Icons";
+import { RecordingPlayer } from "@/features/recordings/components/RecordingPlayer";
+import { useSound } from "@/features/recordings/hooks/useSound";
 import { api, saveBlob } from "@/lib/api";
 import type { Recording } from "@/lib/types";
 
@@ -12,91 +14,72 @@ interface Props {
   onDeleted: () => void;
 }
 
-const STATE_LABEL = { recording: "Đang ghi âm", saving: "Đang lưu bản ghi…", ready: "", failed: "Không lưu được bản ghi" };
-
-function clock(ms: number): string {
-  const total = Math.round(ms / 1000);
-  const two = (n: number) => String(n).padStart(2, "0");
-  const minutes = `${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
-  return total >= 3600 ? `${Math.floor(total / 3600)}:${minutes}` : minutes;
-}
+const STATE_LABEL = { recording: "Đang ghi âm…", saving: "Đang lưu bản ghi…", ready: "", failed: "Không lưu được bản ghi" };
 
 /** The recordings of the meeting in the large area on the left. */
 export function RecordingStage({ title, recordings, canManage, onDeleted }: Props) {
   return (
     <section className="recording-stage" aria-label="Bản ghi cuộc họp">
-      {recordings.map((recording, index) => (
-        <RecordingCard
-          key={recording.id}
-          name={recordings.length > 1 ? `Bản ghi ${index + 1}` : "Bản ghi cuộc họp"}
-          fileName={`Ghi-am-${title}-${index + 1}.m4a`}
-          recording={recording}
-          canManage={canManage}
-          onDeleted={onDeleted}
-        />
-      ))}
+      <div className="recording-list">
+        {recordings.map((recording, index) => (
+          <RecordingCard
+            key={recording.id}
+            name={recordings.length > 1 ? `Bản ghi ${index + 1}` : "Bản ghi cuộc họp"}
+            fileName={`Ghi-am-${title}-${index + 1}.m4a`}
+            recording={recording}
+            canManage={canManage}
+            onDeleted={onDeleted}
+          />
+        ))}
+      </div>
     </section>
   );
 }
 
-function RecordingCard({ name, fileName, recording, canManage, onDeleted }: {
+interface CardProps {
   name: string;
   fileName: string;
   recording: Recording;
   canManage: boolean;
   onDeleted: () => void;
-}) {
-  const [sound, setSound] = useState<{ blob: Blob; url: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+}
+
+function RecordingCard({ name, fileName, recording, canManage, onDeleted }: CardProps) {
+  const player = useSound(recording.id, recording.duration_ms);
+  const [actionError, setActionError] = useState("");
   const isReady = recording.status === "ready";
+  const size = Math.max(0.1, recording.size / 1024 / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  const when = new Date(recording.started_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
 
-  // the address of a player cannot carry the sign-in token, so the file is fetched first
-  useEffect(() => () => { if (sound) URL.revokeObjectURL(sound.url); }, [sound]);
+  async function download() {
+    const sound = await player.load();
+    if (sound) saveBlob(sound.blob, fileName);
+  }
 
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setError("");
+  async function remove() {
+    if (!window.confirm(`Xóa ${name.toLowerCase()}? Không khôi phục được.`)) return;
+    setActionError("");
     try {
-      await action();
+      await api.deleteRecording(recording.id);
+      onDeleted();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Thao tác không thành công");
-    } finally {
-      setBusy(false);
+      setActionError(e instanceof Error ? e.message : "Không xóa được bản ghi");
     }
   }
 
-  async function fetchSound() {
-    if (sound) return sound.blob;
-    const blob = await api.fetchRecording(recording.id);
-    setSound({ blob, url: URL.createObjectURL(blob) });
-    return blob;
-  }
-
-  const remove = () => run(async () => {
-    if (!window.confirm(`Xóa ${name.toLowerCase()}? Không khôi phục được.`)) return;
-    await api.deleteRecording(recording.id);
-    onDeleted();
-  });
-
   return (
-    <article>
+    <article className="recording-card">
       <header>
-        <h2>{name}</h2>
-        <p>
-          {new Date(recording.started_at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}
-          {recording.duration_ms > 0 && ` · ${clock(recording.duration_ms)}`}
-          {isReady && ` · ${Math.max(0.1, recording.size / 1024 / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB`}
-        </p>
+        <span className="recording-icon" aria-hidden="true"><IconMic size={22} /></span>
+        <div className="recording-name">
+          <h2>{name}</h2>
+          <p className="num">{when}{isReady && ` · ${size} MB`}</p>
+        </div>
+        {isReady && <button type="button" className="recording-tool" aria-label="Tải về" title="Tải về" disabled={player.isLoading} onClick={download}><IconDownload size={18} /></button>}
+        {canManage && recording.status !== "recording" && <button type="button" className="recording-tool danger" aria-label="Xóa bản ghi" title="Xóa" onClick={remove}><IconTrash size={18} /></button>}
       </header>
-      {!isReady && <p className="recording-state">{STATE_LABEL[recording.status]}</p>}
-      {sound && <audio controls autoPlay src={sound.url} />}
-      <div className="recording-actions">
-        {isReady && !sound && <button className="btn sm primary" disabled={busy} onClick={() => run(async () => { await fetchSound(); })}>{busy ? "Đang tải…" : "Nghe"}</button>}
-        {isReady && <button className="btn sm" disabled={busy} onClick={() => run(async () => saveBlob(await fetchSound(), fileName))}><IconDownload size={16} />Tải về</button>}
-        {canManage && recording.status !== "recording" && <button className="btn sm ghost" disabled={busy} onClick={remove}><IconTrash size={16} />Xóa</button>}
-      </div>
-      {error && <p className="notice warn" role="alert">{error}</p>}
+      {isReady ? <RecordingPlayer player={player} seconds={recording.duration_ms / 1000} /> : <p className="recording-state" role="status">{STATE_LABEL[recording.status]}</p>}
+      {(player.error || actionError) && <p className="notice warn" role="alert">{player.error || actionError}</p>}
     </article>
   );
 }

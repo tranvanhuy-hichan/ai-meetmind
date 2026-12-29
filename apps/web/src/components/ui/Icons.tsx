@@ -4,6 +4,10 @@ import {
   FileText,
   Upload,
   Download,
+  Play,
+  Pause,
+  RotateCcw,
+  RotateCw,
   Plus,
   Minus,
   X,
@@ -97,6 +101,10 @@ const wrapIcon = (Component: React.ComponentType<LucideProps>, defaultSize = 18)
 export const IconDoc = wrapIcon(FileText);
 export const IconUpload = wrapIcon(Upload);
 export const IconDownload = wrapIcon(Download);
+export const IconPlay = wrapIcon(Play);
+export const IconPause = wrapIcon(Pause);
+export const IconBack10 = wrapIcon(RotateCcw);
+export const IconForward10 = wrapIcon(RotateCw);
 export const IconPlus = wrapIcon(Plus);
 export const IconMinus = wrapIcon(Minus);
 export const IconClose = wrapIcon(X);
