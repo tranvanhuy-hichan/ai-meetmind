@@ -157,9 +157,22 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
   .page-tabs.spread button, .page-tabs.spread button:hover { flex: 1 1 0; justify-content: center; min-width: max-content; height: 42px; padding: 0 4px; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
   .page-tabs.spread button.active { border-bottom-color: var(--violet); color: var(--violet); }
   .page-tabs.spread .count { display: none; }
-  /* filters of a list: two by two, all visible */
-  .toolbar.loose .page-tabs { display: grid; grid-template-columns: 1fr 1fr; }
-  .toolbar.loose .page-tabs button { justify-content: center; min-width: 0; padding: 0 8px; white-space: nowrap; }
+  /* a list on a phone: filters on one row, then the organization and the search side by side */
+  .toolbar.loose { gap: 10px 8px; }
+  .toolbar.loose .page-tabs { gap: 4px; }
+  .toolbar.loose .page-tabs button { flex: 1 1 auto; justify-content: center; gap: 4px; min-width: 0; height: 34px; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  .toolbar.loose .page-tabs .count { height: 18px; min-width: 18px; padding: 0 4px; font-size: 11px; }
+  .toolbar.loose > .select { flex: 0 0 48%; min-width: 0; padding: 0 8px; }
+  .toolbar.loose .search-input-wrap { flex: 1 1 0; width: auto; min-width: 0; }
+  .label-long { display: none; }
+}
+@media (max-width: 340px) {
+  .toolbar.loose .page-tabs .count { display: none; }
+  .topline-actions .btn { font-size: 13px; padding: 0 4px; }
+  .topline-actions .btn .icon { display: none; }
+}
+@media (min-width: 601px) {
+  .label-short { display: none; }
 }
 
 /* ---------- Dialog ---------- */
@@ -173,7 +186,12 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 .choice input { flex: none; margin: 0; }
 .choice:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); }
 .pills { display: flex; gap: 8px; }
-.pill-choice { flex: 1 1 0; min-width: 0; height: 40px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--pill); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 120ms, border-color 120ms; }
+.pill-choice { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--pill); background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 120ms, border-color 120ms; }
+/* name and choices on one row; a hint takes the next one */
+.field.inline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.field.inline > label { flex: 0 0 82px; }
+.field.inline > .pills { flex: 1 1 0; gap: 6px; }
+.field.inline > .muted { flex: 0 0 100%; }
 .pill-choice:hover:not(:disabled) { border-color: var(--violet); }
 .pill-choice[aria-pressed="true"] { border-color: var(--violet); background: var(--violet); color: #fff; }
 .pill-choice:disabled { opacity: 0.6; cursor: default; }

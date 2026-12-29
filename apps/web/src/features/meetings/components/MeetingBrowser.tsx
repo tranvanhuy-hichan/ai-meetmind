@@ -10,11 +10,12 @@ import { usePolled } from "@/lib/hooks/usePolled";
 
 const PAGE_SIZE = 12;
 const TYPING_PAUSE_MS = 300;
-const TABS: { id: MeetingState; label: string }[] = [
-  { id: "all", label: "Tất cả" },
-  { id: "live", label: "Đang diễn ra" },
-  { id: "upcoming", label: "Sắp diễn ra" },
-  { id: "ready", label: "Đã có biên bản" },
+// the short names let all four sit on one row of a phone
+const TABS: { id: MeetingState; label: string; short: string }[] = [
+  { id: "all", label: "Tất cả", short: "Tất cả" },
+  { id: "live", label: "Đang diễn ra", short: "Đang họp" },
+  { id: "upcoming", label: "Sắp diễn ra", short: "Sắp tới" },
+  { id: "ready", label: "Đã có biên bản", short: "Biên bản" },
 ];
 
 interface Props {
@@ -66,7 +67,8 @@ export function MeetingBrowser({ isReady, orgId, orgName, children, emptyText }:
         <div className="page-tabs" role="tablist">
           {TABS.map((tab) => (
             <button key={tab.id} role="tab" aria-selected={state === tab.id} className={state === tab.id ? "active" : ""} onClick={() => show({ state: tab.id === "all" ? "" : tab.id })}>
-              {tab.label}
+              <span className="label-long">{tab.label}</span>
+              <span className="label-short">{tab.short}</span>
               {data !== null && <span className="count num">{data.counts[tab.id]}</span>}
             </button>
           ))}
@@ -74,7 +76,7 @@ export function MeetingBrowser({ isReady, orgId, orgName, children, emptyText }:
         {children}
         <div className="search-input-wrap">
           <span className="search-input-icon"><IconSearch size={16} /></span>
-          <input type="search" maxLength={100} placeholder="Tìm tên phiên, lời nói, biên bản" aria-label="Tìm phiên họp" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <input type="search" maxLength={100} placeholder="Tìm kiếm" aria-label="Tìm phiên họp" value={typed} onChange={(e) => setTyped(e.target.value)} />
         </div>
       </div>
 

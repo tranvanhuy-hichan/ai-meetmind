@@ -81,8 +81,8 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
         <label htmlFor="t">Tên phiên họp</label>
         <input id="t" className="input" maxLength={MAX_TITLE_LENGTH} value={title} onChange={(e) => setTitle(e.target.value)} onFocus={(e) => e.target.select()} autoFocus />
       </div>
-      <div className="field">
-        <label>Nền tảng họp</label>
+      <div className="field inline">
+        <label>Nền tảng</label>
         <ChoicePills
           label="Nền tảng họp"
           value={platform}
@@ -94,11 +94,11 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
         <LinkField platform={platform} url={url} onUrl={setUrl} canMakeRoom={canMakeRoom} makeRoom={makeRoom} onMakeRoom={setMakeRoom} />
       ) : (
         <>
-          <div className="field">
+          <div className="field inline">
             <label>Hình ảnh</label>
             <ChoicePills label="Hình ảnh" value={isAudioOnly} onChange={setIsAudioOnly} choices={[{ value: false, label: "Có camera" }, { value: true, label: "Chỉ âm thanh" }]} />
           </div>
-          <div className="field">
+          <div className="field inline">
             <label>Micro</label>
             <ChoicePills label="Micro" value={isPushToTalk} onChange={setIsPushToTalk} choices={[{ value: false, label: "Nói tự do" }, { value: true, label: "Nhấn để nói" }]} />
             {isPushToTalk && <span className="muted small">Micro chỉ mở khi giữ nút nói, hợp với nhiều người ngồi chung một phòng.</span>}
@@ -106,13 +106,13 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
         </>
       )}
       <ScheduleField id="s" label="Giờ hẹn (để trống nếu họp ngay)" value={time} onChange={setTime} />
-      <div className="field">
+      <div className="field inline">
         <label>Ai vào được</label>
         <ChoicePills label="Ai vào được" value={isInviteOnly} onChange={setIsInviteOnly} choices={[{ value: false, label: "Cả tổ chức" }, { value: true, label: "Người được mời" }]} />
         <span className="muted small">
           {isInviteOnly
-            ? "Người khác trong tổ chức không thấy phiên này. Mời họ bằng email hoặc mã tham gia."
-            : "Khi phiên đang diễn ra, mọi thành viên tổ chức đều thấy và vào được, không cần mã."}
+            ? "Chỉ người được mời bằng email hoặc mã mới thấy phiên này."
+            : "Khi đang diễn ra, cả tổ chức thấy và vào được."}
         </span>
       </div>
       {error && <div className="error">{error}</div>}
