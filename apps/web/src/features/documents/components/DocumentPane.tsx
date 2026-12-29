@@ -174,7 +174,7 @@ export function DocumentPane(props: Props) {
               if (!doc) return null;
               return (
                 <div key={id} role="tab" aria-selected={id === tabs.active} className={`tab ${id === tabs.active ? "active" : ""}`} onClick={() => activate(id)} title={doc.name}>
-                  <IconDoc />
+                  <IconDoc size={15} />
                   <span className="truncate">{doc.name}</span>
                   <button className="x" aria-label={`Đóng ${doc.name}`} onClick={(e) => { e.stopPropagation(); closeTab(id); }}><IconClose /></button>
                 </div>
@@ -226,7 +226,6 @@ export function DocumentPane(props: Props) {
                 {others.length > 0 && (
                   <select
                     className="select sm"
-                    style={{ height: 28 }}
                     value=""
                     aria-label="Trao quyền trình bày"
                     onChange={(e) => e.target.value && props.onGrant(e.target.value)}
@@ -239,7 +238,7 @@ export function DocumentPane(props: Props) {
                     ))}
                   </select>
                 )}
-                <button className="btn sm" onClick={props.onRelease} style={{ whiteSpace: "nowrap" }}>
+                <button className="btn sm" onClick={props.onRelease}>
                   Dừng trình bày
                 </button>
               </div>
@@ -249,19 +248,19 @@ export function DocumentPane(props: Props) {
               <div className="row" style={{ gap: 6, flexShrink: 0 }}>
                 {following_ ? (
                   <>
-                    <button className="btn sm" onClick={backToMyPlace} style={{ whiteSpace: "nowrap" }}>
+                    <button className="btn sm" onClick={backToMyPlace}>
                       Về chỗ đọc
                     </button>
-                    <button className="btn sm" onClick={leaveFollow} style={{ whiteSpace: "nowrap" }}>
+                    <button className="btn sm" onClick={leaveFollow}>
                       Tự đọc
                     </button>
                   </>
                 ) : (
-                  <button className="btn sm primary" onClick={startFollow} style={{ whiteSpace: "nowrap" }}>
+                  <button className="btn sm primary" onClick={startFollow}>
                     Theo dõi
                   </button>
                 )}
-                <button className="btn sm" onClick={props.onClaim} style={{ whiteSpace: "nowrap" }}>
+                <button className="btn sm" onClick={props.onClaim}>
                   {canManage ? "Tiếp quản" : "Xin trình bày"}
                 </button>
               </div>
@@ -273,7 +272,6 @@ export function DocumentPane(props: Props) {
                 onClick={props.onClaim}
                 disabled={!activeDoc}
                 title={!activeDoc ? "Chọn một tài liệu để bắt đầu trình bày" : "Trình bày cho mọi người"}
-                style={{ whiteSpace: "nowrap", flexShrink: 0 }}
               >
                 <IconPresent size={14} />
                 <span>Trình bày</span>

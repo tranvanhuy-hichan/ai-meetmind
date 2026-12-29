@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, type Rooms } from "@/lib/api";
+import { InviteCode } from "@/features/meetings/components/InviteCode";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
 import { avatarClass, IconCheck, IconCopy, IconEdit, IconExternal, initials } from "@/components/ui/Icons";
 import { PLATFORM_LABEL, ROLE_LABEL } from "@/lib/format";
@@ -26,7 +27,6 @@ export function ParticipantsPanel({ meeting, meId, isHost, canManage, participan
   const platformName = PLATFORM_LABEL[meeting.platform ?? "meet"];
   const [url, setUrl] = useState(meeting.meet_url ?? "");
   const [urlState, setUrlState] = useState<"idle" | "saving" | "saved" | string>("idle");
-  const [copied, setCopied] = useState(false);
   const [roomBusy, setRoomBusy] = useState(false);
   const [roomError, setRoomError] = useState("");
 
@@ -48,17 +48,6 @@ export function ParticipantsPanel({ meeting, meId, isHost, canManage, participan
       setUrlState("saved");
     } catch (e) {
       setUrlState(e instanceof Error ? e.message : "Không lưu được");
-    }
-  }
-
-  async function copyCode() {
-    if (!meeting.invite_code) return;
-    try {
-      await navigator.clipboard.writeText(meeting.invite_code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard blocked: the code is still visible to copy by hand */
     }
   }
 
@@ -146,13 +135,7 @@ export function ParticipantsPanel({ meeting, meId, isHost, canManage, participan
         <section className="pp-section">
           <div className="pp-title">
             <span>Mời tham gia</span>
-            {meeting.invite_code && (
-              <button className="pp-code" onClick={copyCode} title="Mã tham gia dự phòng, không cần khi mời bằng email. Bấm để chép">
-                <span className="muted">Mã</span>
-                <code className="num">{meeting.invite_code}</code>
-                {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-              </button>
-            )}
+            {meeting.invite_code && <InviteCode code={meeting.invite_code} />}
           </div>
           <InviteBox
             compact
@@ -172,9 +155,9 @@ export function ParticipantsPanel({ meeting, meId, isHost, canManage, participan
       </div>
       {participants.map((p) => (
         <div className="person" key={p.user_id}>
-          <span className={`avatar ${avatarClass(p.name)} ${speaking.some((n) => n.toLowerCase() === p.name.toLowerCase()) ? "speaking" : ""}`} style={{ position: "relative" }}>
+          <span className={`avatar ${avatarClass(p.name)} ${speaking.some((n) => n.toLowerCase() === p.name.toLowerCase()) ? "speaking" : ""}`}>
             {initials(p.name)}
-            <span className={`dot ${online.has(p.user_id) ? "on" : ""}`} title={online.has(p.user_id) ? "Đang trực tuyến" : "Ngoại tuyến"} style={{ position: "absolute", right: -3, bottom: -3, border: "2px solid #fff", width: 11, height: 11 }} />
+            <span className={`dot ${online.has(p.user_id) ? "on" : ""}`} title={online.has(p.user_id) ? "Đang trực tuyến" : "Ngoại tuyến"} />
           </span>
           <div className="grow">
             <div className="truncate">
@@ -187,7 +170,6 @@ export function ParticipantsPanel({ meeting, meId, isHost, canManage, participan
           {isHost && p.role !== "host" ? (
             <select
               className="select"
-              style={{ height: 26 }}
               value={p.role}
               aria-label={`Vai trò của ${p.name}`}
               onChange={async (e) => {

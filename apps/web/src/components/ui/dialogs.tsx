@@ -52,7 +52,7 @@ export function CreateDialog({ orgs, initialOrg, meetRooms, onClose, onDone }: {
       {orgs.length > 1 && (
         <div className="field">
           <label htmlFor="o">Tổ chức</label>
-          <select id="o" className="select" style={{ width: "100%", height: 40 }} value={org} onChange={(e) => setOrg(e.target.value)}>
+          <select id="o" className="select" style={{ width: "100%", height: 42 }} value={org} onChange={(e) => setOrg(e.target.value)}>
             {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </div>
@@ -63,9 +63,9 @@ export function CreateDialog({ orgs, initialOrg, meetRooms, onClose, onDone }: {
       </div>
       <div className="field">
         <label>Nền tảng họp</label>
-        <div className="row" style={{ gap: 16 }}>
+        <div className="choice-grid" role="radiogroup" aria-label="Nền tảng họp">
           {(["meet", "zoom"] as const).map((p) => (
-            <label key={p} className="row small" style={{ gap: 6 }}>
+            <label key={p} className="choice">
               <input type="radio" name="platform" checked={platform === p} onChange={() => { setPlatform(p); setUrl(""); }} />
               {PLATFORM_LABEL[p]}
             </label>

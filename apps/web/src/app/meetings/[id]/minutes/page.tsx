@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AppBar } from "@/components/layout/AppBar";
-import { avatarClass, IconCheck, IconDoc, IconPlus, IconUsers, initials } from "@/components/ui/Icons";
+import { avatarClass, IconCheck, IconClose, IconDoc, IconDownload, IconPlus, IconUsers, initials } from "@/components/ui/Icons";
 import { MinutesSkeleton } from "@/components/ui/Skeleton";
 import { TranscriptList } from "@/features/meetings/components/TranscriptPanel";
 import { api } from "@/lib/api";
@@ -127,36 +127,36 @@ export default function MinutesPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="room minutes-page">
-      <AppBar user={user} onLogout={logout}>
-        <Link href={`/meetings/${params.id}`} className="rh-title truncate" title="Về phòng họp">{title || "Phiên họp"}</Link>
-        <span className="rh-sep" aria-hidden>›</span>
-        <strong className="rh-title">Biên bản</strong>
+      <AppBar user={user} backHref={`/meetings/${params.id}`} backLabel="Phòng họp">
+        <strong className="rh-title truncate">{title || "Biên bản"}</strong>
         {minutes && <span className={`status ${status === "final" ? "ready" : ""}`}>{status === "final" ? "Đã chốt" : "Bản nháp"}</span>}
         {dirty && <span className="status processing">Chưa lưu</span>}
         <div className="grow" />
+        <div className="rh-actions">
         {minutes && (
           <>
-            <button className="btn sm on-dark" onClick={() => api.exportMinutes(params.id, "docx", title)} disabled={dirty} title={dirty ? "Lưu trước khi xuất" : ""}>Xuất Word</button>
-            <button className="btn sm on-dark" onClick={() => api.exportMinutes(params.id, "md", title)} disabled={dirty} title={dirty ? "Lưu trước khi xuất" : ""}>Markdown</button>
+            <button className="btn sm" onClick={() => api.exportMinutes(params.id, "docx", title)} disabled={dirty} title={dirty ? "Lưu trước khi xuất" : ""}><IconDownload size={15} />Word</button>
+            <button className="btn sm" onClick={() => api.exportMinutes(params.id, "md", title)} disabled={dirty} title={dirty ? "Lưu trước khi xuất" : ""}><IconDownload size={15} />Markdown</button>
           </>
         )}
         {manage && (
-          <button className="btn sm on-dark" onClick={generate} disabled={!!busy}>
+          <button className="btn sm" onClick={generate} disabled={!!busy}>
             {busy === "generate" ? "Đang tạo…" : minutes ? "Tạo lại bằng AI" : "Tạo biên bản bằng AI"}
           </button>
         )}
         {manage && minutes && (
           <>
-            <button className="btn sm on-dark" onClick={() => save("draft")} disabled={!!busy || !dirty}>Lưu nháp</button>
-            <button className="btn sm on-dark primary" onClick={() => save("final")} disabled={!!busy || (status === "final" && !dirty)}>Chốt biên bản</button>
+            <button className="btn sm" onClick={() => save("draft")} disabled={!!busy || !dirty}>Lưu nháp</button>
+            <button className="btn sm primary" onClick={() => save("final")} disabled={!!busy || (status === "final" && !dirty)}>Chốt biên bản</button>
           </>
         )}
+        </div>
       </AppBar>
 
       <div className="mn-bar">
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "minutes"} className={`tab ${tab === "minutes" ? "active" : ""}`} onClick={() => setTab("minutes")}>Biên bản</button>
-          <button role="tab" aria-selected={tab === "transcript"} className={`tab ${tab === "transcript" ? "active" : ""}`} onClick={() => setTab("transcript")}>Toàn văn ({segments.length})</button>
+        <div className="page-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "minutes"} className={tab === "minutes" ? "active" : ""} onClick={() => setTab("minutes")}>Biên bản</button>
+          <button role="tab" aria-selected={tab === "transcript"} className={tab === "transcript" ? "active" : ""} onClick={() => setTab("transcript")}>Toàn văn ({segments.length})</button>
         </div>
         <div className="grow" />
         <span className="muted small">
@@ -166,13 +166,13 @@ export default function MinutesPage({ params }: { params: { id: string } }) {
       </div>
 
       <div className="mn-body">
-      {error && <div className="notice warn bordered" style={{ marginBottom: 14 }}>{error}</div>}
+      {error && <div className="notice warn" style={{ marginBottom: 14 }}>{error}</div>}
 
       {loading && <MinutesSkeleton />}
 
       {!loading && tab === "minutes" && !minutes && (
-        <div className="card" style={{ padding: 40, textAlign: "center" }}>
-          <div className="avatar av-0" style={{ width: 56, height: 56, borderRadius: 18, margin: "0 auto 14px" }}><IconDoc /></div>
+        <div className="card" style={{ padding: 48, textAlign: "center" }}>
+          <div className="icon-tile av-0" style={{ margin: "0 auto 16px" }}><IconDoc /></div>
           <h2>Chưa có biên bản</h2>
           <p className="muted" style={{ margin: "6px 0 18px" }}>
             {segments.length ? "AI sẽ đọc toàn văn cuộc họp và soạn tóm tắt, quyết định và công việc." : "Chưa có nội dung cuộc họp để lập biên bản."}
@@ -184,12 +184,12 @@ export default function MinutesPage({ params }: { params: { id: string } }) {
       {!loading && tab === "minutes" && minutes && (
         <div className="split">
           <div>
-            <section className="card min-section summary-card">
+            <section className="card min-section">
               <h2><span className="icon-chip av-0"><IconDoc /></span>Tóm tắt</h2>
               {manage ? (
                 <textarea className="textarea" rows={5} value={minutes.summary} onChange={(e) => edit({ summary: e.target.value })} />
               ) : (
-                <p style={{ margin: 0 }}>{minutes.summary || "—"}</p>
+                <p className="summary-text">{minutes.summary || "—"}</p>
               )}
             </section>
 
@@ -211,7 +211,7 @@ export default function MinutesPage({ params }: { params: { id: string } }) {
           </div>
 
           <aside className="rail">
-            <section className="card min-section" style={{ marginBottom: 0 }}>
+            <section className="card min-section">
               <h2><span className="icon-chip av-3"><IconUsers /></span>Người tham dự</h2>
               <div className="col" style={{ gap: 10 }}>
                 {people.map((p) => (
@@ -222,7 +222,7 @@ export default function MinutesPage({ params }: { params: { id: string } }) {
                 ))}
               </div>
             </section>
-            <section className="card min-section" style={{ marginBottom: 0 }}>
+            <section className="card min-section">
               <h2><span className="icon-chip av-1"><IconCheck /></span>Nội dung thảo luận</h2>
               <Topics items={minutes.topics} editable={manage} onChange={(topics) => edit({ topics })} />
             </section>
@@ -269,7 +269,7 @@ function Topics({ items, editable, onChange }: { items: string[]; editable: bool
       {items.map((t, i) => (
         <div className="row" key={i}>
           <input className="input" value={t} placeholder="Chủ đề" onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
-          <button className="btn sm ghost" aria-label="Xóa dòng" onClick={() => onChange(items.filter((_, j) => j !== i))}>×</button>
+          <button className="btn sm ghost icon-only" aria-label="Xóa dòng" onClick={() => onChange(items.filter((_, j) => j !== i))}><IconClose size={16} /></button>
         </div>
       ))}
       <div><button className="btn sm" onClick={() => onChange([...items, ""])}><IconPlus />Thêm chủ đề</button></div>
@@ -298,7 +298,7 @@ function Decisions({
             {editable ? (
               <div className="row">
                 <input className="input" value={d.text} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-                <button className="btn sm ghost" aria-label="Xóa quyết định" onClick={() => onChange(items.filter((_, j) => j !== i))}>×</button>
+                <button className="btn sm ghost icon-only" aria-label="Xóa quyết định" onClick={() => onChange(items.filter((_, j) => j !== i))}><IconClose size={16} /></button>
               </div>
             ) : (
               <div style={{ fontWeight: 650 }}>{d.text}</div>
@@ -338,13 +338,13 @@ function Tasks({
                 <div className="row">
                   <input className="input" list="people" placeholder="Người phụ trách" value={a.owner} onChange={(e) => set(i, { owner: e.target.value })} />
                   <input className="input" style={{ maxWidth: 110 }} placeholder="Thời hạn" value={a.due_date} onChange={(e) => set(i, { due_date: e.target.value })} />
-                  <button className="btn sm ghost" aria-label="Xóa công việc" onClick={() => onChange(items.filter((_, j) => j !== i))}>×</button>
+                  <button className="btn sm ghost icon-only" aria-label="Xóa công việc" onClick={() => onChange(items.filter((_, j) => j !== i))}><IconClose size={16} /></button>
                 </div>
                 <textarea className="textarea" rows={2} placeholder="Công việc" value={a.task} onChange={(e) => set(i, { task: e.target.value })} />
               </>
             ) : (
               <>
-                <div className="who">
+                <div className="task-owner">
                   {a.owner ? <span className={`avatar ${avatarClass(a.owner)}`}>{initials(a.owner)}</span> : <span className="avatar av-7">?</span>}
                   <span className="grow truncate">{a.owner || "Chưa có người phụ trách"}</span>
                   <span className={`due ${a.due_date ? "" : "none"}`}>{a.due_date || "Không thời hạn"}</span>

@@ -1,23 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { AppBar } from "@/components/layout/AppBar";
 import { DocumentPane } from "@/features/documents/components/DocumentPane";
-import { ParticipantsPanel } from "@/features/meetings/components/ParticipantsPanel";
-import { ZoomEmbed } from "@/features/meetings/components/ZoomEmbed";
-import { TranscriptPanel } from "@/features/meetings/components/TranscriptPanel";
+import { InviteCode } from "@/features/meetings/components/InviteCode";
 import { LiveCaptions } from "@/features/meetings/components/LiveCaptions";
-import { Equalizer, IconBot, IconCaption, IconDoc, IconStop, IconUsers, IconVideo } from "@/components/ui/Icons";
+import { ParticipantsPanel } from "@/features/meetings/components/ParticipantsPanel";
+import { RoomClock } from "@/features/meetings/components/RoomClock";
+import { RoomControls, type SideTab, type StageTab } from "@/features/meetings/components/RoomControls";
+import { TranscriptPanel } from "@/features/meetings/components/TranscriptPanel";
+import { ZoomEmbed } from "@/features/meetings/components/ZoomEmbed";
+import { IconCaption, IconClose, IconDoc, IconUsers } from "@/components/ui/Icons";
 import { RoomSkeleton } from "@/components/ui/Skeleton";
 import { useMeetingRoom } from "@/features/meetings/hooks/useMeetingRoom";
+import { useSideWidth } from "@/features/meetings/hooks/useSideWidth";
 import { api, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import { canManage as canManageRole, PLATFORM_LABEL, STATUS_LABEL } from "@/lib/format";
 import type { Language } from "@/lib/types";
 
-/** Kiểu chung cho các nút trên thanh phòng họp. */
-const ROOM_BTN: React.CSSProperties = { height: 32, padding: "0 10px", fontSize: 12.5, whiteSpace: "nowrap" };
+const CAPTIONS_KEY = "meetmind.captions";
 
 /** Opens the meeting (Meet or Zoom) in its own window, on the left, so the room can sit beside it. */
 function openMeet(url: string) {
@@ -27,47 +29,26 @@ function openMeet(url: string) {
 }
 
 export default function RoomPage({ params }: { params: { id: string } }) {
-  const { user, logout } = useRequireUser();
+  const { user } = useRequireUser();
   const room = useMeetingRoom(user ? params.id : "");
+  const { width: sideWidth, startResize, resetWidth } = useSideWidth();
   const [languages, setLanguages] = useState<Language[]>([]);
-  const [side, setSide] = useState<"transcript" | "people">("transcript");
-  const [mobileTab, setMobileTab] = useState<"transcript" | "stage" | "people">("transcript");
-  const [busy, setBusy] = useState(false);
-  const [sideW, setSideW] = useState(420);
-  const [stageTab, setStageTab] = useState<"zoom" | "docs">("zoom");
+  const [side, setSide] = useState<SideTab>("transcript");
+  const [mobileTab, setMobileTab] = useState<SideTab | "stage">("transcript");
+  const [stageTab, setStageTab] = useState<StageTab>("zoom");
   const [captionsOn, setCaptionsOn] = useState(true);
-  const dragging = useRef(false);
-
-  useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem("meetmind.sideW"));
-      if (saved >= 300) setSideW(saved);
-      setCaptionsOn(localStorage.getItem("meetmind.captions") !== "off");
-    } catch {}
-  }, []);
-
-  function startResize(e: React.PointerEvent<HTMLDivElement>) {
-    e.preventDefault();
-    dragging.current = true;
-    let width = sideW;
-    document.body.classList.add("resizing");
-    const move = (ev: PointerEvent) => {
-      width = Math.round(Math.min(Math.max(window.innerWidth - ev.clientX - 12 - 6, 300), Math.min(900, window.innerWidth - 420)));
-      setSideW(width);
-    };
-    const up = () => {
-      dragging.current = false;
-      document.body.classList.remove("resizing");
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      try { localStorage.setItem("meetmind.sideW", String(width)); } catch {}
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  }
+  const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
   const [roomNote, setRoomNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      setCaptionsOn(localStorage.getItem(CAPTIONS_KEY) !== "off");
+    } catch {
+      /* storage blocked: captions stay on */
+    }
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -88,16 +69,13 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   if (!user) return null;
   if (room.error) {
     return (
-      <>
-        <AppBar user={user} onLogout={logout} />
-        <main className="page">
-          <div className="panel" style={{ padding: 20 }}>
-            <h1>Không mở được phiên họp</h1>
-            <p className="muted">{room.error}</p>
-            <Link href="/">← Về danh sách phiên họp</Link>
-          </div>
-        </main>
-      </>
+      <div className="room">
+        <AppBar user={user}><div className="grow" /></AppBar>
+        <div className="card empty">
+          <h1>Không mở được phiên họp</h1>
+          {room.error}
+        </div>
+      </div>
     );
   }
   if (!room.detail) {
@@ -108,13 +86,12 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const myRole = room.participants.find((p) => p.user_id === me.user_id)?.role ?? me.role;
   const manage = canManageRole(myRole);
   const live = room.status === "bot_joining" || room.status === "live";
-  const canCallBot = room.status === "created" || room.status === "bot_failed";
   const meetUrl = room.detail.meeting.meet_url;
   // a finished meeting has nothing left to join: no embedded Zoom, just the documents
   const meetingOver = ["ended", "processing", "ready"].includes(room.status);
   const hasZoom = meeting.platform === "zoom" && !!room.detail.meeting.meet_url && !meetingOver;
   const platformName = PLATFORM_LABEL[meeting.platform ?? "meet"];
-  const showMinutes = room.hasMinutes || ["ended", "processing", "ready"].includes(room.status);
+  const showMinutes = room.hasMinutes || meetingOver;
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -128,84 +105,48 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     }
   }
 
+  function toggleCaptions() {
+    const next = !captionsOn;
+    setCaptionsOn(next);
+    try {
+      localStorage.setItem(CAPTIONS_KEY, next ? "on" : "off");
+    } catch {
+      /* storage blocked: applies to this visit only */
+    }
+  }
+
+  function endMeeting() {
+    // cancelling a bot that is still joining loses nothing, so it needs no confirmation
+    const confirmed = room.status === "bot_joining" || window.confirm("Kết thúc cuộc họp và tạo biên bản?");
+    if (confirmed) run(() => api.endMeeting(meeting.id));
+  }
+
+  function showSide(tab: SideTab) {
+    setSide(tab);
+    setMobileTab(tab);
+  }
+
+  function showStage(tab: StageTab) {
+    setStageTab(tab);
+    setMobileTab("stage");
+  }
+
   return (
     <div className="room">
-      <AppBar user={user} onLogout={logout}>
-        <div className="rh-main" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: "0 1 auto" }}>
-          <strong className="rh-title truncate" style={{ fontSize: 15, maxWidth: 160 }}>
-            {meeting.title}
-          </strong>
-          <span className={`status ${room.status}`} style={{ flexShrink: 0 }}>
-            {live && <span className="live-dot" />}
-            {STATUS_LABEL[room.status]}
-          </span>
-        </div>
-
+      <AppBar user={user}>
+        <strong className="rh-title truncate">{meeting.title}</strong>
+        <span className={`status ${room.status}`}>
+          {live && <span className="live-dot" />}
+          {STATUS_LABEL[room.status]}
+        </span>
+        {meeting.started_at && (
+          <>
+            <span className="rh-sep" />
+            <RoomClock running={!meetingOver} startedAt={meeting.started_at} endedAt={meeting.ended_at} />
+          </>
+        )}
         <div className="grow" />
-
-        <div className="room-nav-actions" style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-          <button
-            className={`btn sm on-dark ${captionsOn ? "primary" : ""}`}
-            aria-label={captionsOn ? "Tắt phụ đề trên màn hình" : "Bật phụ đề trên màn hình"}
-            aria-pressed={captionsOn}
-            title={captionsOn ? "Tắt phụ đề trên màn hình" : "Bật phụ đề trên màn hình"}
-            style={ROOM_BTN}
-            onClick={() => {
-              const next = !captionsOn;
-              setCaptionsOn(next);
-              try { localStorage.setItem("meetmind.captions", next ? "on" : "off"); } catch {}
-            }}
-          >
-            <IconCaption size={14} /><span>CC</span>
-          </button>
-          {meetUrl && (
-            <button
-              className="btn sm on-dark primary"
-              onClick={() => openMeet(meetUrl)}
-              title={`Mở ${platformName}`}
-              style={ROOM_BTN}
-            >
-              <IconVideo size={14} />
-              <span>{meeting.platform === "zoom" ? "Zoom" : "Meet"}</span>
-            </button>
-          )}
-          {showMinutes && (
-            <Link
-              className="btn sm on-dark"
-              href={`/meetings/${meeting.id}/minutes`}
-              style={ROOM_BTN}
-            >
-              <IconDoc size={14} />
-              <span>Biên bản</span>
-            </Link>
-          )}
-          {manage && canCallBot && (
-            <button
-              className="btn sm on-dark"
-              disabled={busy || !meetUrl}
-              onClick={() => run(() => api.startMeeting(meeting.id))}
-              style={ROOM_BTN}
-            >
-              <IconBot size={14} />
-              <span>{room.status === "bot_failed" ? "Kết nối lại" : "Bot"}</span>
-            </button>
-          )}
-          {manage && live && (
-            <button
-              className="btn sm on-dark danger"
-              disabled={busy}
-              onClick={() =>
-                room.status === "bot_joining"
-                  ? run(() => api.endMeeting(meeting.id))
-                  : window.confirm("Kết thúc cuộc họp và tạo biên bản?") && run(() => api.endMeeting(meeting.id))
-              }
-              style={ROOM_BTN}
-            >
-              <IconStop size={14} />
-              <span>{room.status === "bot_joining" ? "Huỷ bot" : "Kết thúc"}</span>
-            </button>
-          )}
-        </div>
+        {manage && meeting.invite_code && !meetingOver && <InviteCode code={meeting.invite_code} />}
       </AppBar>
 
       {/* Mobile Tab Switcher */}
@@ -214,13 +155,10 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           role="tab"
           aria-selected={mobileTab === "transcript"}
           className={`mobile-rtab ${mobileTab === "transcript" ? "active" : ""}`}
-          onClick={() => {
-            setMobileTab("transcript");
-            setSide("transcript");
-          }}
+          onClick={() => showSide("transcript")}
         >
           <IconCaption size={15} />
-          <span>Phụ đề</span>
+          <span>Hội thoại</span>
         </button>
         <button
           role="tab"
@@ -235,46 +173,22 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           role="tab"
           aria-selected={mobileTab === "people"}
           className={`mobile-rtab ${mobileTab === "people" ? "active" : ""}`}
-          onClick={() => {
-            setMobileTab("people");
-            setSide("people");
-          }}
+          onClick={() => showSide("people")}
         >
           <IconUsers size={15} />
           <span>Thành viên ({room.participants.length})</span>
         </button>
       </div>
 
-      <div>
+      <div className="room-notes">
         {!room.connected && <div className="notice warn">Mất kết nối với máy chủ, đang thử kết nối lại…</div>}
         {room.botNote && <div className="notice">{room.botNote}</div>}
-        {roomNote && (
-          <div className={`notice ${roomNote.ok ? "" : "warn"} row`}>
-            <span className="grow">{roomNote.text}</span>
-            <button className="btn sm ghost" onClick={() => setRoomNote(null)}>
-              Đóng
-            </button>
-          </div>
-        )}
-        {actionError && (
-          <div className="notice warn row">
-            <span className="grow error">{actionError}</span>
-            <button className="btn sm ghost" onClick={() => setActionError("")}>
-              Đóng
-            </button>
-          </div>
-        )}
-        {room.notice && (
-          <div className="notice warn row">
-            <span className="grow">{room.notice}</span>
-            <button className="btn sm ghost" onClick={room.clearNotice}>
-              Đóng
-            </button>
-          </div>
-        )}
+        {roomNote && <ClosableNotice warn={!roomNote.ok} text={roomNote.text} onClose={() => setRoomNote(null)} />}
+        {actionError && <ClosableNotice warn text={actionError} onClose={() => setActionError("")} />}
+        {room.notice && <ClosableNotice warn text={room.notice} onClose={room.clearNotice} />}
       </div>
 
-      <div className="room-body" style={{ "--side-w": `${sideW}px` } as React.CSSProperties}>
+      <div className="room-body" style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
         <div className={`stage ${hasZoom && stageTab === "zoom" ? "stage-video" : ""} ${mobileTab !== "stage" ? "mobile-room-pane-hide" : ""}`}>
           {hasZoom && (
             <div className="tabs stage-tabs" role="tablist">
@@ -332,17 +246,12 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           aria-label="Kéo để đổi kích thước"
           title="Kéo để đổi kích thước"
           onPointerDown={startResize}
-          onDoubleClick={() => {
-            setSideW(420);
-            try {
-              localStorage.removeItem("meetmind.sideW");
-            } catch {}
-          }}
+          onDoubleClick={resetWidth}
         />
 
         <section
           className={`side-pane ${mobileTab === "stage" ? "mobile-room-pane-hide" : ""}`}
-          aria-label="Phụ đề và người tham gia"
+          aria-label="Hội thoại và thành viên"
         >
           <div className="tabs desktop-side-tabs" role="tablist">
             <button
@@ -351,7 +260,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               className={`tab ${side === "transcript" ? "active" : ""}`}
               onClick={() => setSide("transcript")}
             >
-              Phụ đề
+              Hội thoại
             </button>
             <button
               role="tab"
@@ -359,7 +268,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               className={`tab ${side === "people" ? "active" : ""}`}
               onClick={() => setSide("people")}
             >
-              Người tham gia ({room.participants.length})
+              Thành viên ({room.participants.length})
             </button>
           </div>
           {side === "transcript" ? (
@@ -389,6 +298,35 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           )}
         </section>
       </div>
+
+      <RoomControls
+        meetingId={meeting.id}
+        status={room.status}
+        canManage={manage}
+        busy={busy}
+        meetUrl={meetUrl}
+        platformName={platformName}
+        showMinutes={showMinutes}
+        isOver={meetingOver}
+        captionsOn={captionsOn}
+        side={side}
+        stageTab={hasZoom ? stageTab : null}
+        onToggleCaptions={toggleCaptions}
+        onSide={showSide}
+        onStage={showStage}
+        onOpenMeet={openMeet}
+        onStart={() => run(() => api.startMeeting(meeting.id))}
+        onEnd={endMeeting}
+      />
+    </div>
+  );
+}
+
+function ClosableNotice({ text, warn, onClose }: { text: string; warn: boolean; onClose: () => void }) {
+  return (
+    <div className={`notice ${warn ? "warn" : ""}`} role="status">
+      <span className="grow">{text}</span>
+      <button className="btn sm ghost icon-only" aria-label="Đóng thông báo" onClick={onClose}><IconClose size={16} /></button>
     </div>
   );
 }

@@ -1,29 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { IconMeetMark, initials } from "@/components/ui/Icons";
+import { avatarClass, IconArrowLeft, initials } from "@/components/ui/Icons";
 import type { User } from "@/lib/types";
 
 interface Props {
   user: User | null;
-  onLogout: () => void;
+  backHref?: string;
+  backLabel?: string;
   children?: React.ReactNode;
 }
 
-/** Simple 1-row header for the meeting room. */
-export function AppBar({ user, children }: Props) {
+/** Header of the full-screen pages: the meeting room and its minutes. */
+export function AppBar({ user, backHref = "/", backLabel = "Trang chủ", children }: Props) {
   return (
     <header className="roomhead">
-      <Link href="/" className="rh-logo" title="Về trang chủ">
-        <IconMeetMark />
+      <Link href={backHref} className="btn sm back" aria-label={backLabel}>
+        <IconArrowLeft />
+        <span className="back-label">{backLabel}</span>
       </Link>
       {children}
       {user && (
-        <span
-          className="avatar sm"
-          style={{ flexShrink: 0, marginLeft: 4 }}
-          title={`${user.name} · ${user.email}`}
-        >
+        <span className={`avatar ${avatarClass(user.name)}`} title={`${user.name} · ${user.email}`}>
           {initials(user.name)}
         </span>
       )}

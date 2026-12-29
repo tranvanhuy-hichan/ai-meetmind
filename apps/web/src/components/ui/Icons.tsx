@@ -30,6 +30,13 @@ import {
   Copy,
   ExternalLink,
   Pencil,
+  ArrowLeft,
+  ArrowDown,
+  ChevronDown,
+  LogOut,
+  CircleUser,
+  Keyboard,
+  MessageSquareText,
 } from "lucide-react";
 
 export {
@@ -104,6 +111,13 @@ export const IconInbox = wrapIcon(Inbox);
 export const IconCopy = wrapIcon(Copy);
 export const IconExternal = wrapIcon(ExternalLink);
 export const IconEdit = wrapIcon(Pencil);
+export const IconArrowLeft = wrapIcon(ArrowLeft, 16);
+export const IconArrowDown = wrapIcon(ArrowDown, 14);
+export const IconChevronDown = wrapIcon(ChevronDown, 16);
+export const IconLogout = wrapIcon(LogOut);
+export const IconUser = wrapIcon(CircleUser);
+export const IconKeyboard = wrapIcon(Keyboard);
+export const IconTranscript = wrapIcon(MessageSquareText);
 
 export const IconMeetMark = () => (
   <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -123,7 +137,8 @@ export const IconMeetMark = () => (
 export function avatarClass(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `av-${h % 8}`;
+  // the low bits barely change between similar names, so mix in the higher ones
+  return `av-${(h ^ (h >>> 7) ^ (h >>> 15)) % 8}`;
 }
 
 export function initials(name: string): string {

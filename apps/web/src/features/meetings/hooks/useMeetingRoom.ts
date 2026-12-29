@@ -108,6 +108,24 @@ export function useMeetingRoom(meetingId: string) {
 
   const loaded = detail !== null;
 
+  // the start and end times are set by the server, so read the meeting again when its status changes
+  useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    const reloadMeeting = async () => {
+      try {
+        const latest = await api.getMeeting(meetingId);
+        if (!cancelled) setDetail((d) => (d ? { ...d, meeting: latest.meeting } : d));
+      } catch {
+        /* the times are only informative; the socket keeps the status right */
+      }
+    };
+    reloadMeeting();
+    return () => {
+      cancelled = true;
+    };
+  }, [status, loaded, meetingId]);
+
   // live socket with automatic reconnect
   useEffect(() => {
     const token = getToken();

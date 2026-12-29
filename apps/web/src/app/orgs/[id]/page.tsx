@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { avatarClass, IconCaption, IconDoc, IconMail, IconPlus, IconSearch, IconUsers, IconVideo, initials } from "@/components/ui/Icons";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
 import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
+import { ORG_ROLE_LABEL as ROLE_LABEL } from "@/features/orgs/components/OrgCard";
 import { Shell } from "@/components/layout/Shell";
 import { OrgDetailSkeleton } from "@/components/ui/Skeleton";
 import { api, NO_ROOMS } from "@/lib/api";
@@ -15,7 +16,6 @@ import { useRequireUser } from "@/lib/auth";
 import { dateShort, dateTime } from "@/lib/format";
 import type { MeetingSummary, OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
 
-const ROLE_LABEL: Record<OrgRole, string> = { owner: "Chủ sở hữu", admin: "Quản trị viên", member: "Thành viên" };
 type Tab = "overview" | "members" | "meetings" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Tổng quan" },
@@ -93,19 +93,19 @@ function OrgView({ id }: { id: string }) {
 
       {org && (
         <>
-          <div className="topline" style={{ marginTop: 10, marginBottom: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 14, flex: 1, minWidth: 0 }}>
-              <span className={`avatar lg ${avatarClass(org.name)}`} style={{ flexShrink: 0 }}>
+          <div className="topline">
+            <div className="org-id">
+              <span className={`avatar lg ${avatarClass(org.name)}`}>
                 {initials(org.name)}
               </span>
-              <div className="grow truncate">
+              <div className="grow">
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <h1 className="truncate" style={{ fontSize: 22 }}>
+                  <h1 className="truncate">
                     {org.name}
                   </h1>
                   <span className={`tag ${manage ? "accent" : ""}`}>{ROLE_LABEL[org.role]}</span>
                 </div>
-                <p style={{ marginTop: 2 }}>
+                <p>
                   {org.members.length} thành viên · {mine.length} phiên họp · tạo ngày {dateShort(org.created_at)}
                 </p>
               </div>
@@ -135,16 +135,16 @@ function OrgView({ id }: { id: string }) {
             ))}
           </div>
 
-          {actionError && <div className="notice warn bordered" style={{ margin: "14px 0" }}>{actionError}</div>}
+          {actionError && <div className="notice warn" style={{ margin: "14px 0" }}>{actionError}</div>}
 
           {tab === "overview" && (
             <div className="split" style={{ marginTop: 18 }}>
               <div className="col" style={{ gap: 18 }}>
-                <div className="statbar" style={{ marginBottom: 0 }}>
-                  <div className="stat"><span className="chip av-3"><IconUsers /></span><div><b className="num">{org.members.length}</b><span>Thành viên</span></div></div>
-                  <div className="stat"><span className="chip av-0"><IconVideo /></span><div><b className="num">{mine.length}</b><span>Phiên họp</span></div></div>
-                  <div className="stat"><span className="chip av-5"><IconCaption /></span><div><b className="num">{mine.filter(isLive).length}</b><span>Đang diễn ra</span></div></div>
-                  <div className="stat"><span className="chip av-4"><IconDoc /></span><div><b className="num">{mine.filter((m) => m.status === "ready").length}</b><span>Đã có biên bản</span></div></div>
+                <div className="stats">
+                  <div className="stat"><span className="icon-tile av-3"><IconUsers /></span><div><b className="num">{org.members.length}</b><span>Thành viên</span></div></div>
+                  <div className="stat"><span className="icon-tile av-0"><IconVideo /></span><div><b className="num">{mine.length}</b><span>Phiên họp</span></div></div>
+                  <div className="stat"><span className="icon-tile av-5"><IconCaption /></span><div><b className="num">{mine.filter(isLive).length}</b><span>Đang diễn ra</span></div></div>
+                  <div className="stat"><span className="icon-tile av-4"><IconDoc /></span><div><b className="num">{mine.filter((m) => m.status === "ready").length}</b><span>Đã có biên bản</span></div></div>
                 </div>
 
                 <section className="card">
@@ -168,8 +168,8 @@ function OrgView({ id }: { id: string }) {
 
                 <section className="card">
                   <div className="panel-head"><h2 className="grow">Thành viên</h2><button className="btn sm ghost" onClick={() => goTab("members")}>Xem tất cả</button></div>
-                  <div style={{ padding: 16 }}>
-                    <div className="avatar-stack" style={{ marginBottom: 12 }}>
+                  <div className="member-summary">
+                    <div className="avatar-stack">
                       {org.members.slice(0, 8).map((m) => <span key={m.user_id} className={`avatar ${avatarClass(m.name)}`} title={m.name}>{initials(m.name)}</span>)}
                     </div>
                     {manage && <button className="btn sm" onClick={() => setDialog("invite")}><IconUsers />Mời thành viên</button>}
@@ -181,30 +181,11 @@ function OrgView({ id }: { id: string }) {
 
           {tab === "members" && (
             <div className="col" style={{ gap: 18, marginTop: 18 }}>
-              <section className="card" style={{ padding: 0, overflow: "hidden" }}>
-                <div className="table-toolbar" style={{ padding: "12px 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", justifyContent: "space-between" }}>
-                    <div className="search-input-wrap" style={{ flex: 1, maxWidth: 320 }}>
-                      <span className="search-input-icon">
-                        <IconSearch size={14} />
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="Tìm theo tên hoặc email…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label="Tìm thành viên"
-                      />
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                      <span className="count" title="Tổng số thành viên">{org.members.length}</span>
-                      {manage && (
-                        <button className="btn primary sm" onClick={() => setDialog("invite")}>
-                          <IconUsers size={15} />
-                          <span>Mời</span>
-                        </button>
-                      )}
-                    </div>
+              <section className="card">
+                <div className="toolbar">
+                  <div className="search-input-wrap">
+                    <span className="search-input-icon"><IconSearch size={16} /></span>
+                    <input type="search" placeholder="Tìm theo tên hoặc email" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Tìm thành viên" />
                   </div>
                 </div>
 
@@ -216,10 +197,10 @@ function OrgView({ id }: { id: string }) {
                     return (
                       <div className="member-row" key={m.user_id}>
                         <div className="member-row-profile">
-                          <span className={`avatar ${avatarClass(m.name)}`} style={{ flexShrink: 0 }}>
+                          <span className={`avatar ${avatarClass(m.name)}`}>
                             {initials(m.name)}
                           </span>
-                          <div className="grow truncate">
+                          <div className="grow">
                             <div className="member-name truncate">
                               <b>{m.name}</b>
                               {self && <span className="muted small"> (bạn)</span>}
@@ -248,7 +229,6 @@ function OrgView({ id }: { id: string }) {
                           {canRemove && (
                             <button
                               className="btn sm ghost danger"
-                              style={{ height: 32, padding: "0 12px", fontSize: 12.5 }}
                               onClick={() => {
                                 if (!window.confirm(self ? `Rời tổ chức "${org.name}"?` : `Xóa ${m.name} khỏi tổ chức?`)) return;
                                 act(async () => {
@@ -267,21 +247,13 @@ function OrgView({ id }: { id: string }) {
               </section>
 
               {manage && (
-                <section className="card" style={{ padding: 0, overflow: "hidden" }}>
-                  <div className="panel-head" style={{ borderBottom: "1px solid var(--line)", padding: "14px 18px" }}>
-                    <h2 className="grow" style={{ fontSize: 15.5 }}>Lời mời đang chờ</h2>
+                <section className="card">
+                  <div className="panel-head">
+                    <h2 className="grow">Lời mời đang chờ</h2>
                     <span className="count">{org.pending.length}</span>
                   </div>
                   {org.pending.length === 0 ? (
-                    <div style={{ padding: "32px 20px", textAlign: "center", color: "var(--muted)" }}>
-                      <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                        <IconMail size={28} style={{ opacity: 0.5, color: "var(--muted)" }} />
-                        <strong style={{ fontSize: 14 }}>Không có lời mời nào đang chờ</strong>
-                        <span className="small muted" style={{ maxWidth: 360 }}>
-                          Người được mời sẽ tự động tham gia tổ chức khi đăng nhập bằng đúng địa chỉ email đã mời.
-                        </span>
-                      </div>
-                    </div>
+                    <div className="empty"><IconMail />Không có lời mời nào đang chờ.</div>
                   ) : (
                     org.pending.map((p) => (
                       <div className="pending-row" key={p.id}>

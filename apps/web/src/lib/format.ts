@@ -10,9 +10,15 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** The API sends UTC. SQLite drops the offset, so a time without one is read as UTC, not local time. */
+export function parseTime(iso: string): Date {
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  return new Date(hasOffset ? iso : `${iso}Z`);
+}
+
 export function dateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("vi-VN", {
+  return parseTime(iso).toLocaleString("vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -51,5 +57,5 @@ export function canManage(role: Role): boolean {
 
 export function dateShort(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return parseTime(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }

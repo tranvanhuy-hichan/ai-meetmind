@@ -4,13 +4,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreateDialog, JoinDialog } from "@/components/ui/dialogs";
 import { IconPlus, IconSearch } from "@/components/ui/Icons";
-import { MeetingTable } from "@/features/meetings/components/MeetingTable";
+import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
 import { Shell } from "@/components/layout/Shell";
 import { api, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import type { MeetingSummary, OrgSummary } from "@/lib/types";
 
 const FILTER_KEY = "meetmind.org";
+
+type StateFilter = "all" | "live" | "ready";
+const FILTERS: { id: StateFilter; label: string }[] = [
+  { id: "all", label: "Tất cả" },
+  { id: "live", label: "Đang diễn ra" },
+  { id: "ready", label: "Đã có biên bản" },
+];
 
 export default function MeetingsPage() {
   const router = useRouter();
@@ -19,6 +26,7 @@ export default function MeetingsPage() {
   const [orgs, setOrgs] = useState<OrgSummary[] | null>(authOrgs.length > 0 ? authOrgs : null);
   const [orgId, setOrgId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [state, setState] = useState<StateFilter>("all");
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
   const [dialog, setDialog] = useState<"create" | "join" | null>(null);
 
@@ -49,6 +57,8 @@ export default function MeetingsPage() {
   const filtered = useMemo(() => {
     if (meetings === null) return null;
     let list = meetings.filter((m) => !orgId || m.org_id === orgId);
+    if (state === "live") list = list.filter(isLive);
+    if (state === "ready") list = list.filter((m) => m.status === "ready");
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       list = list.filter((m) => {
@@ -58,7 +68,7 @@ export default function MeetingsPage() {
       });
     }
     return list;
-  }, [meetings, orgId, searchQuery, orgName]);
+  }, [meetings, orgId, searchQuery, state, orgName]);
 
   const pick = (id: string) => {
     setOrgId(id);
@@ -72,9 +82,9 @@ export default function MeetingsPage() {
   return (
     <Shell user={user} onLogout={logout}>
       <div className="topline">
-        <div className="topline-greeting">
-          <h1>Tất cả phiên họp</h1>
-          <p>{filtered !== null ? `${filtered.length} phiên họp` : "Đang đồng bộ dữ liệu…"}</p>
+        <div>
+          <h1>Phiên họp</h1>
+          <p>{filtered !== null ? `${filtered.length} phiên họp` : "Đang tải…"}</p>
         </div>
 
         <div className="topline-actions">
@@ -88,37 +98,24 @@ export default function MeetingsPage() {
         </div>
       </div>
 
-      <section className="card" style={{ padding: 0, overflow: "hidden" }}>
-        <div className="table-toolbar">
-          <div className="table-toolbar-row" style={{ width: "100%", justifyContent: "space-between", gap: 10 }}>
-            <div className="search-input-wrap" style={{ flex: 1, maxWidth: 320 }}>
-              <span className="search-input-icon">
-                <IconSearch size={14} />
-              </span>
-              <input
-                type="text"
-                placeholder="Tìm theo tên phiên…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-
-            {orgs && orgs.length > 1 && (
-              <select
-                className="select"
-                value={orgId}
-                onChange={(e) => pick(e.target.value)}
-                aria-label="Lọc theo tổ chức"
-                style={{ height: 34, fontSize: 13 }}
-              >
-                <option value="">Tất cả tổ chức</option>
-                {orgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            )}
+      <section className="card">
+        <div className="toolbar">
+          <div className="page-tabs" role="tablist">
+            {FILTERS.map((f) => (
+              <button key={f.id} role="tab" aria-selected={state === f.id} className={state === f.id ? "active" : ""} onClick={() => setState(f.id)}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+          {orgs && orgs.length > 1 && (
+            <select className="select" value={orgId} onChange={(e) => pick(e.target.value)} aria-label="Lọc theo tổ chức">
+              <option value="">Tất cả tổ chức</option>
+              {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          )}
+          <div className="search-input-wrap">
+            <span className="search-input-icon"><IconSearch size={16} /></span>
+            <input type="search" placeholder="Tìm theo tên phiên hoặc tổ chức" aria-label="Tìm phiên họp" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
         </div>
 
@@ -127,8 +124,8 @@ export default function MeetingsPage() {
           orgName={orgName}
           skeletonRows={6}
           empty={
-            searchQuery
-              ? `Không tìm thấy cuộc họp nào phù hợp với từ khóa "${searchQuery}".`
+            searchQuery || state !== "all" || orgId
+              ? "Không có phiên họp nào khớp với bộ lọc."
               : "Chưa có phiên họp nào. Tạo phiên mới, hoặc đợi lời mời gửi tới email của bạn."
           }
         />

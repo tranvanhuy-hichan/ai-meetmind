@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { clock } from "@/lib/format";
-import { avatarClass, Equalizer, IconCaption, IconTranslate, initials } from "@/components/ui/Icons";
+import { avatarClass, Equalizer, IconArrowDown, IconCaption, IconTranslate, initials } from "@/components/ui/Icons";
 import type { Language, MeetingStatus, Segment } from "@/lib/types";
 
 interface Props {
@@ -48,14 +48,14 @@ export function TranscriptList({
             <div className="gutter">{header && <span className={`avatar ${avatarClass(s.speaker)} ${s.is_final ? "" : "speaking"}`} title={s.speaker}>{initials(s.speaker)}</span>}</div>
             <div>
               {header && (
-                <div className="who">
+                <div className="speaker">
                   <span>{s.speaker}</span>
                   <span className="time num">{clock(s.start_ms)}</span>
                 </div>
               )}
               <div className="text">
                 {shown ?? s.text}
-                {translated && !shown && <span className="muted" style={{ fontSize: 11, marginLeft: 8 }}>Đang dịch…</span>}
+                {translated && !shown && <span className="muted" style={{ fontSize: 13, marginLeft: 8 }}>Đang dịch…</span>}
                 {!s.is_final && <span className="typing" aria-hidden><i /><i /><i /></span>}
               </div>
               {translated && translations[s.id] && (
@@ -110,15 +110,14 @@ export function TranscriptPanel({ segments, translations, lang, languages, statu
             <span className="muted truncate">{live ? "Chưa ai đang nói" : roster.length ? `${roster.length} người phát biểu` : ""}</span>
           )}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-          <IconTranslate size={14} className="muted" />
+        <div className="lang-pick">
+          <IconTranslate size={16} />
           <select
             id="lang"
             className="select"
             value={lang ?? ""}
             onChange={(e) => onLang(e.target.value || null)}
             aria-label="Ngôn ngữ hiển thị"
-            style={{ height: 32, fontSize: 12.5, minWidth: 90, padding: "0 10px" }}
           >
             <option value="">Bản gốc</option>
             {languages.map((l) => (
@@ -134,7 +133,7 @@ export function TranscriptPanel({ segments, translations, lang, languages, statu
           <TranscriptList segments={segments} translations={translations} lang={lang} languages={languages} />
         )}
         {behind && (
-          <button className="btn sm primary jump" onClick={toBottom}>Nội dung mới ↓</button>
+          <button className="btn sm primary jump" onClick={toBottom}>Nội dung mới<IconArrowDown /></button>
         )}
       </div>
     </>
