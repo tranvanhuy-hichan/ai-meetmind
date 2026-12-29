@@ -52,6 +52,7 @@ class MeetingService:
         meet_url: str | None,
         scheduled_at: datetime | None,
         platform: str | None = None,
+        invite_only: bool = True,
     ) -> Meeting:
         title = title.strip()
         if not title:
@@ -62,7 +63,7 @@ class MeetingService:
             raise PermissionDenied("Bạn không thuộc tổ chức này")
         platform = validate_platform(platform or detect_platform(meet_url))
         meeting = await self._repo.create_meeting(
-            org_id, owner_id, title, check_url(meet_url, platform), scheduled_at, platform
+            org_id, owner_id, title, check_url(meet_url, platform), scheduled_at, platform, invite_only
         )
         await self._repo.add_participant(meeting.id, owner_id, Role.HOST.value, None)
         return meeting
@@ -100,11 +101,32 @@ class MeetingService:
         meeting = await self._repo.get_meeting_by_code(code.strip())
         if meeting is None:
             raise NotFound("Mã tham gia không đúng")
-        if await self._repo.get_participant(meeting.id, user_id) is None:
-            await self._access.open_meeting(meeting.id)  # those already in may still come back to a finished one
-            await self._repo.add_participant(meeting.id, user_id, Role.MEMBER.value, None)
-            await self._publish_participants(meeting.id)
+        await self._add_member(meeting.id, user_id)
         return meeting
+
+    async def list_for_user(self, user_id: str) -> list[tuple[Meeting, str | None]]:
+        """The user's meetings with their role, after the live ones of their organizations they may join (no role yet)."""
+        live = [status.value for status in MeetingStatus if status.is_live]
+        joinable = await self._repo.list_open_org_meetings(user_id, live)
+        return [(meeting, None) for meeting in joinable] + await self._repo.list_meetings_for_user(user_id)
+
+    async def join_from_org(self, user_id: str, meeting_id: str) -> Meeting:
+        """A member of the organization walks in without a code, unless the meeting is for invited people only."""
+        meeting = await self._access.meeting(meeting_id)
+        if await self._repo.get_participant(meeting_id, user_id) is not None:
+            return meeting
+        is_org_member = await self._repo.get_org_member(meeting.org_id, user_id) is not None
+        if meeting.invite_only or not is_org_member:
+            raise PermissionDenied("Phiên họp này chỉ dành cho người được mời")
+        await self._add_member(meeting_id, user_id)
+        return meeting
+
+    async def _add_member(self, meeting_id: str, user_id: str) -> None:
+        if await self._repo.get_participant(meeting_id, user_id) is not None:
+            return  # those already in may still come back to a finished meeting
+        await self._access.open_meeting(meeting_id)
+        await self._repo.add_participant(meeting_id, user_id, Role.MEMBER.value, None)
+        await self._publish_participants(meeting_id)
 
     async def set_meet_url(self, meeting_id: str, user_id: str, meet_url: str | None) -> None:
         await self._access.manager(meeting_id, user_id)

@@ -16,20 +16,10 @@
 .hm-live-count { padding: 2px 10px; border-radius: var(--pill); background: var(--red-soft); color: #b51d1d; font-family: var(--font); font-size: 14px; letter-spacing: 0; }
 .hm-blank { margin: 0; padding: 22px 20px; color: var(--muted); }
 
-.cover { position: relative; isolation: isolate; display: grid; place-items: center; overflow: hidden; }
-.cover::before { content: ""; position: absolute; z-index: -1; right: -12%; bottom: -70%; width: 62%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, 0.13); }
-
-.hm-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.hm-card, .hm-minute { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); color: var(--ink); overflow: hidden; transition: border-color 120ms; }
-.hm-card:hover, .hm-minute:hover { border-color: var(--violet); text-decoration: none; }
-.hm-card .cover { height: 150px; font-family: var(--display); font-size: 46px; font-weight: 700; }
-.hm-badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: var(--pill); background: #fff; color: var(--ink); font: 600 12.5px var(--font); }
-.hm-badge.live { background: var(--red); color: #fff; }
-.hm-badge.platform { top: auto; bottom: 12px; background: rgba(20, 14, 45, 0.72); color: #fff; }
-.hm-card-foot { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 13px 16px; }
-.hm-card b, .hm-minute b, .hm-orgs b { display: block; }
-.hm-card .small { display: block; margin-top: 2px; }
-.hm-card .grow, .hm-minute .grow, .hm-tasks .grow, .hm-orgs .grow { min-width: 0; }
+.hm-minute { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); color: var(--ink); overflow: hidden; transition: border-color 120ms; }
+.hm-minute:hover { border-color: var(--violet); text-decoration: none; }
+.hm-minute b, .hm-orgs b { display: block; }
+.hm-minute .grow, .hm-tasks .grow, .hm-orgs .grow { min-width: 0; }
 
 .hm-minutes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .hm-minutes > :only-child { grid-column: 1 / -1; }
@@ -52,9 +42,6 @@
 .hm-orgs .icon-tile { width: 42px; height: 42px; }
 .hm-orgs .icon { color: var(--muted); }
 
-@media (max-width: 1180px) {
-  .hm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 900px) {
   .hm-hero .hm-art { display: none; }
   .hm-pair, .hm-minutes { grid-template-columns: minmax(0, 1fr); }
@@ -68,11 +55,6 @@
   .hm-actions > .btn.primary, .hm-actions .join { grid-column: 1 / -1; width: auto; }
   .hm-section { margin-top: 26px; }
   .hm-head h2 { font-size: 20px; }
-  /* covers slide sideways, so four of them do not fill four screens */
-  .hm-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(78vw, 300px); gap: 12px; margin: 0 -16px; padding: 2px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 16px; scrollbar-width: none; }
-  .hm-card { scroll-snap-align: start; }
-  .hm-cards > :only-child { width: calc(100vw - 32px); }
-  .hm-card .cover { height: 130px; }
   .hm-minute { padding: 12px; gap: 12px; }
   .hm-minute .cover { width: 64px; height: 64px; }
   .hm-minute .btn { display: none; }

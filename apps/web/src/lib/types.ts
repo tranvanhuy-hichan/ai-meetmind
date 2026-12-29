@@ -65,7 +65,9 @@ export interface MeetingSummary {
   started_at: string | null;
   ended_at: string | null;
   created_at: string | null;
-  role: Role;
+  invite_only: boolean;
+  /** null: a live meeting of your organization that you may join but have not. */
+  role: Role | null;
 }
 
 export interface Participant {

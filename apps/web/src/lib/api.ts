@@ -109,12 +109,13 @@ export const api = {
   googleLogin: (credential: string) => json<Session>("/api/auth/google", { method: "POST", ...body({ credential }) }),
 
   listMeetings: () => json<MeetingSummary[]>("/api/meetings"),
-  createMeeting: (org_id: string, title: string, meet_url: string | null, scheduled_at: string | null, platform: Platform = "meet") =>
-    json<MeetingSummary>("/api/meetings", { method: "POST", ...body({ org_id, title, meet_url, scheduled_at, platform }) }),
+  createMeeting: (meeting: { org_id: string; title: string; meet_url: string | null; platform: Platform; invite_only: boolean }) =>
+    json<MeetingSummary>("/api/meetings", { method: "POST", ...body(meeting) }),
   inviteToMeeting: (id: string, emails: string[]) =>
     json<InviteResult>(`/api/meetings/${id}/invitations`, { method: "POST", ...body({ emails }) }),
   joinMeeting: (invite_code: string) =>
     json<MeetingSummary>("/api/meetings/join", { method: "POST", ...body({ invite_code }) }),
+  joinFromOrg: (id: string) => json<MeetingSummary>(`/api/meetings/${id}/join`, { method: "POST" }),
   getMeeting: (id: string) => json<MeetingDetail>(`/api/meetings/${id}`),
   zoomSdk: (id: string) =>
     json<{

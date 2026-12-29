@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreateDialog, JoinDialog } from "@/components/ui/dialogs";
-import { IconPlus, IconSearch } from "@/components/ui/Icons";
-import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
+import { IconInbox, IconPlus, IconSearch } from "@/components/ui/Icons";
+import { MeetingCards } from "@/features/meetings/components/MeetingCards";
+import { isLive } from "@/features/meetings/components/MeetingTable";
+import { useMeetingList } from "@/features/meetings/hooks/useMeetingList";
 import { Shell } from "@/components/layout/Shell";
 import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
-import type { MeetingSummary, OrgSummary } from "@/lib/types";
+import type { OrgSummary } from "@/lib/types";
 
 const FILTER_KEY = "meetmind.org";
+const CARDS_PER_STEP = 12;
 
 type StateFilter = "all" | "live" | "ready";
 const FILTERS: { id: StateFilter; label: string }[] = [
@@ -22,16 +25,16 @@ const FILTERS: { id: StateFilter; label: string }[] = [
 export default function MeetingsPage() {
   const router = useRouter();
   const { user, logout, orgs: authOrgs } = useRequireUser();
-  const [meetings, setMeetings] = useState<MeetingSummary[] | null>(null);
+  const meetings = useMeetingList(user !== null);
   const [orgs, setOrgs] = useState<OrgSummary[] | null>(authOrgs.length > 0 ? authOrgs : null);
   const [orgId, setOrgId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [state, setState] = useState<StateFilter>("all");
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
+  const [shownCount, setShownCount] = useState(CARDS_PER_STEP);
   const [dialog, setDialog] = useState<"create" | "join" | null>(null);
 
   const load = useCallback(() => {
-    api.listMeetings().then(setMeetings).catch(() => setMeetings([]));
     api.listOrgs().then(setOrgs).catch(() => setOrgs([]));
   }, []);
 
@@ -67,8 +70,10 @@ export default function MeetingsPage() {
         return titleMatch || orgMatch;
       });
     }
-    return list;
+    return [...list.filter(isLive), ...list.filter((m) => !isLive(m))];
   }, [meetings, orgId, searchQuery, state, orgName]);
+
+  useEffect(() => setShownCount(CARDS_PER_STEP), [orgId, searchQuery, state]);
 
   const pick = (id: string) => {
     setOrgId(id);
@@ -78,6 +83,11 @@ export default function MeetingsPage() {
       /* ignore */
     }
   };
+
+  const isFiltering = searchQuery.trim() !== "" || state !== "all" || orgId !== "";
+  const emptyText = isFiltering
+    ? "Không có phiên họp nào khớp với bộ lọc."
+    : "Chưa có phiên họp nào. Tạo phiên mới, hoặc đợi lời mời gửi tới email của bạn.";
 
   return (
     <Shell user={user} onLogout={logout}>
@@ -98,8 +108,8 @@ export default function MeetingsPage() {
         </div>
       </div>
 
-      <section className="card">
-        <div className="toolbar">
+      <section>
+        <div className="toolbar loose">
           <div className="page-tabs" role="tablist">
             {FILTERS.map((f) => (
               <button key={f.id} role="tab" aria-selected={state === f.id} className={state === f.id ? "active" : ""} onClick={() => setState(f.id)}>
@@ -119,16 +129,16 @@ export default function MeetingsPage() {
           </div>
         </div>
 
-        <MeetingTable
-          meetings={filtered}
-          orgName={orgName}
-          skeletonRows={6}
-          empty={
-            searchQuery || state !== "all" || orgId
-              ? "Không có phiên họp nào khớp với bộ lọc."
-              : "Chưa có phiên họp nào. Tạo phiên mới, hoặc đợi lời mời gửi tới email của bạn."
-          }
-        />
+        {filtered?.length === 0 ? (
+          <div className="card empty"><IconInbox />{emptyText}</div>
+        ) : (
+          <MeetingCards showRole meetings={filtered && filtered.slice(0, shownCount)} orgName={orgName} skeletonCount={8} />
+        )}
+        {filtered !== null && filtered.length > shownCount && (
+          <div className="mc-more">
+            <button className="btn" onClick={() => setShownCount(shownCount + CARDS_PER_STEP)}>Xem thêm ({filtered.length - shownCount})</button>
+          </div>
+        )}
       </section>
 
       {dialog === "create" && orgs && (

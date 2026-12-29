@@ -24,6 +24,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
   const [url, setUrl] = useState("");
   const [makeRoom, setMakeRoom] = useState(true);
+  const [isInviteOnly, setIsInviteOnly] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const platforms: Platform[] = meetRooms.livekit ? ["meet", "zoom", "livekit"] : ["meet", "zoom"];
@@ -35,7 +36,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
     setBusy(true);
     setError("");
     try {
-      const meeting = await api.createMeeting(org, title, url.trim() || null, null, platform);
+      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly });
       if (wantRoom) {
         try {
           window.location.href = (await api.createMeetRoom(meeting.id)).authorize_url; // Google or Zoom asks once, then sends the user back to the room
@@ -89,8 +90,20 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
       {needsLink ? (
         <LinkField platform={platform} url={url} onUrl={setUrl} canMakeRoom={canMakeRoom} makeRoom={makeRoom} onMakeRoom={setMakeRoom} />
       ) : (
-        <p className="muted small" style={{ margin: 0 }}>Họp ngay trong MeetMind, không cần link hay tài khoản khác. Mời người vào bằng email hoặc mã tham gia.</p>
+        <p className="muted small" style={{ margin: 0 }}>Họp ngay trong MeetMind, không cần link hay tài khoản khác.</p>
       )}
+      <div className="field">
+        <label>Ai vào được</label>
+        <label className="row small" style={{ gap: 8 }}>
+          <input type="checkbox" checked={isInviteOnly} onChange={(e) => setIsInviteOnly(e.target.checked)} />
+          Chỉ người được mời
+        </label>
+        <span className="muted small">
+          {isInviteOnly
+            ? "Người khác trong tổ chức không thấy phiên này. Mời họ bằng email hoặc mã tham gia."
+            : "Khi phiên đang diễn ra, mọi thành viên tổ chức đều thấy và vào được, không cần mã."}
+        </span>
+      </div>
       {error && <div className="error">{error}</div>}
     </Dialog>
   );

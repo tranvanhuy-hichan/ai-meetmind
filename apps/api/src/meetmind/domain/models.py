@@ -19,6 +19,10 @@ class MeetingStatus(str, Enum):
     def is_over(self) -> bool:
         return self in (MeetingStatus.ENDED, MeetingStatus.PROCESSING, MeetingStatus.READY)
 
+    @property
+    def is_live(self) -> bool:
+        return self in (MeetingStatus.BOT_JOINING, MeetingStatus.LIVE)
+
 
 class Role(str, Enum):
     HOST = "host"
@@ -105,6 +109,7 @@ class Meeting:
     invite_code: str
     meet_url: str | None = None
     platform: str = "meet"
+    invite_only: bool = True  # False: members of the organization see it while it is live and may join without a code
     zoom_password: str | None = None
     zoom_zak: str | None = None  # secret: never put it in a response for anyone but the host it belongs to
     zoom_zak_at: datetime | None = None

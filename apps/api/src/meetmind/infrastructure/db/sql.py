@@ -6,7 +6,7 @@ from dataclasses import fields
 from datetime import datetime, timezone
 from typing import Any, TypeVar
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, inspect, select, text, update
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, inspect, select, text, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -79,6 +79,7 @@ class MeetingRow(Base):
     invite_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
     meet_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     platform: Mapped[str] = mapped_column(String(12), default="meet", server_default="meet")
+    invite_only: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     zoom_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
     zoom_zak: Mapped[str | None] = mapped_column(Text, nullable=True)
     zoom_zak_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -158,6 +159,9 @@ def _add_missing_columns(conn) -> None:
     have = {c["name"] for c in inspect(conn).get_columns("meetings")}
     if "platform" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN platform VARCHAR(12) NOT NULL DEFAULT 'meet'"))
+    if "invite_only" not in have:
+        # meetings made before the choice existed stay closed to the rest of the organization
+        conn.execute(text("ALTER TABLE meetings ADD COLUMN invite_only BOOLEAN NOT NULL DEFAULT TRUE"))
     if "zoom_password" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_password VARCHAR(64)"))
     if "zoom_zak" not in have:
@@ -332,7 +336,16 @@ class SqlRepository:
         return _to(m.User, row) if row else None
 
     # meetings
-    async def create_meeting(self, org_id: str, owner_id: str, title: str, meet_url: str | None, scheduled_at, platform: str = "meet") -> m.Meeting:
+    async def create_meeting(
+        self,
+        org_id: str,
+        owner_id: str,
+        title: str,
+        meet_url: str | None,
+        scheduled_at,
+        platform: str = "meet",
+        invite_only: bool = True,
+    ) -> m.Meeting:
         row = await self._add(
             MeetingRow(
                 org_id=org_id,
@@ -340,6 +353,7 @@ class SqlRepository:
                 title=title,
                 meet_url=meet_url,
                 platform=platform,
+                invite_only=invite_only,
                 scheduled_at=scheduled_at,
                 invite_code=secrets.token_hex(4).upper(),
             )
@@ -368,6 +382,23 @@ class SqlRepository:
         async with self._session() as s:
             rows = (await s.execute(stmt)).all()
         return [(_to(m.Meeting, r), role) for r, role in rows]
+
+    async def list_open_org_meetings(self, user_id: str, statuses: list[str]) -> list[m.Meeting]:
+        already_in = select(ParticipantRow.meeting_id).where(ParticipantRow.user_id == user_id)
+        stmt = (
+            select(MeetingRow)
+            .join(OrgMemberRow, OrgMemberRow.org_id == MeetingRow.org_id)
+            .where(
+                OrgMemberRow.user_id == user_id,
+                MeetingRow.invite_only.is_(False),
+                MeetingRow.status.in_(statuses),
+                MeetingRow.id.not_in(already_in),
+            )
+            .order_by(MeetingRow.created_at.desc())
+        )
+        async with self._session() as s:
+            rows = (await s.execute(stmt)).scalars().all()
+        return [_to(m.Meeting, r) for r in rows]
 
     async def list_meetings_by_status(self, statuses: list[str]) -> list[m.Meeting]:
         async with self._session() as s:

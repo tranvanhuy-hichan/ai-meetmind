@@ -8,13 +8,14 @@ import { Dialog } from "@/components/ui/Dialog";
 import { avatarClass, IconCaption, IconDoc, IconMail, IconPlus, IconSearch, IconUsers, IconVideo, initials } from "@/components/ui/Icons";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
 import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
+import { useMeetingList } from "@/features/meetings/hooks/useMeetingList";
 import { ORG_ROLE_LABEL as ROLE_LABEL } from "@/features/orgs/orgRole";
 import { Shell } from "@/components/layout/Shell";
 import { OrgDetailSkeleton } from "@/components/ui/Skeleton";
 import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import { dateShort, dateTime } from "@/lib/format";
-import type { MeetingSummary, OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
+import type { OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
 
 type Tab = "overview" | "members" | "meetings" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -37,7 +38,7 @@ function OrgView({ id }: { id: string }) {
   const query = useSearchParams();
   const { user, logout } = useRequireUser();
   const [org, setOrg] = useState<OrgDetail | null>(null);
-  const [meetings, setMeetings] = useState<MeetingSummary[] | null>(null);
+  const meetings = useMeetingList(user !== null);
   const [allOrgs, setAllOrgs] = useState<OrgSummary[]>([]);
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
   const [error, setError] = useState("");
@@ -56,7 +57,6 @@ function OrgView({ id }: { id: string }) {
   useEffect(() => {
     if (!user) return;
     load();
-    api.listMeetings().then(setMeetings).catch(() => setMeetings([]));
     api.listOrgs().then(setAllOrgs).catch(() => {});
     api.config().then((c) => setMeetRooms(availableRooms(c))).catch(() => {});
   }, [user, load]);

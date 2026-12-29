@@ -27,6 +27,8 @@ flowchart LR
 | `meetmind.infrastructure` | SQL, Redis, Attendee, LiveKit, LLM, MinIO, export, email | application, domain, thư viện tích hợp |
 | `meetmind.api` | HTTP, socket, xác thực request, wiring và lifecycle | các lớp trên |
 
+`AccessService` trả lời ai được làm gì trong một phiên họp. Thành viên tổ chức thấy phiên **đang diễn ra** của tổ chức và tự vào không cần mã (`POST /api/meetings/{id}/join`), trừ phiên `invite_only`. API mặc định `invite_only = true`, phiên tạo trước khi có lựa chọn này cũng vậy; web gửi lựa chọn của người tạo.
+
 `meetmind.api.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Domain không import FastAPI, SQLAlchemy, HTTP client hoặc adapter. Test kiến trúc chặn các phụ thuộc đi ngược hướng này.
 
 Prompt nằm trong package API để wheel và Docker image có cùng tài nguyên, không phụ thuộc thư mục làm việc. Config triển khai nằm ngoài package trong `config/`, được truyền qua biến môi trường và mount chỉ đọc.

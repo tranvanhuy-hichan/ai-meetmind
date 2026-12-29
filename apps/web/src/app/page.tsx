@@ -7,15 +7,16 @@ import { Shell } from "@/components/layout/Shell";
 import { CreateDialog, OrgDialog } from "@/components/ui/dialogs";
 import { IconPlus } from "@/components/ui/Icons";
 import { HomeHero } from "@/features/home/components/HomeHero";
-import { MeetingCards } from "@/features/home/components/MeetingCards";
+import { MeetingCards } from "@/features/meetings/components/MeetingCards";
 import { OrgList } from "@/features/home/components/OrgList";
 import { RecentMinutes } from "@/features/home/components/RecentMinutes";
 import { TaskList } from "@/features/home/components/TaskList";
 import { useRecentMinutes } from "@/features/home/hooks/useRecentMinutes";
 import { isLive } from "@/features/meetings/components/MeetingTable";
+import { useMeetingList } from "@/features/meetings/hooks/useMeetingList";
 import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
-import type { MeetingSummary, OrgSummary, Platform } from "@/lib/types";
+import type { OrgSummary, Platform } from "@/lib/types";
 
 const RECENT_LIMIT = 4;
 
@@ -28,7 +29,7 @@ function getQuickTitle(): string {
 export default function HomePage() {
   const router = useRouter();
   const { user, logout, refreshOrgs } = useRequireUser();
-  const [meetings, setMeetings] = useState<MeetingSummary[] | null>(null);
+  const meetings = useMeetingList(user !== null);
   const [orgs, setOrgs] = useState<OrgSummary[] | null>(null);
   const [demo, setDemo] = useState(false);
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
@@ -37,7 +38,6 @@ export default function HomePage() {
   const recentMinutes = useRecentMinutes(meetings);
 
   const load = useCallback(() => {
-    api.listMeetings().then(setMeetings).catch(() => setMeetings([]));
     api.listOrgs().then(setOrgs).catch(() => setOrgs([]));
   }, []);
 
@@ -85,7 +85,7 @@ export default function HomePage() {
       {live.length > 0 && (
         <section className="hm-section">
           <div className="hm-head"><h2><span className="live-dot" />Đang diễn ra<span className="hm-live-count num">{live.length}</span></h2></div>
-          <MeetingCards meetings={live} orgName={orgName} />
+          <MeetingCards isStrip meetings={live} orgName={orgName} />
         </section>
       )}
 
@@ -95,7 +95,7 @@ export default function HomePage() {
             <h2>Phiên họp gần đây</h2>
             <Link href="/meetings" className="btn sm">Xem tất cả</Link>
           </div>
-          <MeetingCards meetings={recent} orgName={orgName} />
+          <MeetingCards isStrip meetings={recent} orgName={orgName} />
         </section>
       )}
 

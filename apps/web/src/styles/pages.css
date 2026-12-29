@@ -12,6 +12,7 @@
 .topline p { margin: 3px 0 0; color: var(--muted); }
 .topline-actions { display: flex; gap: 10px; flex-shrink: 0; }
 .toolbar { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.toolbar.loose { margin-bottom: 18px; padding: 0; border: 0; }
 .toolbar .search-input-wrap { width: 320px; }
 .toolbar .select { height: 40px; border-radius: var(--pill); }
 .toolbar .page-tabs { margin-right: auto; }
@@ -19,7 +20,9 @@
 /* ---------- Meeting rows ---------- */
 .mt-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 170px 120px 150px 100px; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); color: var(--ink); transition: background 120ms; }
 .mt-row:last-child { border-bottom: 0; }
-a.mt-row:hover { background: var(--soft); text-decoration: none; }
+button.mt-row { width: 100%; border-width: 0 0 1px; background: none; font: inherit; text-align: left; cursor: pointer; }
+button.mt-row:disabled { opacity: 0.6; cursor: progress; }
+a.mt-row:hover, button.mt-row:hover { background: var(--soft); text-decoration: none; }
 .mt-row:focus-visible { outline-offset: -3px; }
 .mt-row .icon-tile { width: 46px; height: 46px; }
 .mt-title { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -57,6 +60,10 @@ a.mt-row:hover { background: var(--soft); text-decoration: none; }
   .mt-row { grid-template-columns: 46px minmax(0, 1fr) auto 140px 92px; }
   .mt-role { display: none; }
 }
+@media (max-width: 900px) {
+  .toolbar.loose { flex-wrap: wrap; }
+  .toolbar.loose .page-tabs { flex: 1 0 100%; }
+}
 @media (max-width: 480px) {
   .signin-card { padding: 32px 22px; }
 }
@@ -71,6 +78,7 @@ a.mt-row:hover { background: var(--soft); text-decoration: none; }
   .topline-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .topline-actions .btn { padding: 0 10px; }
   .toolbar { flex-wrap: wrap; padding: 12px 14px; }
+  .toolbar.loose { padding: 0; }
   .toolbar .search-input-wrap { width: 100%; flex: 1 1 200px; }
   .mt-row { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 3px 12px; padding: 13px 14px; }
   .mt-row .icon-tile { width: 42px; height: 42px; grid-row: 1 / 3; }

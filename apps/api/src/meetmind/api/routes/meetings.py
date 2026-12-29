@@ -25,6 +25,7 @@ class CreateBody(BaseModel):
     meet_url: str | None = None
     platform: str | None = None
     scheduled_at: datetime | None = None
+    invite_only: bool = True
 
 
 class JoinBody(BaseModel):
@@ -47,15 +48,17 @@ class InviteBody(BaseModel):
     emails: list[str] = Field(max_length=200)
 
 
-def meeting_view(meeting: Meeting, role: str) -> dict:
+def meeting_view(meeting: Meeting, role: str | None) -> dict:
+    """`role` is None for someone who may join but has not: they do not get the link to the call."""
     can_manage = role in ("host", "cohost")
     return {
         "id": meeting.id,
         "org_id": meeting.org_id,
         "title": meeting.title,
         "status": meeting.status,
-        "meet_url": meeting.meet_url,
+        "meet_url": meeting.meet_url if role else None,
         "platform": meeting.platform,
+        "invite_only": meeting.invite_only,
         "invite_code": meeting.invite_code if can_manage else None,
         "scheduled_at": meeting.scheduled_at,
         "started_at": meeting.started_at,
@@ -71,12 +74,14 @@ def participant_view(p: Participant) -> dict:
 
 @router.get("")
 async def list_meetings(user: User = Depends(current_user), c: Container = Depends(get_container)) -> list[dict]:
-    return [meeting_view(m, role) for m, role in await c.repo.list_meetings_for_user(user.id)]
+    return [meeting_view(m, role) for m, role in await c.meetings.list_for_user(user.id)]
 
 
 @router.post("")
 async def create_meeting(body: CreateBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
-    meeting = await c.meetings.create(user.id, body.org_id, body.title, body.meet_url, body.scheduled_at, body.platform)
+    meeting = await c.meetings.create(
+        user.id, body.org_id, body.title, body.meet_url, body.scheduled_at, body.platform, body.invite_only
+    )
     return meeting_view(meeting, "host")
 
 
@@ -84,6 +89,13 @@ async def create_meeting(body: CreateBody, user: User = Depends(current_user), c
 async def join_meeting(body: JoinBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
     meeting = await c.meetings.join_by_code(user.id, body.invite_code)
     actor = await c.access.member(meeting.id, user.id)
+    return meeting_view(meeting, actor.role.value)
+
+
+@router.post("/{meeting_id}/join")
+async def join_from_org(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+    meeting = await c.meetings.join_from_org(user.id, meeting_id)
+    actor = await c.access.member(meeting_id, user.id)
     return meeting_view(meeting, actor.role.value)
 
 
