@@ -7,6 +7,9 @@ import { useCall } from "@/features/livekit/call/CallProvider";
 import { PushToTalk } from "@/features/livekit/components/PushToTalk";
 import { IconClose, IconLeave, IconMore, IconMic, IconMicOff, IconScreenShare, IconVideo, IconVideoOff } from "@/components/ui/Icons";
 
+/* this tab is left out of the choices: sharing the meeting itself repeats it without end */
+const SCREEN_OPTIONS = { selfBrowserSurface: "exclude", surfaceSwitching: "include" } as const;
+
 type Source = Track.Source.Microphone | Track.Source.Camera | Track.Source.ScreenShare;
 
 /** Phones cannot share their screen from a browser. */
@@ -65,7 +68,10 @@ interface ToggleProps {
 }
 
 function Toggle({ source, name, on, off, onError }: ToggleProps) {
-  const { enabled, pending, toggle } = useTrackToggle({ source });
+  const { enabled, pending, toggle } = useTrackToggle({
+    source,
+    captureOptions: source === Track.Source.ScreenShare ? SCREEN_OPTIONS : undefined,
+  });
   const isScreen = source === Track.Source.ScreenShare;
   // a muted microphone is something to notice; a screen that is not shared is normal
   let look = enabled ? "" : "off";

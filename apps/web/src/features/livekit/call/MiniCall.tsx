@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useSpeakingParticipants, useTracks, VideoTrack } from "@livekit/components-react";
+import { useSpeakingParticipants, useTracks } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { IconExternal } from "@/components/ui/Icons";
 import { MediaControls } from "@/features/livekit/components/MediaControls";
-import { PersonTile } from "@/features/livekit/components/VideoGrid";
+import { PersonTile } from "@/features/livekit/components/PersonTile";
+import { ScreenTile } from "@/features/livekit/components/ScreenTile";
 
 interface Props {
   meetingId: string;
@@ -31,7 +32,7 @@ export function MiniCall({ meetingId, title, onError }: Props) {
         <Link href={back} aria-label="Quay lại phòng họp" title="Quay lại phòng họp"><IconExternal size={16} /></Link>
       </div>
       <div className="mini-view">
-        {screens.length > 0 ? <div className="lk-screen"><VideoTrack trackRef={screens[0]} /></div> : shown && <PersonTile track={shown} />}
+        {screens.length > 0 ? <ScreenTile track={screens[0]} /> : shown && <PersonTile track={shown} />}
         <Link href={back} className="mini-open" aria-label="Mở phòng họp" tabIndex={-1} />
       </div>
       <MediaControls onError={onError} compact />

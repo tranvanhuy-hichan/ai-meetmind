@@ -1,57 +1,38 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import {
-  isTrackReference,
-  useIsMuted,
-  useIsSpeaking,
-  useTracks,
-  VideoTrack,
-  type TrackReferenceOrPlaceholder,
-} from "@livekit/components-react";
+import { useEffect, useState } from "react";
+import { useTracks } from "@livekit/components-react";
 import { Track } from "livekit-client";
-import { avatarClass, IconMicOff, initials } from "@/components/ui/Icons";
+import { CameraGrid } from "@/features/livekit/components/CameraGrid";
+import { PeopleStrip } from "@/features/livekit/components/PeopleStrip";
+import { Tile, tileKey } from "@/features/livekit/components/Tile";
 
-/** Everybody in the room; a shared screen takes the large area and people move to a strip. */
+/** Everybody in the room. A pinned tile takes the large area and the others move to a column beside it. */
 export function VideoGrid() {
   const cameras = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screens = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
-  const columns = Math.ceil(Math.sqrt(cameras.length));
+  const tiles = [...screens, ...cameras];
 
-  if (screens.length > 0) {
-    return (
-      <div className="lk-focus">
-        <div className="lk-screen"><VideoTrack trackRef={screens[0]} /></div>
-        <div className="lk-strip">{cameras.map((track) => <PersonTile key={track.participant.identity} track={track} />)}</div>
-      </div>
-    );
+  // Somebody else's screen is pinned by itself. `null` means this viewer unpinned everything.
+  const sharedScreen = screens.find((track) => !track.participant.isLocal);
+  const sharedKey = sharedScreen ? tileKey(sharedScreen) : "";
+  const [choice, setChoice] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (sharedKey) {
+      setChoice(undefined);
+    }
+  }, [sharedKey]);
+
+  const pinnedKey = choice === undefined ? sharedKey : choice;
+  const pinned = tiles.find((track) => tileKey(track) === pinnedKey);
+
+  if (pinned === undefined || tiles.length < 2) {
+    return <CameraGrid tracks={tiles} onPin={(track) => setChoice(tileKey(track))} />;
   }
   return (
-    <div className="lk-grid" style={{ "--columns": columns } as CSSProperties}>
-      {cameras.map((track) => <PersonTile key={track.participant.identity} track={track} />)}
-    </div>
-  );
-}
-
-export function PersonTile({ track }: { track: TrackReferenceOrPlaceholder }) {
-  const { participant } = track;
-  const isSpeaking = useIsSpeaking(participant);
-  const isMicrophoneOff = useIsMuted({ participant, source: Track.Source.Microphone });
-  const isCameraOff = useIsMuted({ participant, source: Track.Source.Camera });
-  const name = participant.name || "Khách";
-  const showVideo = isTrackReference(track) && !isCameraOff;
-
-  return (
-    <div className={`lk-tile ${isSpeaking ? "speaking" : ""}`}>
-      {showVideo ? (
-        <VideoTrack trackRef={track} className={participant.isLocal ? "mirrored" : ""} />
-      ) : (
-        <span className={`avatar lg ${avatarClass(name)}`}>{initials(name)}</span>
-      )}
-      <span className="lk-name">
-        {isMicrophoneOff && <IconMicOff size={14} />}
-        <span className="truncate">{participant.isLocal ? `${name} (bạn)` : name}</span>
-      </span>
+    <div className="lk-focus">
+      <div className="lk-main"><Tile track={pinned} isPinned onPin={() => setChoice(null)} /></div>
+      <PeopleStrip tracks={tiles.filter((track) => track !== pinned)} onPin={(track) => setChoice(tileKey(track))} />
     </div>
   );
 }
