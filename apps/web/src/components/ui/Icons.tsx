@@ -10,6 +10,7 @@ import {
   RotateCw,
   CircleDot,
   Ellipsis,
+  Hand,
   Plus,
   Minus,
   X,
@@ -150,6 +151,7 @@ export const IconSend = wrapIcon(SendHorizontal);
 export const IconMic = wrapIcon(Mic);
 export const IconRecord = wrapIcon(CircleDot);
 export const IconMore = wrapIcon(Ellipsis);
+export const IconHand = wrapIcon(Hand);
 export const IconMicOff = wrapIcon(MicOff);
 export const IconVideoOff = wrapIcon(VideoOff);
 export const IconScreenShare = wrapIcon(ScreenShare);

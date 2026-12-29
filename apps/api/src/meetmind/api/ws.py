@@ -1,7 +1,7 @@
 """WebSocket gateway: one socket per browser tab per meeting.
 
 Server -> client: everything published on the meeting topic (filtered per connection) plus `hello`.
-Client -> server: set_lang, presenter.claim|release|grant|move.
+Client -> server: set_lang, presenter.claim|release|grant|move, hand.raise|lower|lower_all.
 """
 from __future__ import annotations
 
@@ -79,6 +79,12 @@ async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> No
         await c.presenter.grant(meeting_id, actor, str(msg.get("user_id", "")))
     elif kind == "presenter.move":
         await c.presenter.move(meeting_id, actor, msg.get("position") or {})
+    elif kind == "hand.raise":
+        await c.hands.raise_hand(meeting_id, actor)
+    elif kind == "hand.lower":
+        await c.hands.lower(meeting_id, actor, str(msg.get("user_id") or actor.user_id))
+    elif kind == "hand.lower_all":
+        await c.hands.lower_all(meeting_id, actor)
 
 
 def _get_token(ws: WebSocket) -> str:
@@ -114,10 +120,12 @@ async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
                 "status": meeting.status,
                 "presenter": await c.presenter.state(meeting_id),
                 "online": await c.presence.online(meeting_id),
+                "hands": await c.hands.queue(meeting_id),
             }
         )
         tasks.append(asyncio.create_task(_pump(ws, c, sub, conn)))  # after hello, which has to come first
         await _publish_presence(c, meeting_id)
+        await c.hands.announce(meeting_id)  # a returning hand takes its place again
         if mine and mine.display_lang:
             c.spawn(c.translation.backfill(meeting_id, mine.display_lang))
         while True:
@@ -139,3 +147,4 @@ async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
         if not await c.presence.has_user(meeting_id, user_id):
             await c.presenter.on_disconnect(meeting_id, user_id)
         await _publish_presence(c, meeting_id)
+        await c.hands.announce(meeting_id)

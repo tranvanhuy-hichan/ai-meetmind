@@ -5,7 +5,7 @@ import time
 from dataclasses import replace
 from typing import Callable
 
-from meetmind.domain.models import Connection, PresenterState
+from meetmind.domain.models import Connection, PresenterState, RaisedHand
 from meetmind.domain.workers import Worker, WorkerKind
 
 
@@ -49,6 +49,24 @@ class MemoryPresenterStore:
 
     async def delete(self, meeting_id: str) -> bool:
         return self._states.pop(meeting_id, None) is not None
+
+
+class MemoryHandStore:
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        self._clock = clock
+        self._hands: dict[str, dict[str, RaisedHand]] = {}
+
+    async def add(self, meeting_id: str, user_id: str, name: str) -> None:
+        self._hands.setdefault(meeting_id, {}).setdefault(user_id, RaisedHand(user_id, name, self._clock()))
+
+    async def remove(self, meeting_id: str, user_id: str) -> None:
+        self._hands.get(meeting_id, {}).pop(user_id, None)
+
+    async def clear(self, meeting_id: str) -> None:
+        self._hands.pop(meeting_id, None)
+
+    async def list(self, meeting_id: str) -> list[RaisedHand]:
+        return sorted(self._hands.get(meeting_id, {}).values(), key=lambda hand: hand.raised_at)
 
 
 class MemoryMeetingLeases:

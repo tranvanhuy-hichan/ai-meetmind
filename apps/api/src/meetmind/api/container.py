@@ -41,6 +41,7 @@ from meetmind.application.services.minutes import MinutesService
 from meetmind.application.services.polls import PollService
 from meetmind.application.services.post_meeting import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
+from meetmind.application.services.hands import HandService
 from meetmind.application.services.presenter import PresenterService
 from meetmind.application.services.recordings import RecordingArchive, RecordingControl
 from meetmind.application.services.recovery import RecoveryService
@@ -84,6 +85,7 @@ class Container:
     recorder: RecordingControl
     recordings_dir: Path
     presenter: PresenterService
+    hands: HandService
     chat: ChatService
     polls: PollService
     minutes: MinutesService
@@ -268,6 +270,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
             max_bytes=settings.max_upload_mb * 1024 * 1024,
         ),
         presenter=PresenterService(repo, bus, shared.presenters, presence),
+        hands=HandService(bus, shared.hands, presence),
         chat=ChatService(SqlChatStore(repo.session), access, bus),
         polls=PollService(SqlPollStore(repo.session), access, bus),
         minutes=minutes,

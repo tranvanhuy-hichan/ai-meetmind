@@ -11,6 +11,8 @@ import { MobileRoomTabs, type MobileTab } from "@/features/meetings/components/M
 import { ParticipantsPanel } from "@/features/meetings/components/ParticipantsPanel";
 import { HostControls, RoomBar, type Props as RoomBarProps } from "@/features/meetings/components/RoomBar";
 import { useCall } from "@/features/livekit/call/CallProvider";
+import { HandButton } from "@/features/hands/components/HandButton";
+import { HandQueue } from "@/features/hands/components/HandQueue";
 import { hasEmbeddedVideo, RoomStage } from "@/features/meetings/components/RoomStage";
 import { TranscriptPanel } from "@/features/meetings/components/TranscriptPanel";
 import { MinutesStage } from "@/features/minutes/components/MinutesStage";
@@ -199,11 +201,18 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   // in a call that is on screen, the host buttons sit with the other controls over the video
   const callBar = call?.meetingId === meeting.id ? barSlot : null; // on screen on every tab while in the call
   const hostInCall = callBar !== null;
+  const isMyHandUp = room.hands.some((hand) => hand.user_id === me.user_id);
 
   return (
     <div className="room room-live">
       <RoomBar {...barProps} hostInCall={hostInCall} />
-      {callBar && createPortal(<HostControls {...barProps} hostInCall={hostInCall} />, callBar)}
+      {callBar && createPortal(
+        <>
+          {!meetingOver && <HandButton isUp={isMyHandUp} onToggle={() => (isMyHandUp ? room.lowerHand(me.user_id) : room.raiseHand())} />}
+          <HostControls {...barProps} hostInCall={hostInCall} />
+        </>,
+        callBar,
+      )}
 
       <MobileRoomTabs tab={mobileTab} stageTabs={stageTabs} hasPollPanel={hasPollPanel} unreadCount={chat.unreadCount} onTab={showMobileTab} />
 
@@ -216,6 +225,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       </div>
 
       <div className={`room-body ${openSide === null ? "side-closed" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
+
+        {!meetingOver && <HandQueue hands={room.hands} meId={me.user_id} canManage={manage} onLower={room.lowerHand} onLowerAll={room.lowerAllHands} />}
         <RoomStage
           meeting={meeting}
           userName={me.name}
@@ -307,6 +318,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               participants={room.participants}
               online={room.online}
               presenter={room.presenter}
+              hands={room.hands}
               onChanged={room.refreshParticipants}
               status={room.status}
               onUpdate={room.updateMeeting}

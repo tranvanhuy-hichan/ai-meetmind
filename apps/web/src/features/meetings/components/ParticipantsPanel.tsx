@@ -5,7 +5,7 @@ import { InviteCode } from "@/features/meetings/components/InviteCode";
 import { MeetingSettings } from "@/features/meetings/components/MeetingSettings";
 import { MeetingLink } from "@/features/meetings/components/MeetingLink";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
-import { avatarClass, initials } from "@/components/ui/Icons";
+import { avatarClass, IconHand, initials } from "@/components/ui/Icons";
 import { ROLE_LABEL } from "@/lib/format";
 import type { MeetingStatus, MeetingSummary, Participant, PresenterRef } from "@/lib/types";
 
@@ -19,13 +19,15 @@ interface Props {
   participants: Participant[];
   online: Set<string>;
   presenter: PresenterRef | null;
+  /** Raised hands, first raised first. */
+  hands: PresenterRef[];
   onChanged: () => void;
   onUpdate: (patch: MeetingPatch) => Promise<unknown>;
   meetRooms: Rooms;
   speaking?: string[];
 }
 
-export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, isOver, participants, online, presenter, onChanged, onUpdate, meetRooms, speaking = [] }: Props) {
+export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, isOver, participants, online, presenter, hands, onChanged, onUpdate, meetRooms, speaking = [] }: Props) {
   return (
     <div className="pp">
       {!isOver && meeting.platform !== "livekit" && (
@@ -69,6 +71,9 @@ export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, is
             </div>
             <div className="muted small truncate">{p.email}</div>
           </div>
+          {hands.some((hand) => hand.user_id === p.user_id) && (
+            <span className="tag num" title="Đang chờ phát biểu"><IconHand size={13} /> {hands.findIndex((hand) => hand.user_id === p.user_id) + 1}</span>
+          )}
           {presenter?.user_id === p.user_id && <span className="tag accent">Trình bày</span>}
           {isHost && p.role !== "host" ? (
             <select

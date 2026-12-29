@@ -254,6 +254,13 @@ class Connection:
 
 
 @dataclass
+class RaisedHand:
+    user_id: str
+    name: str
+    raised_at: float
+
+
+@dataclass
 class PresenterState:
     user_id: str
     name: str

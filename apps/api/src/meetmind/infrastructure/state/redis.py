@@ -8,7 +8,7 @@ from typing import Callable
 
 from redis.asyncio import Redis
 
-from meetmind.domain.models import Connection, PresenterState
+from meetmind.domain.models import Connection, PresenterState, RaisedHand
 from meetmind.domain.workers import Worker, WorkerKind
 
 PRESENCE_TTL_S = 60
@@ -117,6 +117,36 @@ class RedisPresenterStore:
     @staticmethod
     def _key(meeting_id: str) -> str:
         return f"meetmind:presenter:{meeting_id}"
+
+
+class RedisHandStore:
+    """One hash per meeting. HSETNX keeps the first time of a hand that is pressed twice."""
+
+    def __init__(self, redis: Redis, clock: Callable[[], float] = time.time):
+        self._redis = redis
+        self._clock = clock
+
+    async def add(self, meeting_id: str, user_id: str, name: str) -> None:
+        key = self._key(meeting_id)
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.hsetnx(key, user_id, json.dumps({"name": name, "raised_at": self._clock()}))
+            pipe.expire(key, PRESENTER_TTL_S)
+            await pipe.execute()
+
+    async def remove(self, meeting_id: str, user_id: str) -> None:
+        await self._redis.hdel(self._key(meeting_id), user_id)
+
+    async def clear(self, meeting_id: str) -> None:
+        await self._redis.delete(self._key(meeting_id))
+
+    async def list(self, meeting_id: str) -> list[RaisedHand]:
+        fields = await self._redis.hgetall(self._key(meeting_id))
+        hands = [RaisedHand(user_id, **json.loads(raw)) for user_id, raw in fields.items()]
+        return sorted(hands, key=lambda hand: hand.raised_at)
+
+    @staticmethod
+    def _key(meeting_id: str) -> str:
+        return f"meetmind:hands:{meeting_id}"
 
 
 class RedisMeetingLeases:
