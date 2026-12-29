@@ -52,15 +52,24 @@ def patch_streaming(source: str) -> str:
 
 def patch_local_socket(source: str) -> str:
     before = '                    if not audio_url.lower().startswith("wss://"):'
-    after = '''                    # MeetMind: permit plaintext only on the local Docker/loopback transport.
+    marker = '                    # MeetMind: permit plaintext only on the local Docker/loopback transport'
+    patched_check = '                    if not audio_url.lower().startswith("wss://") and not local_socket:'
+    after = marker + """ or a private network.
+                    # A transcription worker is a private IPv4 address; anything on the internet still needs wss://.
+                    import ipaddress
                     from urllib.parse import urlparse
+                    audio_host = urlparse(audio_url).hostname or ""
+                    try:
+                        private_host = not ipaddress.IPv4Address(audio_host).is_global
+                    except ValueError:
+                        private_host = audio_host in {"host.docker.internal", "localhost", "transcription"}
                     local_socket = (os.getenv("MEETMIND_LOCAL_WHISPER") == "1" and
-                                    audio_url.startswith("ws://") and
-                                    urlparse(audio_url).hostname in {"host.docker.internal", "localhost", "127.0.0.1", "transcription"})
-                    if not audio_url.lower().startswith("wss://") and not local_socket:'''
-    if '# MeetMind: permit plaintext only' in source:
-        return source.replace('{"host.docker.internal", "localhost", "127.0.0.1"}',
-                              '{"host.docker.internal", "localhost", "127.0.0.1", "transcription"}')
+                                    audio_url.startswith("ws://") and private_host)
+""" + patched_check
+    if marker in source:  # patched before, possibly by an older version of this script
+        start = source.index(marker)
+        end = source.index(patched_check, start) + len(patched_check)
+        return source[:start] + after + source[end:]
     if source.count(before) != 1:
         raise RuntimeError('Attendee websocket validation changed')
     return source.replace(before, after)

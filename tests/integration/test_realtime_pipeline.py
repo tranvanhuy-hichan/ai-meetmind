@@ -14,6 +14,7 @@ from meetmind_transcription.realtime import BYTES_PER_SECOND, RealtimeSession
 from meetmind.infrastructure.bot.attendee import AttendeeBot
 from meetmind_transcription.app import WhisperSettings, create_app
 from meetmind.domain.models import Segment
+from meetmind.infrastructure.speech.pool import TranscriptionPool, TranscriptionServer
 
 PCM = struct.pack('<h', 4000) * 8000  # .5 seconds of non-silent PCM
 
@@ -172,10 +173,11 @@ async def test_attendee_streams_raw_audio_and_never_polls_caption_transcript():
         return httpx.Response(200, json={'cursor': seq, 'finished': finished, 'error': '',
             'events': [{'seq': seq, 'segment': asdict(seg)}] if after < seq else []})
 
-    async with httpx.AsyncClient(base_url='http://attendee', transport=httpx.MockTransport(attendee)) as ac, \
-               httpx.AsyncClient(base_url='http://whisper', transport=httpx.MockTransport(whisper)) as wc:
-        bot = AttendeeBot('http://attendee', 'key', client=ac, whisper_client=wc, streaming=True,
-                          whisper_api_key='secret', state_every_s=0, poll_interval_s=.001)
+    async with httpx.AsyncClient(base_url='http://attendee', transport=httpx.MockTransport(attendee)) as ac:
+        local = TranscriptionServer('local', 'http://whisper', 'ws://whisper')
+        pool = TranscriptionPool(local, 'secret', transport=httpx.MockTransport(whisper))
+        bot = AttendeeBot('http://attendee', 'key', client=ac, transcription=pool, streaming=True,
+                          state_every_s=0, poll_interval_s=.001)
         await bot.join('meeting1', 'https://meet.google.com/abc-defg-hij')
         events = [e async for e in bot.events('meeting1')]
         segments = [s async for s in bot.segments('meeting1')]

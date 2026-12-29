@@ -9,10 +9,12 @@ from typing import Callable
 from redis.asyncio import Redis
 
 from meetmind.domain.models import Connection, PresenterState
+from meetmind.domain.workers import Worker, WorkerKind
 
 PRESENCE_TTL_S = 60
 PRESENTER_TTL_S = 24 * 3600
 LEASE_TTL_MS = 30_000
+WORKER_TTL_MS = 30_000
 
 # Only the current presenter may move, so the check and the write have to be one step.
 _MOVE = """
@@ -138,3 +140,30 @@ class RedisMeetingLeases:
     @staticmethod
     def _key(meeting_id: str) -> str:
         return f"meetmind:lease:{meeting_id}"
+
+
+class RedisWorkerRegistry:
+    """One key per worker. Redis does the counting down, because the clocks of the machines may differ."""
+
+    def __init__(self, redis: Redis, ttl_ms: int = WORKER_TTL_MS):
+        self._redis = redis
+        self._ttl = ttl_ms
+
+    async def announce(self, kind: WorkerKind, worker: Worker) -> None:
+        await self._redis.set(self._key(kind, worker.address), worker.name, px=self._ttl)
+
+    async def withdraw(self, kind: WorkerKind, worker: Worker) -> None:
+        await self._redis.delete(self._key(kind, worker.address))
+
+    async def alive(self, kind: WorkerKind) -> list[Worker]:
+        prefix = self._key(kind, "")
+        workers = []
+        async for key in self._redis.scan_iter(match=f"{prefix}*"):
+            name = await self._redis.get(key)
+            if name is not None:  # it may have expired since the scan
+                workers.append(Worker(name, key.removeprefix(prefix)))
+        return sorted(workers, key=lambda worker: worker.address)
+
+    @staticmethod
+    def _key(kind: WorkerKind, address: str) -> str:
+        return f"meetmind:worker:{kind.value}:{address}"

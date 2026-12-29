@@ -29,6 +29,32 @@ services:
     volumes: !override
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/host:/etc/nginx/deployment:ro
+      - ./infra/nginx/watch-workers.sh:/docker-entrypoint.d/90-watch-workers.sh:ro
+      - gateway-workers:/etc/nginx/workers:ro
+  # Off by default (make worker-access). Opens PostgreSQL, Redis, Attendee and Ollama to one private network.
+  worker-access:
+    profiles: [workers]
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - "/tmp:size=8m,mode=1777"
+    environment:
+      SERVER_IP: ${SERVER_IP:-}
+      WORKER_NETWORK: ${WORKER_NETWORK:-}
+      REDIS_PORT: ${REDIS_PORT:-6380}
+    volumes:
+      - ./infra/nginx/worker-access.conf:/etc/nginx/worker-access.conf:ro
+    entrypoint: [sh, -c]
+    command:
+      - |
+        if [ -z "$$SERVER_IP" ] || [ -z "$$WORKER_NETWORK" ]; then echo "Set SERVER_IP and WORKER_NETWORK in .env"; exit 1; fi
+        sed "s|SERVER_IP|$$SERVER_IP|; s|WORKER_NETWORK|$$WORKER_NETWORK|; s|REDIS_PORT|$$REDIS_PORT|g" /etc/nginx/worker-access.conf > /tmp/access.conf
+        exec nginx -c /tmp/access.conf -g "daemon off;"
   redis:
     # Not 6379: this host may already run a Redis of its own.
     ports: ["127.0.0.1:${REDIS_PORT:-6380}:6379"]

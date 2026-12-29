@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from meetmind.application.ports import ASR, LLM, EmailSender, MeetingBot, ObjectStore, Translator
+from meetmind.application.ports import ASR, LLM, EmailSender, MeetingBot, ObjectStore, Translator, WorkerRegistry
 from meetmind.domain.platforms import LIVEKIT, MEET, ZOOM
 from meetmind.infrastructure.asr.faster_whisper import FasterWhisperASR
 from meetmind.infrastructure.bot.attendee import AttendeeBot
@@ -18,6 +18,7 @@ from meetmind.infrastructure.llm.demo import DemoLLM
 from meetmind.infrastructure.llm.openai_compat import OpenAICompatLLM
 from meetmind.infrastructure.llm.prompts import PromptLibrary
 from meetmind.infrastructure.meet.livekit import LiveKitRooms
+from meetmind.infrastructure.speech.pool import TranscriptionPool, TranscriptionServer
 from meetmind.infrastructure.speech.whisper_stream import WhisperClient
 from meetmind.infrastructure.storage.local import LocalStore
 from meetmind.infrastructure.storage.minio_store import MinioStore
@@ -34,33 +35,46 @@ _ZOOM_DEFAULTS = {
 }
 
 
-def build_bot(cfg: dict[str, Any], livekit: LiveKitRooms | None = None) -> MeetingBot:
+def transcription_key(cfg: dict[str, Any]) -> str:
+    return cfg.get("whisper_api_key") or os.environ.get("WHISPER_API_KEY", "")
+
+
+def build_transcription(cfg: dict[str, Any], workers: WorkerRegistry | None = None) -> TranscriptionPool:
+    """`cfg` is the bot section: it names the transcription service of this machine."""
+    audio_url = cfg.get("whisper_ws_base_url") or os.environ.get("WHISPER_WS_BASE_URL", "ws://host.docker.internal:8178")
+    local = TranscriptionServer(
+        name="this machine",
+        url=cfg.get("whisper_health_url", _WHISPER_HEALTH_URL).removesuffix("/health"),
+        audio_url=audio_url.rstrip("/"),
+    )
+    return TranscriptionPool(local, transcription_key(cfg), workers)
+
+
+def build_bot(
+    cfg: dict[str, Any], livekit: LiveKitRooms | None = None, transcription: TranscriptionPool | None = None
+) -> MeetingBot:
     """Share the audio provider across Meet/Zoom. Caption mode keeps the legacy Zoom caption defaults."""
     zoom_defaults = (
         {"bot_options": {"zoom_settings": {"sdk": "web"}}}
         if cfg.get("transcript_source") == "whisper" else _ZOOM_DEFAULTS
     )
     zoom_cfg = cfg.get("zoom") or zoom_defaults
-    meet = _bot_adapter({k: v for k, v in cfg.items() if k != "zoom"})
-    zoom = _bot_adapter({k: v for k, v in {**cfg, **zoom_cfg}.items() if k != "zoom"})
+    transcription = transcription or build_transcription(cfg)
+    meet = _bot_adapter({k: v for k, v in cfg.items() if k != "zoom"}, transcription)
+    zoom = _bot_adapter({k: v for k, v in {**cfg, **zoom_cfg}.items() if k != "zoom"}, transcription)
     bots = {MEET: meet, ZOOM: zoom}
     if livekit is not None:
-        bots[LIVEKIT] = _livekit_bot(cfg, livekit)
+        bots[LIVEKIT] = _livekit_bot(cfg, livekit, transcription)
     return PlatformBotRouter(bots)
 
 
-def _livekit_bot(cfg: dict[str, Any], rooms: LiveKitRooms) -> MeetingBot:
+def _livekit_bot(cfg: dict[str, Any], rooms: LiveKitRooms, transcription: TranscriptionPool) -> MeetingBot:
     if cfg.get("adapter", "fake") == "fake":
-        return _bot_adapter(cfg)
-    whisper = WhisperClient(
-        base_url=cfg.get("whisper_health_url", _WHISPER_HEALTH_URL).removesuffix("/health"),
-        api_key=cfg.get("whisper_api_key") or os.environ.get("WHISPER_API_KEY", ""),
-        language=cfg.get("whisper_language"),
-    )
-    return LiveKitBot(rooms, whisper)
+        return _bot_adapter(cfg, transcription)
+    return LiveKitBot(rooms, WhisperClient(transcription, cfg.get("whisper_language")))
 
 
-def _bot_adapter(cfg: dict[str, Any]) -> MeetingBot:
+def _bot_adapter(cfg: dict[str, Any], pool: TranscriptionPool) -> MeetingBot:
     kind = cfg.get("adapter", "fake")
     if kind == "fake":
         return FakeBot(speed=float(cfg.get("speed", 1.0)), gap_s=float(cfg.get("gap_s", 3.0)))
@@ -85,10 +99,8 @@ def _bot_adapter(cfg: dict[str, Any]) -> MeetingBot:
             transcription_settings=transcription,
             transcript_source="whisper" if source == "whisper" else "attendee",
             final_segments=source == "whisper",
-            whisper_health_url=cfg.get("whisper_health_url", _WHISPER_HEALTH_URL) if source == "whisper" else None,
             streaming=source == "whisper" and bool(cfg.get("whisper_streaming", True)),
-            whisper_api_key=cfg.get("whisper_api_key") or os.environ.get("WHISPER_API_KEY", ""),
-            whisper_ws_base_url=cfg.get("whisper_ws_base_url") or os.environ.get("WHISPER_WS_BASE_URL", "ws://host.docker.internal:8178"),
+            transcription=pool if source == "whisper" else None,
         )
     raise ValueError(f"unknown bot adapter: {kind}")
 

@@ -5,13 +5,13 @@ import asyncio
 import base64
 import json
 import logging
-from urllib.parse import quote
 
 import httpx
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import WebSocketException
 
 from meetmind.domain.models import Segment
+from meetmind.infrastructure.speech.pool import TranscriptionPool
 
 log = logging.getLogger(__name__)
 
@@ -21,10 +21,10 @@ SAMPLE_RATE = 16000
 class WhisperStream:
     """One transcription session: audio of every speaker goes in, segments come out."""
 
-    def __init__(self, http: httpx.AsyncClient, socket_url: str, session_id: str):
+    def __init__(self, http: httpx.AsyncClient, socket_url: str, path: str):
         self._http = http
         self._socket_url = socket_url
-        self._path = f"/v1/realtime/sessions/{session_id}"
+        self._path = path
         self._socket: ClientConnection | None = None
         self._connecting = asyncio.Lock()
         self._cursor = 0
@@ -82,21 +82,11 @@ class WhisperStream:
 
 
 class WhisperClient:
-    def __init__(self, base_url: str, api_key: str, language: str | None = None, http: httpx.AsyncClient | None = None):
-        self._base_url = base_url.rstrip("/")
+    def __init__(self, transcription: TranscriptionPool, language: str | None = None):
+        self._transcription = transcription
         self._language = language
-        self._http = http or httpx.AsyncClient(
-            base_url=self._base_url, headers={"Authorization": f"Bearer {api_key}"}, timeout=30
-        )
 
     async def open(self) -> WhisperStream:
-        try:
-            response = await self._http.post("/v1/realtime/sessions", json={"language": self._language})
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise RuntimeError("Dịch vụ phiên âm chưa sẵn sàng. Chạy make whisper-start trước.") from exc
-        session = response.json()
-        socket_base = self._base_url.replace("http", "ws", 1)
-        token = quote(session["token"], safe="")
-        socket_url = f"{socket_base}/v1/realtime/audio/{session['id']}?token={token}"
-        return WhisperStream(self._http, socket_url, session["id"])
+        session = await self._transcription.open(self._language)
+        socket_base = session.server.url.replace("http", "ws", 1)
+        return WhisperStream(session.http, session.socket_url(socket_base), session.path)

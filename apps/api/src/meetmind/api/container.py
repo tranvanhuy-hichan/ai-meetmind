@@ -19,7 +19,8 @@ from meetmind.infrastructure.export.markdown import MarkdownExporter
 from meetmind.infrastructure.meet.google import GoogleMeetRooms
 from meetmind.infrastructure.meet.livekit import LiveKitRooms
 from meetmind.infrastructure.meet.zoom import ZoomMeetRooms
-from meetmind.api.adapters import build_asr, build_bot, build_llm, build_mailer, build_store, build_translator
+from meetmind.api.adapters import build_asr, build_bot, build_llm, build_mailer, build_store, build_transcription, build_translator
+from meetmind.api.adapters import transcription_key
 from meetmind.api.settings import Settings
 from meetmind.api.shared_state import SharedState, build_shared_state
 from meetmind.application.ports import EmailSender, EventBus, IdentityVerifier, MinutesExporter, ObjectStore
@@ -44,6 +45,10 @@ from meetmind.application.services.reminders import ReminderService
 from meetmind.application.services.tasks import TaskService
 from meetmind.application.services.translation import TranslationService
 from meetmind.application.services.video_rooms import VideoRoomService
+from meetmind.application.services.workers import WorkerAnnouncer
+from meetmind.domain.workers import parse_worker
+from meetmind.infrastructure.gateway import GatewayWorkers
+from meetmind.infrastructure.speech.pool import TranscriptionPool
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +86,10 @@ class Container:
     exporters: dict[str, MinutesExporter]
     finalize: Callable[[str], Awaitable[None]]
     recovery: RecoveryService
+    transcription: TranscriptionPool
+    transcription_key: str
+    announcer: WorkerAnnouncer | None
+    gateway: GatewayWorkers | None
     _tasks: set[asyncio.Task] = field(default_factory=set)
 
     @property
@@ -101,6 +110,10 @@ class Container:
         self.spawn(self._track_older_minutes())
         self.spawn(self.recovery.run())
         self.spawn(self.reminders.run())
+        if self.announcer is not None:
+            self.spawn(self.announcer.run())
+        if self.gateway is not None:
+            self.spawn(self.gateway.run())
 
     async def _track_older_minutes(self) -> None:
         if not await self.shared.leases.acquire(_TRACKING_LEASE):
@@ -115,6 +128,8 @@ class Container:
         for task in list(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
+        if self.announcer is not None:
+            await self.announcer.stop()
         await self.shared.close()
         await self.repo.dispose()
 
@@ -123,6 +138,20 @@ def _livekit_rooms(settings: Settings) -> LiveKitRooms | None:
     if not (settings.livekit_url and settings.livekit_api_key and settings.livekit_api_secret):
         return None
     return LiveKitRooms(settings.livekit_url, settings.livekit_api_key, settings.livekit_api_secret)
+
+
+def _announcer(settings: Settings, shared: SharedState) -> WorkerAnnouncer | None:
+    if not settings.worker_address:
+        return None
+    if shared.redis is None:
+        raise ValueError("an API worker needs MEETMIND_REDIS_URL: the state is shared with the main machine there")
+    return WorkerAnnouncer(shared.workers, parse_worker(settings.node_id, settings.worker_address))
+
+
+def _gateway(settings: Settings, shared: SharedState) -> GatewayWorkers | None:
+    if settings.gateway_workers_file is None:
+        return None
+    return GatewayWorkers(shared.workers, settings.gateway_workers_file)
 
 
 def build_container(settings: Settings, config: dict[str, Any]) -> Container:
@@ -137,7 +166,8 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     access = AccessService(repo)
 
     livekit = _livekit_rooms(settings)
-    bot = build_bot(config["bot"], livekit)
+    transcription = build_transcription(config["bot"], shared.workers)
+    bot = build_bot(config["bot"], livekit, transcription)
     realtime_llm = build_llm(config["llm"], prompts, "realtime_model")
     report_llm = build_llm(config["llm"], prompts, "report_model")
 
@@ -230,4 +260,8 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         exporters={"docx": DocxExporter(), "md": MarkdownExporter()},
         finalize=post_meeting.finalize,
         recovery=recovery,
+        transcription=transcription,
+        transcription_key=transcription_key(config["bot"]),
+        announcer=_announcer(settings, shared),
+        gateway=_gateway(settings, shared),
     )

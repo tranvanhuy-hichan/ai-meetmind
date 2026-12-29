@@ -34,6 +34,7 @@ from meetmind.domain.models import (
     User,
     VerifiedIdentity,
 )
+from meetmind.domain.workers import Worker, WorkerKind
 
 
 class MeetingBot(Protocol):
@@ -209,6 +210,16 @@ class MeetingLeases(Protocol):
     async def is_held(self, meeting_id: str) -> bool:
         """True when any process, this one included, owns the meeting."""
         ...
+
+
+class WorkerRegistry(Protocol):
+    """The worker machines that are there now. One that is not announced again within 30 seconds is forgotten."""
+
+    async def announce(self, kind: WorkerKind, worker: Worker) -> None: ...
+
+    async def withdraw(self, kind: WorkerKind, worker: Worker) -> None: ...
+
+    async def alive(self, kind: WorkerKind) -> list[Worker]: ...
 
 
 class MinutesExporter(Protocol):

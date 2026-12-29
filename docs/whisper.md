@@ -52,7 +52,7 @@ bot:
 
 Giữ các phần `llm`, `storage`, `translator` hiện có. `whisper_ws_base_url` là địa chỉ nhìn từ **container Attendee**. `whisper_health_url` là địa chỉ nhìn từ backend. Token chung được `make whisper-setup` tạo và đồng bộ vào `.env`, `config/env/api.env`; từng socket audio dùng token riêng cho phiên, không đưa token chung vào URL.
 
-Attendee được patch để gửi tên người nói, nhận WebSocket nội bộ `ws://` chỉ với localhost/127.0.0.1/host.docker.internal hoặc DNS nội bộ transcription, giữ audio đầu khi đang kết nối và không chạy đồng thời phiên âm HTTP theo đoạn khi đã bật raw streaming. Các địa chỉ khác vẫn cần `wss://`.
+Attendee được patch để gửi tên người nói, nhận WebSocket nội bộ `ws://` chỉ với localhost/127.0.0.1/host.docker.internal DNS nội bộ transcription hoặc IP trong mạng riêng ([worker phiên âm](workers.md)), giữ audio đầu khi đang kết nối và không chạy đồng thời phiên âm HTTP theo đoạn khi đã bật raw streaming. Các địa chỉ khác vẫn cần `wss://`.
 
 ## Tinh chỉnh
 

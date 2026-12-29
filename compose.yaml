@@ -72,6 +72,11 @@ services:
     environment:
       <<: *api-environment
       MEETMIND_NODE_ID: api-1
+      MEETMIND_GATEWAY_WORKERS_FILE: /gateway/workers.conf  # API workers that announced themselves, for nginx
+    volumes:
+      - api-data:/data
+      - ./config/api/runtime.yaml:/config/api.yaml:ro
+      - gateway-workers:/gateway
 
   # The only way in to the API: spreads connections when there are several API processes (infra/nginx).
   gateway:
@@ -84,6 +89,8 @@ services:
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/bridge:/etc/nginx/deployment:ro
+      - ./infra/nginx/watch-workers.sh:/docker-entrypoint.d/90-watch-workers.sh:ro
+      - gateway-workers:/etc/nginx/workers:ro
     read_only: true
     tmpfs:
       - "/tmp:size=128m,mode=1777"
@@ -171,6 +178,9 @@ networks:
     external: true
 
 volumes:
+  # Written by api-1, read by the gateway. In memory: after a restart the workers announce themselves again.
+  gateway-workers:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "uid=${APP_UID:-1000},gid=${APP_GID:-1000},mode=755,size=1m"}
   # Existing names are kept so the repository migration does not create empty replacement volumes.
   api-data:
     name: ${API_DATA_VOLUME:-ai-meeting_backend-data}

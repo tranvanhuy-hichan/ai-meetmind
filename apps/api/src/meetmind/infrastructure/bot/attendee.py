@@ -22,11 +22,11 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncIterator, Awaitable, Callable
-from urllib.parse import quote
 
 import httpx
 
 from meetmind.domain.models import MeetingEvent, Segment
+from meetmind.infrastructure.speech.pool import TranscriptionPool, TranscriptionSession
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ class _Run:
     segments: asyncio.Queue = field(default_factory=asyncio.Queue)
     events: asyncio.Queue = field(default_factory=asyncio.Queue)
     poller: asyncio.Task | None = None
-    stream_id: str | None = None
+    stream: TranscriptionSession | None = None
     cursor: int = 0
     stream_finishing: bool = False
     stream_connected: bool = False
@@ -76,12 +76,9 @@ class AttendeeBot:
         client: httpx.AsyncClient | None = None,
         transcript_source: str = "attendee",
         final_segments: bool = False,
-        whisper_health_url: str | None = None,
         drain_timeout_s: float = 330,
         streaming: bool = False,
-        whisper_api_key: str = "",
-        whisper_ws_base_url: str = "ws://host.docker.internal:8178",
-        whisper_client: httpx.AsyncClient | None = None,
+        transcription: TranscriptionPool | None = None,
     ):
         self._bot_name = bot_name
         self._poll = poll_interval_s
@@ -92,15 +89,9 @@ class AttendeeBot:
         self._clock = clock
         self._source = transcript_source
         self._final_segments = final_segments
-        self._whisper_health_url = whisper_health_url
         self._drain_timeout = drain_timeout_s
         self._streaming = streaming
-        self._whisper_key = whisper_api_key
-        self._whisper_ws = whisper_ws_base_url.rstrip('/')
-        self._whisper = whisper_client or httpx.AsyncClient(
-            base_url=(whisper_health_url or 'http://localhost:8178/health').removesuffix('/health'),
-            headers={'Authorization': f'Bearer {whisper_api_key}'}, timeout=60,
-        )
+        self._pool = transcription
         self._client = client or httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             headers={"Authorization": f"Token {api_key}"},
@@ -109,16 +100,8 @@ class AttendeeBot:
         self._runs: dict[str, _Run] = {}
 
     async def join(self, meeting_id: str, meet_url: str) -> None:
-        if self._whisper_health_url:
-            async with httpx.AsyncClient(timeout=5) as health_client:
-                try:
-                    response = await health_client.get(self._whisper_health_url)
-                    response.raise_for_status()
-                    health = response.json()
-                    if health.get("engine") != "faster-whisper" or (self._streaming and not health.get('streaming')):
-                        raise ValueError("Unexpected Whisper service")
-                except Exception as exc:
-                    raise RuntimeError("Whisper chưa sẵn sàng. Chạy make whisper-start hoặc make whisper-local trước.") from exc
+        if self._pool is not None and not self._streaming:
+            await self._pool.require_local()  # Attendee sends finished recordings to the service of this machine
         body: dict[str, Any] = {
             **self._options,
             "meeting_url": meet_url,
@@ -129,13 +112,9 @@ class AttendeeBot:
             body["transcription_settings"] = self._transcription
         session = None
         if self._streaming:
-            if not self._whisper_key:
-                raise RuntimeError('Thiếu WHISPER_API_KEY. Chạy make whisper-setup và khởi động lại backend.')
             language = (self._transcription or {}).get('openai', {}).get('language')
-            response = await self._whisper.post('/v1/realtime/sessions', json={'language': language})
-            response.raise_for_status()
-            session = response.json()
-            socket = f"{self._whisper_ws}/v1/realtime/audio/{session['id']}?token={quote(session['token'], safe='')}"
+            session = await self._pool.open(language)
+            socket = session.socket_url(session.server.audio_url)
             body['websocket_settings'] = {**body.get('websocket_settings', {}),
                                           'per_participant_audio': {'url': socket, 'sample_rate': 16000}}
         try:
@@ -143,9 +122,9 @@ class AttendeeBot:
             resp.raise_for_status()
         except Exception:
             if session:
-                await self._whisper.delete(f"/v1/realtime/sessions/{session['id']}")
+                await session.http.delete(session.path)
             raise
-        run = _Run(bot_id=resp.json()["id"], stream_id=session['id'] if session else None)
+        run = _Run(bot_id=resp.json()["id"], stream=session)
         self._runs[meeting_id] = run
         run.poller = asyncio.create_task(self._poll_loop(meeting_id, run))
 
@@ -213,7 +192,7 @@ class AttendeeBot:
                         run.events.put_nowait(MeetingEvent("failed", "Bot gặp lỗi"))
                         break
                     if state in _GONE and joined:
-                        if run.stream_id:
+                        if run.stream:
                             complete = await self._read_stream(meeting_id, run)
                             if complete:
                                 run.events.put_nowait(MeetingEvent('ended'))
@@ -224,7 +203,7 @@ class AttendeeBot:
                             can_finish = (not run.stream_connected or state in {'ended', 'data_deleted'} or
                                           (draining_since is not None and now - draining_since >= 5))
                             if state != 'leaving' and not run.stream_finishing and can_finish:
-                                response = await self._whisper.post(f'/v1/realtime/sessions/{run.stream_id}/finish')
+                                response = await run.stream.http.post(f'{run.stream.path}/finish')
                                 response.raise_for_status()
                                 run.stream_finishing = True
                             if draining_since is not None and now - draining_since > self._drain_timeout:
@@ -245,13 +224,13 @@ class AttendeeBot:
                                 run.events.put_nowait(MeetingEvent("ended"))
                             break
                 polled_at = datetime.now(timezone.utc)
-                if run.stream_id:
+                if run.stream:
                     await self._read_stream(meeting_id, run)
                 else:
                     base_ts = await self._emit_new(meeting_id, run, seen, base_ts, now, since)
                 since = polled_at - _OVERLAP
                 self._finalize_idle(meeting_id, run, seen, now)
-                await asyncio.sleep(min(self._poll, .15) if run.stream_id else self._poll)
+                await asyncio.sleep(min(self._poll, .15) if run.stream else self._poll)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -260,14 +239,14 @@ class AttendeeBot:
         finally:
             run.events.put_nowait(None)
             run.segments.put_nowait(None)
-            if run.stream_id:
+            if run.stream:
                 try:
-                    await self._whisper.delete(f'/v1/realtime/sessions/{run.stream_id}')
+                    await run.stream.http.delete(run.stream.path)
                 except httpx.HTTPError:
                     log.warning('could not release Whisper session for %s', meeting_id)
 
     async def _read_stream(self, meeting_id: str, run: _Run) -> bool:
-        response = await self._whisper.get(f'/v1/realtime/sessions/{run.stream_id}', params={'after': run.cursor})
+        response = await run.stream.http.get(run.stream.path, params={'after': run.cursor})
         response.raise_for_status()
         body = response.json()
         if body.get('error'):

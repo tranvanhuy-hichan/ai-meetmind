@@ -27,7 +27,7 @@ make up                     # chế độ host cho máy Linux đang dùng dịch
 
 Mở http://localhost:3000. Chạy trực tiếp: `make api-local`, `make web-local`, `make whisper-local` ở các terminal riêng. Không chạy Whisper trực tiếp và container phiên âm cùng cổng 8178.
 
-Hướng dẫn: [cài đặt](docs/getting-started.md), [Docker và mạng](docs/deployment.md), [Google/Zoom/LiveKit](docs/providers.md), [cân bằng tải](docs/design/livekit-load-balancer.md), [Whisper realtime](docs/whisper.md).
+Hướng dẫn: [cài đặt](docs/getting-started.md), [Docker và mạng](docs/deployment.md), [Google/Zoom/LiveKit](docs/providers.md), [cân bằng tải](docs/design/livekit-load-balancer.md), [thêm máy worker](docs/workers.md), [Whisper realtime](docs/whisper.md).
 
 ## Cấu trúc
 

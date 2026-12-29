@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     # State shared by several API processes. Empty = kept in this process, so only one may run.
     redis_url: str = ""
     node_id: str = socket.gethostname()  # must differ between API processes
+    # Set on a worker machine only: "IP:port" where the gateway of the main machine reaches this process.
+    worker_address: str = ""
+    # Set on the main machine only: the list of API workers for nginx is written here.
+    gateway_workers_file: Path | None = None
     public_api_url: str = "http://localhost:8000"
     meet_access_type: str = "OPEN"  # OPEN: anyone with the link joins, so the bot is not left waiting to be admitted
     # Sign-in by emailed code: "auto" = only when Google sign-in is not configured, "on", or "off".

@@ -1,0 +1,34 @@
+# API worker on another machine. Combine with compose.yaml:
+#   docker compose --env-file config/env/worker-api.env -f compose.yaml -f infra/compose/worker-api.yaml up -d api-1
+name: meetmind-worker-api
+
+services:
+  api-1:
+    network_mode: host
+    networks: !reset []
+    depends_on: !reset {}
+    environment:
+      API_HOST: ${WORKER_IP:?Set WORKER_IP}
+      API_PORT: ${WORKER_API_PORT:-8001}
+      MEETMIND_NODE_ID: ${WORKER_NAME:?Set WORKER_NAME}
+      MEETMIND_WORKER_ADDRESS: ${WORKER_IP}:${WORKER_API_PORT:-8001}
+      MEETMIND_GATEWAY_WORKERS_FILE: !reset null
+      MEETMIND_DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      MEETMIND_REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@${SERVER_IP:?Set SERVER_IP}:${REDIS_PORT:-6380}/0
+      ATTENDEE_URL: http://${SERVER_IP}:8010
+      WHISPER_HEALTH_URL: http://${SERVER_IP}:8178/health
+      WHISPER_WS_BASE_URL: ${WHISPER_WS_BASE_URL:-ws://host.docker.internal:8178}  # as Attendee on the main machine sees it
+      LLM_BASE_URL: http://${SERVER_IP}:11434/v1
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:?Set MINIO_ENDPOINT}
+    volumes: !override
+      - worker-data:/data
+      - ./config/api/docker.yaml:/config/api.yaml:ro
+    healthcheck:
+      test: [CMD-SHELL, 'python -c "import urllib.request; urllib.request.urlopen(\"http://$$API_HOST:$$API_PORT/api/health\", timeout=3)"']
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  worker-data: {}

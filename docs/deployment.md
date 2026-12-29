@@ -73,4 +73,6 @@ Mặc định chỉ chạy **một bản API** (`api-1`) cho nhẹ máy. `gatewa
 
 `make roll` thay API: với một bản, API ngừng vài giây rồi WebSocket tự nối lại; có từ hai bản thì thay lần lượt, không gián đoạn. Cuộc họp mà bản bị thay đang nghe sẽ được đóng và soạn biên bản từ phần đã ghi, nên tránh chạy `make roll` khi có người đang họp.
 
-Thêm một bản API (ví dụ `api-2`, cổng 8002): thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.
+Thêm máy khác để chia tải, tự nhận không cần khởi động lại: xem [thêm máy worker](workers.md).
+
+Thêm một bản API ngay trên máy này (ví dụ `api-2`, cổng 8002): thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.
