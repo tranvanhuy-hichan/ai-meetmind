@@ -6,6 +6,8 @@ import socket
 import sys
 import urllib.request
 
+API_SERVICES = ['api-1']
+
 
 def configuration(argv: list[str]) -> dict:
     result = subprocess.run([*argv, 'config', '--format', 'json'], check=True, capture_output=True, text=True)
@@ -27,7 +29,7 @@ def main() -> None:
     config = configuration(sys.argv[split + 1:])
     if action == 'ready':
         argv = sys.argv[split + 1:]
-        services = ['transcription', 'api', 'web']
+        services = ['transcription', 'redis', *API_SERVICES, 'gateway', 'web']
         token = config['services'].get('cloudflared', {}).get('environment', {}).get('TUNNEL_TOKEN')
         if token:
             services.append('cloudflared')
@@ -43,7 +45,7 @@ def main() -> None:
             if not state['Running'] or state.get('Health', {}).get('Status', 'healthy') != 'healthy':
                 raise SystemExit(f'{service}: chưa sẵn sàng; xem make logs')
             print(f'{service}: sẵn sàng')
-            if service == 'api':
+            if service == API_SERVICES[0]:
                 api_id = ids[0]
         check_attendee = """import os,httpx
 response=httpx.get(os.environ['ATTENDEE_URL'].rstrip('/')+'/api/v1/bots',
@@ -64,7 +66,7 @@ response.raise_for_status()
         if not required.issubset(running):
             raise SystemExit('Attendee còn thiếu dịch vụ: ' + ', '.join(sorted(required - running)))
         print('Attendee: API, worker, scheduler, PostgreSQL và Redis sẵn sàng')
-        print('Hệ thống đã sẵn sàng. Mở: ' + config['services']['api']['environment'].get('MEETMIND_APP_URL', 'http://localhost:3000'))
+        print('Hệ thống đã sẵn sàng. Mở: ' + config['services'][API_SERVICES[0]]['environment'].get('MEETMIND_APP_URL', 'http://localhost:3000'))
         return
     if action == 'tunnel':
         token = config['services']['cloudflared']['environment'].get('TUNNEL_TOKEN')
@@ -109,7 +111,7 @@ response.raise_for_status()
         return
     if action == 'prepare':
         service = sys.argv[2]
-        key = {'api': 'api-data', 'transcription': 'transcription-models'}[service]
+        key = {API_SERVICES[0]: 'api-data', 'transcription': 'transcription-models'}[service]
         volume = config['volumes'][key]['name']
         spec = config['services'][service]
         uid = spec['build']['args']['APP_UID']

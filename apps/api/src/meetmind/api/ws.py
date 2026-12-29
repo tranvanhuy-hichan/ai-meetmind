@@ -10,37 +10,49 @@ import logging
 import uuid
 
 import jwt
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 
 from meetmind.api.container import Container
 from meetmind.api.security import decode_token
 from meetmind.domain.errors import DomainError
+from meetmind.domain.models import Connection
 from meetmind.application.services.access import Actor
 from meetmind.application.services.meetings import validate_lang
-from meetmind.application.services.presence import Connection
 from meetmind.application.services.topics import meeting_topic
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
+_PROTOCOL = "meetmind"
+_KEEP_PRESENT_S = 20  # a connection that is not confirmed for 60 seconds counts as gone
+
 
 async def _publish_presence(c: Container, meeting_id: str) -> None:
-    await c.bus.publish(meeting_topic(meeting_id), {"type": "presence", "online": c.presence.online(meeting_id)})
+    await c.bus.publish(meeting_topic(meeting_id), {"type": "presence", "online": await c.presence.online(meeting_id)})
 
 
-async def _pump(ws: WebSocket, c: Container, sub, meeting_id: str, conn_id: str, user_id: str) -> None:
+async def _keep_present(c: Container, conn: Connection) -> None:
+    while True:
+        await asyncio.sleep(_KEEP_PRESENT_S)
+        try:
+            await c.presence.save(conn)
+        except Exception:
+            log.warning("could not confirm the presence of a connection, trying again")
+
+
+async def _pump(ws: WebSocket, c: Container, sub, conn: Connection) -> None:
     """Forward bus events to this socket, dropping the ones meant for other readers."""
     while True:
         event = await sub.get()
         try:
             kind = event.get("type")
-            if kind == "segment.translation" and event.get("lang") != c.presence.lang_of(conn_id):
+            if kind == "segment.translation" and event.get("lang") != conn.lang:
                 continue
             if kind == "presenter.request":
-                actor = await c.access.member(meeting_id, user_id)
-                presenter = c.presenter.state(meeting_id)
-                if not (actor.can_manage or (presenter and presenter["user_id"] == user_id)):
+                actor = await c.access.member(conn.meeting_id, conn.user_id)
+                presenter = await c.presenter.state(conn.meeting_id)
+                if not (actor.can_manage or (presenter and presenter["user_id"] == conn.user_id)):
                     continue
             await ws.send_json(jsonable_encoder(event))  # events may carry datetimes
         except (WebSocketDisconnect, RuntimeError):
@@ -49,11 +61,13 @@ async def _pump(ws: WebSocket, c: Container, sub, meeting_id: str, conn_id: str,
             log.exception("could not deliver %s to a client", event.get("type"))  # keep serving the rest
 
 
-async def _handle(c: Container, meeting_id: str, conn_id: str, actor: Actor, msg: dict) -> None:
+async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> None:
+    meeting_id = conn.meeting_id
     kind = msg.get("type")
     if kind == "set_lang":
         lang = validate_lang(msg.get("lang"))
-        c.presence.set_lang(conn_id, lang)
+        conn.lang = lang
+        await c.presence.save(conn)
         await c.repo.update_participant(meeting_id, actor.user_id, display_lang=lang)
         if lang:
             c.spawn(c.translation.backfill(meeting_id, lang))
@@ -67,32 +81,42 @@ async def _handle(c: Container, meeting_id: str, conn_id: str, actor: Actor, msg
         await c.presenter.move(meeting_id, actor, msg.get("position") or {})
 
 
+def _get_token(ws: WebSocket) -> str:
+    """The browser offers two subprotocols, "meetmind" and its token: a socket cannot carry an Authorization header,
+    and a token in the address would end up in the logs of every server on the way."""
+    offered = ws.scope.get("subprotocols") or []
+    if len(offered) != 2 or offered[0] != _PROTOCOL:
+        return ""
+    return offered[1]
+
+
 @router.websocket("/ws/meetings/{meeting_id}")
-async def meeting_socket(ws: WebSocket, meeting_id: str, token: str = Query("")) -> None:
+async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
     c: Container = ws.app.state.container
     try:
-        user_id = decode_token(token, c.settings.jwt_secret)
+        user_id = decode_token(_get_token(ws), c.settings.jwt_secret)
         actor = await c.access.member(meeting_id, user_id)
     except (jwt.PyJWTError, DomainError):
         await ws.close(code=4401)
         return
-    await ws.accept()
+    await ws.accept(subprotocol=_PROTOCOL)
 
     mine = await c.repo.get_participant(meeting_id, user_id)
-    conn_id = uuid.uuid4().hex
-    c.presence.join(Connection(conn_id, meeting_id, user_id, actor.name, mine.display_lang if mine else None))
+    conn = Connection(uuid.uuid4().hex, meeting_id, user_id, actor.name, mine.display_lang if mine else None)
+    await c.presence.save(conn)
     sub = c.bus.subscribe(meeting_topic(meeting_id))
-    pump = asyncio.create_task(_pump(ws, c, sub, meeting_id, conn_id, user_id))
+    tasks = [asyncio.create_task(_keep_present(c, conn))]
     try:
         meeting = await c.access.meeting(meeting_id)
         await ws.send_json(
             {
                 "type": "hello",
                 "status": meeting.status,
-                "presenter": c.presenter.state(meeting_id),
-                "online": c.presence.online(meeting_id),
+                "presenter": await c.presenter.state(meeting_id),
+                "online": await c.presence.online(meeting_id),
             }
         )
+        tasks.append(asyncio.create_task(_pump(ws, c, sub, conn)))  # after hello, which has to come first
         await _publish_presence(c, meeting_id)
         if mine and mine.display_lang:
             c.spawn(c.translation.backfill(meeting_id, mine.display_lang))
@@ -100,7 +124,7 @@ async def meeting_socket(ws: WebSocket, meeting_id: str, token: str = Query(""))
             msg = await ws.receive_json()
             try:
                 actor = await c.access.member(meeting_id, user_id)  # role may have changed meanwhile
-                await _handle(c, meeting_id, conn_id, actor, msg)
+                await _handle(c, conn, actor, msg)
             except DomainError as exc:
                 await ws.send_json({"type": "error", "message": str(exc)})
     except WebSocketDisconnect:
@@ -108,9 +132,10 @@ async def meeting_socket(ws: WebSocket, meeting_id: str, token: str = Query(""))
     except Exception:
         log.exception("socket error")
     finally:
-        pump.cancel()
+        for task in tasks:
+            task.cancel()
         sub.close()
-        c.presence.leave(conn_id)
-        if not c.presence.has_user(meeting_id, user_id):
+        await c.presence.leave(conn)
+        if not await c.presence.has_user(meeting_id, user_id):
             await c.presenter.on_disconnect(meeting_id, user_id)
         await _publish_presence(c, meeting_id)

@@ -4,7 +4,7 @@ import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "r
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, AppConfig } from "@/lib/api";
 import { safeNext, saveToken } from "@/lib/auth";
-import { IconCaption, IconDoc, IconMeetMark, IconTranslate, IconCheck } from "@/components/ui/Icons";
+import { IconMeetMark } from "@/components/ui/Icons";
 
 interface GoogleIdApi {
   initialize(config: { client_id: string; callback: (r: { credential: string }) => void; auto_select?: boolean }): void;
@@ -49,50 +49,32 @@ function LoginForm() {
 
   return (
     <main className="signin">
-      <aside className="signin-aside">
+      <section className="signin-card">
         <div className="brand"><IconMeetMark />MeetMind</div>
-        <div>
-          <h1>Mỗi cuộc họp có phụ đề, tài liệu và biên bản</h1>
-          <p>MeetMind chạy cạnh Google Meet: ghi lại ai nói gì, dịch cho từng người xem theo ngôn ngữ của họ, và soạn biên bản khi họp xong.</p>
-          <ul className="signin-points">
-            <li><IconCaption /><span>Phụ đề trực tiếp kèm tên người nói</span></li>
-            <li><IconTranslate /><span>Mỗi người đọc bằng ngôn ngữ mình chọn</span></li>
-            <li><IconDoc /><span>Chia sẻ tài liệu và cùng đọc đúng chỗ</span></li>
-            <li><IconCheck /><span>Biên bản có quyết định và công việc, dẫn về câu gốc</span></li>
-          </ul>
-        </div>
-        <div className="small" style={{ color: "var(--chrome-muted)" }}>Đăng nhập bằng đúng địa chỉ email đã được mời vào tổ chức.</div>
-      </aside>
+        <h1>Đăng nhập</h1>
+        <p className="muted">Dùng đúng địa chỉ email đã được mời vào tổ chức.</p>
+        <div className="col signin-form">
+          {!config && !error && <div className="muted">Đang tải…</div>}
 
-      <section className="signin-main">
-        <div className="signin-card">
-          <h1 style={{ marginBottom: 4 }}>Đăng nhập</h1>
-          <p className="muted" style={{ margin: "0 0 18px" }}>Dùng tài khoản Google của bạn. Không cần mật khẩu.</p>
-          <div className="panel">
-            <div className="col" style={{ padding: 18, gap: 14 }}>
-              {!config && !error && <div className="muted">Đang tải…</div>}
+          {config?.google_client_id && (
+            <GoogleSignIn
+              clientId={config.google_client_id}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToken={finish}
+              hint={invitedEmail}
+            />
+          )}
 
-              {config?.google_client_id && (
-                <GoogleSignIn
-                  clientId={config.google_client_id}
-                  busy={busy}
-                  onBusy={setBusy}
-                  onError={setError}
-                  onToken={finish}
-                  hint={invitedEmail}
-                />
-              )}
+          {config?.google_client_id && config.email_code && <div className="or">hoặc</div>}
 
-              {config?.google_client_id && config.email_code && <div className="muted small" style={{ textAlign: "center" }}>hoặc</div>}
+          {config?.email_code && <EmailCodeForm initialEmail={invitedEmail} onToken={finish} onError={setError} />}
 
-              {config?.email_code && <EmailCodeForm initialEmail={invitedEmail} onToken={finish} onError={setError} />}
-
-              {config && !config.google_client_id && !config.email_code && (
-                <div className="error">Chưa cấu hình cách đăng nhập nào. Đặt MEETMIND_GOOGLE_CLIENT_ID cho backend.</div>
-              )}
-              {error && <div className="error" role="alert">{error}</div>}
-            </div>
-          </div>
+          {config && !config.google_client_id && !config.email_code && (
+            <div className="error">Chưa cấu hình cách đăng nhập nào. Đặt MEETMIND_GOOGLE_CLIENT_ID cho backend.</div>
+          )}
+          {error && <div className="error" role="alert">{error}</div>}
         </div>
       </section>
     </main>
@@ -152,9 +134,9 @@ function GoogleSignIn({
       theme: "outline",
       size: "large",
       text: "signin_with",
-      shape: "rectangular",
+      shape: "pill",
       logo_alignment: "left",
-      width: 316,
+      width: Math.min(340, holder.current.clientWidth),
       locale: "vi",
     });
   }, [loaded, clientId, onBusy, onError, onToken]);
@@ -162,7 +144,7 @@ function GoogleSignIn({
   return (
     <div className="col" style={{ gap: 8 }}>
       {hint && (
-        <div className="notice bordered">
+        <div className="notice">
           Bạn được mời bằng địa chỉ <strong>{hint}</strong>. Hãy đăng nhập bằng đúng tài khoản Google có địa chỉ này.
         </div>
       )}
@@ -224,7 +206,7 @@ function EmailCodeForm({ initialEmail, onToken, onError }: { initialEmail: strin
     <form className="col" style={{ gap: 12 }} onSubmit={confirm}>
       <div>Mã xác nhận đã được gửi tới <strong>{email}</strong>.</div>
       {devCode && (
-        <div className="notice warn bordered">
+        <div className="notice warn">
           Chế độ phát triển, chưa gửi email thật. Mã của bạn là <strong className="num">{devCode}</strong>
         </div>
       )}

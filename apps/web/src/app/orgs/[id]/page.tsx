@@ -7,15 +7,17 @@ import { CreateDialog } from "@/components/ui/dialogs";
 import { Dialog } from "@/components/ui/Dialog";
 import { avatarClass, IconCaption, IconDoc, IconMail, IconPlus, IconSearch, IconUsers, IconVideo, initials } from "@/components/ui/Icons";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
-import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
+import { MeetingBrowser } from "@/features/meetings/components/MeetingBrowser";
+import { MeetingCards } from "@/features/meetings/components/MeetingCards";
+import { ORG_ROLE_LABEL as ROLE_LABEL } from "@/features/orgs/orgRole";
 import { Shell } from "@/components/layout/Shell";
 import { OrgDetailSkeleton } from "@/components/ui/Skeleton";
-import { api, NO_ROOMS } from "@/lib/api";
+import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import { dateShort, dateTime } from "@/lib/format";
-import type { MeetingSummary, OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
+import { usePolled } from "@/lib/hooks/usePolled";
+import type { OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
 
-const ROLE_LABEL: Record<OrgRole, string> = { owner: "Chủ sở hữu", admin: "Quản trị viên", member: "Thành viên" };
 type Tab = "overview" | "members" | "meetings" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Tổng quan" },
@@ -23,6 +25,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "meetings", label: "Phiên họp" },
   { id: "settings", label: "Cài đặt" },
 ];
+
+const RECENT_COUNT = 4;
 
 export default function OrgPage({ params }: { params: { id: string } }) {
   return (
@@ -37,7 +41,7 @@ function OrgView({ id }: { id: string }) {
   const query = useSearchParams();
   const { user, logout } = useRequireUser();
   const [org, setOrg] = useState<OrgDetail | null>(null);
-  const [meetings, setMeetings] = useState<MeetingSummary[] | null>(null);
+  const { data: latest } = usePolled(user ? id : null, () => api.listMeetings({ org_id: id, state: "all", q: "", page: 1, page_size: RECENT_COUNT }));
   const [allOrgs, setAllOrgs] = useState<OrgSummary[]>([]);
   const [meetRooms, setMeetRooms] = useState(NO_ROOMS);
   const [error, setError] = useState("");
@@ -56,9 +60,8 @@ function OrgView({ id }: { id: string }) {
   useEffect(() => {
     if (!user) return;
     load();
-    api.listMeetings().then(setMeetings).catch(() => setMeetings([]));
     api.listOrgs().then(setAllOrgs).catch(() => {});
-    api.config().then((c) => setMeetRooms({ meet: c.meet_rooms, zoom: c.zoom_rooms })).catch(() => {});
+    api.config().then((c) => setMeetRooms(availableRooms(c))).catch(() => {});
   }, [user, load]);
 
   async function act(action: () => Promise<unknown>) {
@@ -71,7 +74,8 @@ function OrgView({ id }: { id: string }) {
     }
   }
 
-  const mine = useMemo(() => (meetings ?? []).filter((m) => m.org_id === id), [meetings, id]);
+  const counts = latest?.counts ?? { all: 0, live: 0, upcoming: 0, ready: 0, recent: 0 };
+  const orgName = useMemo(() => new Map(org ? [[org.id, org.name]] : []), [org]);
 
   const manage = org?.role === "owner" || org?.role === "admin";
   const isOwner = org?.role === "owner";
@@ -93,20 +97,20 @@ function OrgView({ id }: { id: string }) {
 
       {org && (
         <>
-          <div className="topline" style={{ marginTop: 10, marginBottom: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 14, flex: 1, minWidth: 0 }}>
-              <span className={`avatar lg ${avatarClass(org.name)}`} style={{ flexShrink: 0 }}>
+          <div className="topline">
+            <div className="org-id">
+              <span className={`avatar lg ${avatarClass(org.name)}`}>
                 {initials(org.name)}
               </span>
-              <div className="grow truncate">
+              <div className="grow">
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <h1 className="truncate" style={{ fontSize: 22 }}>
+                  <h1 className="truncate">
                     {org.name}
                   </h1>
                   <span className={`tag ${manage ? "accent" : ""}`}>{ROLE_LABEL[org.role]}</span>
                 </div>
-                <p style={{ marginTop: 2 }}>
-                  {org.members.length} thành viên · {mine.length} phiên họp · tạo ngày {dateShort(org.created_at)}
+                <p>
+                  {org.members.length} thành viên · {counts.all} phiên họp · tạo ngày {dateShort(org.created_at)}
                 </p>
               </div>
             </div>
@@ -125,31 +129,31 @@ function OrgView({ id }: { id: string }) {
             </div>
           </div>
 
-          <div className="page-tabs" role="tablist">
+          <div className="page-tabs spread" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => goTab(t.id)}>
                 {t.label}
                 {t.id === "members" && <span className="count">{org.members.length}</span>}
-                {t.id === "meetings" && <span className="count">{mine.length}</span>}
+                {t.id === "meetings" && <span className="count">{counts.all}</span>}
               </button>
             ))}
           </div>
 
-          {actionError && <div className="notice warn bordered" style={{ margin: "14px 0" }}>{actionError}</div>}
+          {actionError && <div className="notice warn" style={{ margin: "14px 0" }}>{actionError}</div>}
 
           {tab === "overview" && (
             <div className="split" style={{ marginTop: 18 }}>
               <div className="col" style={{ gap: 18 }}>
-                <div className="statbar" style={{ marginBottom: 0 }}>
-                  <div className="stat"><span className="chip av-3"><IconUsers /></span><div><b className="num">{org.members.length}</b><span>Thành viên</span></div></div>
-                  <div className="stat"><span className="chip av-0"><IconVideo /></span><div><b className="num">{mine.length}</b><span>Phiên họp</span></div></div>
-                  <div className="stat"><span className="chip av-5"><IconCaption /></span><div><b className="num">{mine.filter(isLive).length}</b><span>Đang diễn ra</span></div></div>
-                  <div className="stat"><span className="chip av-4"><IconDoc /></span><div><b className="num">{mine.filter((m) => m.status === "ready").length}</b><span>Đã có biên bản</span></div></div>
+                <div className="stats">
+                  <div className="stat"><span className="icon-tile av-3"><IconUsers /></span><div><b className="num">{org.members.length}</b><span>Thành viên</span></div></div>
+                  <div className="stat"><span className="icon-tile av-0"><IconVideo /></span><div><b className="num">{counts.all}</b><span>Phiên họp</span></div></div>
+                  <div className="stat"><span className="icon-tile av-5"><IconCaption /></span><div><b className="num">{counts.live}</b><span>Đang diễn ra</span></div></div>
+                  <div className="stat"><span className="icon-tile av-4"><IconDoc /></span><div><b className="num">{counts.ready}</b><span>Đã có biên bản</span></div></div>
                 </div>
 
                 <section className="card">
                   <div className="panel-head"><h2 className="grow">Phiên họp gần đây</h2><button className="btn sm ghost" onClick={() => goTab("meetings")}>Xem tất cả</button></div>
-                  <MeetingTable meetings={meetings === null ? null : mine.slice(0, 5)} empty="Tổ chức này chưa có phiên họp nào." />
+                  {latest?.items.length === 0 ? <p className="hm-blank">Tổ chức này chưa có phiên họp nào.</p> : <MeetingCards showRole meetings={latest?.items ?? null} orgName={orgName} />}
                 </section>
               </div>
 
@@ -168,8 +172,8 @@ function OrgView({ id }: { id: string }) {
 
                 <section className="card">
                   <div className="panel-head"><h2 className="grow">Thành viên</h2><button className="btn sm ghost" onClick={() => goTab("members")}>Xem tất cả</button></div>
-                  <div style={{ padding: 16 }}>
-                    <div className="avatar-stack" style={{ marginBottom: 12 }}>
+                  <div className="member-summary">
+                    <div className="avatar-stack">
                       {org.members.slice(0, 8).map((m) => <span key={m.user_id} className={`avatar ${avatarClass(m.name)}`} title={m.name}>{initials(m.name)}</span>)}
                     </div>
                     {manage && <button className="btn sm" onClick={() => setDialog("invite")}><IconUsers />Mời thành viên</button>}
@@ -181,30 +185,11 @@ function OrgView({ id }: { id: string }) {
 
           {tab === "members" && (
             <div className="col" style={{ gap: 18, marginTop: 18 }}>
-              <section className="card" style={{ padding: 0, overflow: "hidden" }}>
-                <div className="table-toolbar" style={{ padding: "12px 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", justifyContent: "space-between" }}>
-                    <div className="search-input-wrap" style={{ flex: 1, maxWidth: 320 }}>
-                      <span className="search-input-icon">
-                        <IconSearch size={14} />
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="Tìm theo tên hoặc email…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label="Tìm thành viên"
-                      />
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                      <span className="count" title="Tổng số thành viên">{org.members.length}</span>
-                      {manage && (
-                        <button className="btn primary sm" onClick={() => setDialog("invite")}>
-                          <IconUsers size={15} />
-                          <span>Mời</span>
-                        </button>
-                      )}
-                    </div>
+              <section className="card">
+                <div className="toolbar">
+                  <div className="search-input-wrap">
+                    <span className="search-input-icon"><IconSearch size={16} /></span>
+                    <input type="search" placeholder="Tìm theo tên hoặc email" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Tìm thành viên" />
                   </div>
                 </div>
 
@@ -216,10 +201,10 @@ function OrgView({ id }: { id: string }) {
                     return (
                       <div className="member-row" key={m.user_id}>
                         <div className="member-row-profile">
-                          <span className={`avatar ${avatarClass(m.name)}`} style={{ flexShrink: 0 }}>
+                          <span className={`avatar ${avatarClass(m.name)}`}>
                             {initials(m.name)}
                           </span>
-                          <div className="grow truncate">
+                          <div className="grow">
                             <div className="member-name truncate">
                               <b>{m.name}</b>
                               {self && <span className="muted small"> (bạn)</span>}
@@ -248,7 +233,6 @@ function OrgView({ id }: { id: string }) {
                           {canRemove && (
                             <button
                               className="btn sm ghost danger"
-                              style={{ height: 32, padding: "0 12px", fontSize: 12.5 }}
                               onClick={() => {
                                 if (!window.confirm(self ? `Rời tổ chức "${org.name}"?` : `Xóa ${m.name} khỏi tổ chức?`)) return;
                                 act(async () => {
@@ -267,21 +251,13 @@ function OrgView({ id }: { id: string }) {
               </section>
 
               {manage && (
-                <section className="card" style={{ padding: 0, overflow: "hidden" }}>
-                  <div className="panel-head" style={{ borderBottom: "1px solid var(--line)", padding: "14px 18px" }}>
-                    <h2 className="grow" style={{ fontSize: 15.5 }}>Lời mời đang chờ</h2>
+                <section className="card">
+                  <div className="panel-head">
+                    <h2 className="grow">Lời mời đang chờ</h2>
                     <span className="count">{org.pending.length}</span>
                   </div>
                   {org.pending.length === 0 ? (
-                    <div style={{ padding: "32px 20px", textAlign: "center", color: "var(--muted)" }}>
-                      <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                        <IconMail size={28} style={{ opacity: 0.5, color: "var(--muted)" }} />
-                        <strong style={{ fontSize: 14 }}>Không có lời mời nào đang chờ</strong>
-                        <span className="small muted" style={{ maxWidth: 360 }}>
-                          Người được mời sẽ tự động tham gia tổ chức khi đăng nhập bằng đúng địa chỉ email đã mời.
-                        </span>
-                      </div>
-                    </div>
+                    <div className="empty"><IconMail />Không có lời mời nào đang chờ.</div>
                   ) : (
                     org.pending.map((p) => (
                       <div className="pending-row" key={p.id}>
@@ -300,9 +276,9 @@ function OrgView({ id }: { id: string }) {
           )}
 
           {tab === "meetings" && (
-            <section className="card" style={{ marginTop: 18 }}>
-              <MeetingTable meetings={meetings === null ? null : mine} empty="Tổ chức này chưa có phiên họp nào. Bấm “Tạo phiên họp” để bắt đầu." />
-            </section>
+            <div style={{ marginTop: 18 }}>
+              <MeetingBrowser isReady={user !== null} orgId={id} orgName={orgName} emptyText="Tổ chức này chưa có phiên họp nào. Bấm “Tạo phiên họp” để bắt đầu." />
+            </div>
           )}
 
           {tab === "settings" && <Settings org={org} manage={manage} onRenamed={load} onLeave={() => act(async () => { if (user) { await api.removeOrgMember(org.id, user.id); } router.push("/"); })} />}

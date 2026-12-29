@@ -10,7 +10,9 @@
     "postinstall": "node scripts/copy-pdf-worker.mjs"
   },
   "dependencies": {
+    "@livekit/components-react": "^2.9.26",
     "@zoom/meetingsdk": "^6.10.0",
+    "livekit-client": "^2.26.3",
     "lucide-react": "^1.66.0",
     "next": "14.2.35",
     "pdfjs-dist": "3.11.174",

@@ -6,12 +6,13 @@ from dataclasses import fields
 from datetime import datetime, timezone
 from typing import Any, TypeVar
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, inspect, select, text, update
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, false, inspect, select, text, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from meetmind.domain import models as m
-from meetmind.application.services.minutes import minutes_from_dict, minutes_to_dict
+from meetmind.application.services.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
+from meetmind.domain.text import fold
 
 T = TypeVar("T")
 
@@ -75,16 +76,21 @@ class MeetingRow(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     title: Mapped[str] = mapped_column(String(255))
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # the title, folded
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     invite_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
     meet_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     platform: Mapped[str] = mapped_column(String(12), default="meet", server_default="meet")
+    invite_only: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    audio_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    push_to_talk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     zoom_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
     zoom_zak: Mapped[str | None] = mapped_column(Text, nullable=True)
     zoom_zak_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     zoom_host_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="created")
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -124,6 +130,7 @@ class SegmentRow(Base):
     end_ms: Mapped[int] = mapped_column(Integer)
     lang: Mapped[str] = mapped_column(String(8), default="")
     text: Mapped[str] = mapped_column(Text)
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # the text, folded
     source: Mapped[str] = mapped_column(String(24), default="")
 
 
@@ -139,6 +146,7 @@ class MinutesRow(Base):
     __tablename__ = "minutes"
     meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id"), primary_key=True)
     data: Mapped[dict] = mapped_column(JSON)
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # every line, folded; NULL = not tracked yet
     status: Mapped[str] = mapped_column(String(8), default="draft")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -150,17 +158,38 @@ def _to(cls: type[T], row: Any, **extra: Any) -> T:
     return cls(**values)
 
 
+_SCHEMA_LOCK = 7_304_991  # any number that nothing else in this database uses
+
+
 def _add_missing_columns(conn) -> None:
     """`create_all` leaves existing tables alone, so a column added later is added here for databases made before it."""
     have = {c["name"] for c in inspect(conn).get_columns("meetings")}
     if "platform" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN platform VARCHAR(12) NOT NULL DEFAULT 'meet'"))
+    if "invite_only" not in have:
+        # meetings made before the choice existed stay closed to the rest of the organization
+        conn.execute(text("ALTER TABLE meetings ADD COLUMN invite_only BOOLEAN NOT NULL DEFAULT TRUE"))
+    for column in ("audio_only", "push_to_talk"):
+        if column not in have:
+            conn.execute(text(f"ALTER TABLE meetings ADD COLUMN {column} BOOLEAN NOT NULL DEFAULT FALSE"))
     if "zoom_password" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_password VARCHAR(64)"))
     if "zoom_zak" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_zak TEXT"))
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_zak_at TIMESTAMP WITH TIME ZONE"))
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_host_id VARCHAR(32)"))
+    if "reminded_at" not in have:
+        conn.execute(text("ALTER TABLE meetings ADD COLUMN reminded_at TIMESTAMP WITH TIME ZONE"))
+    for table in ("meetings", "segments", "minutes"):
+        if "search_text" not in {c["name"] for c in inspect(conn).get_columns(table)}:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN search_text TEXT"))
+
+
+def _fill_search_text(conn) -> None:
+    """For rows written before the column, or by an API process that does not know it yet."""
+    for row, column in ((MeetingRow, MeetingRow.title), (SegmentRow, SegmentRow.text)):
+        for row_id, original in conn.execute(select(row.id, column).where(row.search_text.is_(None))).all():
+            conn.execute(update(row).where(row.id == row_id).values(search_text=fold(original)))
 
 
 class SqlRepository:
@@ -168,10 +197,19 @@ class SqlRepository:
         self._engine = create_async_engine(url)
         self._session: async_sessionmaker[AsyncSession] = async_sessionmaker(self._engine, expire_on_commit=False)
 
+    @property
+    def session(self) -> async_sessionmaker[AsyncSession]:
+        """For the stores that keep their tables in this database too."""
+        return self._session
+
     async def create_schema(self) -> None:
         async with self._engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                # several API processes start together; the second waits and then finds everything in place
+                await conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK})
             await conn.run_sync(Base.metadata.create_all)
             await conn.run_sync(_add_missing_columns)
+            await conn.run_sync(_fill_search_text)
 
     async def drop_schema(self) -> None:
         """Removes every table. For tests and local resets only."""
@@ -321,14 +359,29 @@ class SqlRepository:
         return _to(m.User, row) if row else None
 
     # meetings
-    async def create_meeting(self, org_id: str, owner_id: str, title: str, meet_url: str | None, scheduled_at, platform: str = "meet") -> m.Meeting:
+    async def create_meeting(
+        self,
+        org_id: str,
+        owner_id: str,
+        title: str,
+        meet_url: str | None,
+        scheduled_at,
+        platform: str = "meet",
+        invite_only: bool = True,
+        audio_only: bool = False,
+        push_to_talk: bool = False,
+    ) -> m.Meeting:
         row = await self._add(
             MeetingRow(
                 org_id=org_id,
                 owner_id=owner_id,
                 title=title,
+                search_text=fold(title),
                 meet_url=meet_url,
                 platform=platform,
+                invite_only=invite_only,
+                audio_only=audio_only,
+                push_to_talk=push_to_talk,
                 scheduled_at=scheduled_at,
                 invite_code=secrets.token_hex(4).upper(),
             )
@@ -347,21 +400,23 @@ class SqlRepository:
             ).scalar_one_or_none()
         return _to(m.Meeting, row) if row else None
 
-    async def list_meetings_for_user(self, user_id: str) -> list[tuple[m.Meeting, str]]:
-        stmt = (
-            select(MeetingRow, ParticipantRow.role)
-            .join(ParticipantRow, ParticipantRow.meeting_id == MeetingRow.id)
-            .where(ParticipantRow.user_id == user_id)
-            .order_by(MeetingRow.created_at.desc())
-        )
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).all()
-        return [(_to(m.Meeting, r), role) for r, role in rows]
-
     async def list_meetings_by_status(self, statuses: list[str]) -> list[m.Meeting]:
         async with self._session() as s:
             rows = (await s.execute(select(MeetingRow).where(MeetingRow.status.in_(statuses)))).scalars().all()
         return [_to(m.Meeting, r) for r in rows]
+
+    async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[m.Meeting]:
+        is_waiting = [MeetingRow.status == m.MeetingStatus.CREATED.value, MeetingRow.reminded_at.is_(None)]
+        planned = select(MeetingRow).where(*is_waiting, MeetingRow.scheduled_at >= start, MeetingRow.scheduled_at <= end)
+        claimed = []
+        async with self._session() as s:
+            for row in (await s.execute(planned)).scalars().all():
+                # the condition is checked again by the update, so only one process wins each meeting
+                won = await s.execute(update(MeetingRow).where(MeetingRow.id == row.id, *is_waiting).values(reminded_at=_now()))
+                if won.rowcount == 1:
+                    claimed.append(_to(m.Meeting, row))
+            await s.commit()
+        return claimed
 
     async def update_meeting(self, meeting_id: str, **fields_: Any) -> None:
         await self._update(MeetingRow, [MeetingRow.id == meeting_id], fields_)
@@ -429,7 +484,7 @@ class SqlRepository:
     async def add_segment(self, seg: m.Segment) -> None:
         values = {f.name: getattr(seg, f.name) for f in fields(m.Segment) if f.name != "is_final"}
         async with self._session() as s:
-            await s.merge(SegmentRow(**values))
+            await s.merge(SegmentRow(**values, search_text=fold(seg.text)))
             await s.commit()
 
     async def list_segments(self, meeting_id: str) -> list[m.Segment]:
@@ -461,9 +516,17 @@ class SqlRepository:
             return None
         return m.MinutesRecord(meeting_id, minutes_from_dict(row.data), row.status, row.updated_at)
 
-    async def save_minutes(self, meeting_id: str, minutes: m.Minutes, status: str) -> m.MinutesRecord:
-        now = _now()
+    async def save_minutes(self, meeting_id: str, minutes: m.Minutes, status: str, updated_at: datetime | None = None) -> m.MinutesRecord:
+        now = updated_at or _now()
         async with self._session() as s:
-            await s.merge(MinutesRow(meeting_id=meeting_id, data=minutes_to_dict(minutes), status=status, updated_at=now))
+            search_text = fold(" \n ".join(minutes_lines(minutes)))
+            await s.merge(
+                MinutesRow(meeting_id=meeting_id, data=minutes_to_dict(minutes), search_text=search_text, status=status, updated_at=now)
+            )
             await s.commit()
         return m.MinutesRecord(meeting_id, minutes, status, now)
+
+    async def list_untracked_minutes(self) -> list[m.MinutesRecord]:
+        async with self._session() as s:
+            rows = (await s.execute(select(MinutesRow).where(MinutesRow.search_text.is_(None)))).scalars().all()
+        return [m.MinutesRecord(r.meeting_id, minutes_from_dict(r.data), r.status, r.updated_at) for r in rows]

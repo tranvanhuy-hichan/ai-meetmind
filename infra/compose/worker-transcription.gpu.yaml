@@ -1,0 +1,10 @@
+# NVIDIA GPU. The worker machine needs the NVIDIA driver and the NVIDIA Container Toolkit.
+services:
+  transcription:
+    image: meetmind/transcription:cuda
+    build:
+      args: {CUDA: "1"}
+    gpus: all
+    environment:
+      WHISPER_DEVICE: cuda
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8_float16}

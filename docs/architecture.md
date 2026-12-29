@@ -4,7 +4,11 @@ Repo dùng monorepo với ba thành phần triển khai độc lập: API nghi�
 
 ```mermaid
 flowchart LR
-    Web[apps/web] <-->|REST + WebSocket| API[apps/api]
+    Web[apps/web] <-->|REST + WebSocket| LB[nginx: least_conn]
+    LB <--> API[apps/api: api-1]
+    API <-->|sự kiện, presence, lease| Redis[(Redis)]
+    Web <-->|WebRTC| SFU[LiveKit Cloud]
+    API <-->|nghe micro, cấp vé vào phòng| SFU
     API --> DB[(PostgreSQL)]
     API --> Store[(MinIO)]
     API --> LLM[Ollama / LLM API]
@@ -20,8 +24,18 @@ flowchart LR
 |---|---|---|
 | `meetmind.domain` | dataclass, lỗi nghiệp vụ, ngôn ngữ, nhận diện nền tảng | thư viện chuẩn |
 | `meetmind.application` | use case/services và các interface ports | domain |
-| `meetmind.infrastructure` | SQL, Attendee, LLM, MinIO, export, email | application, domain, thư viện tích hợp |
+| `meetmind.infrastructure` | SQL, Redis, Attendee, LiveKit, LLM, MinIO, export, email | application, domain, thư viện tích hợp |
 | `meetmind.api` | HTTP, socket, xác thực request, wiring và lifecycle | các lớp trên |
+
+`AccessService` trả lời ai được làm gì trong một phiên họp. Thành viên tổ chức thấy phiên **đang diễn ra** của tổ chức và tự vào không cần mã (`POST /api/meetings/{id}/join`), trừ phiên `invite_only`. API mặc định `invite_only = true`, phiên tạo trước khi có lựa chọn này cũng vậy; web gửi lựa chọn của người tạo.
+
+`MeetingDirectory` trả mọi danh sách phiên họp: phân trang ở server, đếm theo trạng thái, tìm trong tên phiên, tên tổ chức, lời nói và biên bản. Tìm kiếm không phân biệt dấu nhờ các cột `search_text` lưu sẵn chữ đã bỏ dấu (`meetmind.domain.text.fold`). Người chưa tham gia chỉ tìm được theo tên phiên và tổ chức. Phòng LiveKit có người bên trong được tính là đang diễn ra, kể cả khi chưa bấm ghi.
+
+Mỗi lần lưu biên bản, `MinutesService` ghép từng công việc với bản ghi trong bảng `tasks` (theo id, rồi theo nội dung), nên sửa hay tạo lại biên bản không làm mất trạng thái đã xong. Biên bản cũ được chuyển một lần khi API khởi động.
+
+`ReminderService` chạy trong mọi bản API: email trước giờ họp 15 phút và một ngày trước hạn công việc (8 giờ đến 20 giờ, giờ Việt Nam). Mỗi việc được "nhận" trong database trước khi gửi nên không gửi trùng. Email chỉ đi thật khi đặt `EMAIL_ADAPTER=smtp`, `SMTP_USERNAME`, `SMTP_PASSWORD` trong `.env`; mặc định `console` không gửi đi đâu.
+
+Socket phòng họp nhận token qua subprotocol (`meetmind`, token), không qua địa chỉ, để token không nằm trong log.
 
 `meetmind.api.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Domain không import FastAPI, SQLAlchemy, HTTP client hoặc adapter. Test kiến trúc chặn các phụ thuộc đi ngược hướng này.
 
@@ -37,13 +51,14 @@ Bản tạm giữ cùng mã câu qua các lần sửa; chỉ bản cuối vào d
 
 ## Web
 
-Next.js `app/` chứa route và ghép các feature. `features/meetings` sở hữu phòng họp, transcript, subtitle overlay và hook socket. `features/documents` sở hữu viewer và document state. UI/layout chung không chứa logic nghiệp vụ của feature.
+Next.js `app/` chứa route và ghép các feature. `features/meetings` sở hữu phòng họp, transcript, subtitle overlay và hook socket. `features/livekit` sở hữu phòng họp LiveKit (phòng chờ, lưới video, nút micro/camera/màn hình) và chỉ được tải khi phiên dùng LiveKit. `features/documents` sở hữu viewer và document state. UI/layout chung không chứa logic nghiệp vụ của feature.
 
 `lib/api.ts`, `lib/types.ts`, auth và format vẫn là hợp đồng chung của client. Khi thêm tính năng lớn, mở rộng trong feature tương ứng thay vì dồn vào thư mục components toàn cục. Style riêng của phụ đề nằm cùng feature; stylesheet cũ còn chứa các quy tắc dùng chung và layout hiện tại.
 
 ## Các ràng buộc vận hành
 
-- API hiện chạy một process vì event bus/presence nằm trong bộ nhớ; chưa scale nhiều API worker khi chưa bổ sung bus/trạng thái dùng chung.
+- API đứng sau nginx, mặc định chạy một bản và có thể thêm bản; trạng thái chung nằm trong Redis; xem [thiết kế](design/livekit-load-balancer.md). Khi không đặt `MEETMIND_REDIS_URL`, trạng thái nằm trong bộ nhớ và chỉ được chạy một process.
+- Với một bản API, khi process hỏng hoặc đang thay thì API ngừng vài giây tới khi khởi động lại.
 - Database vẫn dùng cơ chế tạo/bổ sung bảng hiện có. Việc sắp xếp repo không thay schema hoặc chuyển dữ liệu sang database mới.
 - Attendee là upstream riêng. Các patch được quản lý bằng script idempotent, có kiểm tra vị trí mã nguồn trước khi sửa; không chỉnh vendor làm nguồn chân lý.
 - Chưa kiểm chứng cuộc họp Meet/Zoom đầu cuối trong đợt refactor; test giao thức audio và luồng ứng dụng không thay cho kiểm thử provider thật.

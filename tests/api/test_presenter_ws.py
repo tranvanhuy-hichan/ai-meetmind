@@ -26,8 +26,8 @@ def test_presenter_flow(client, make_user, make_org):
         f"/api/meetings/{mid}/documents", files={"file": ("a.pdf", make_pdf(10), "application/pdf")}, headers=host.headers
     ).json()
 
-    with client.websocket_connect(f"/ws/meetings/{mid}?token={host.token}") as hws, client.websocket_connect(
-        f"/ws/meetings/{mid}?token={member.token}"
+    with client.websocket_connect(f"/ws/meetings/{mid}", subprotocols=host.socket) as hws, client.websocket_connect(
+        f"/ws/meetings/{mid}", subprotocols=member.socket
     ) as mws:
         assert hws.receive_json()["type"] == "hello"
         assert mws.receive_json()["type"] == "hello"
@@ -65,7 +65,7 @@ def test_clients_see_documents_added_and_removed_live(client, make_user, make_or
     mid = meeting["id"]
     client.post("/api/meetings/join", json={"invite_code": meeting["invite_code"]}, headers=member.headers)
 
-    with client.websocket_connect(f"/ws/meetings/{mid}?token={member.token}") as mws:
+    with client.websocket_connect(f"/ws/meetings/{mid}", subprotocols=member.socket) as mws:
         assert mws.receive_json()["type"] == "hello"
         doc = client.post(
             f"/api/meetings/{mid}/documents", files={"file": ("a.pdf", make_pdf(2), "application/pdf")}, headers=host.headers

@@ -50,8 +50,8 @@ export function DocumentList({ meetingId, documents, openIds, canManage, onOpen 
   if (!canManage && documents.length === 0) return null;
   return (
     <div className="menu-wrap doc-add" ref={wrap}>
-      <button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <IconPlus />Tài liệu{documents.length ? ` (${documents.length})` : ""}
+      <button className="btn sm soft" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <IconPlus size={15} />Tài liệu{documents.length ? ` (${documents.length})` : ""}
       </button>
       {open && (
         <div className="menu" role="menu">

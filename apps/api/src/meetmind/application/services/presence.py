@@ -1,48 +1,32 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-
-@dataclass
-class Connection:
-    conn_id: str
-    meeting_id: str
-    user_id: str
-    name: str
-    lang: str | None = None  # None = show original, no translation
+from meetmind.application.ports import PresenceStore
+from meetmind.domain.models import Connection
 
 
 class PresenceRegistry:
     """Who is connected to a meeting right now, and which language each person reads."""
 
-    def __init__(self) -> None:
-        self._conns: dict[str, Connection] = {}
+    def __init__(self, store: PresenceStore) -> None:
+        self._store = store
 
-    def join(self, conn: Connection) -> None:
-        self._conns[conn.conn_id] = conn
+    async def save(self, conn: Connection) -> None:
+        """Call on joining, after a change, and regularly while the connection is open."""
+        await self._store.save(conn)
 
-    def leave(self, conn_id: str) -> Connection | None:
-        return self._conns.pop(conn_id, None)
+    async def leave(self, conn: Connection) -> None:
+        await self._store.remove(conn)
 
-    def set_lang(self, conn_id: str, lang: str | None) -> None:
-        if conn_id in self._conns:
-            self._conns[conn_id].lang = lang
+    async def languages(self, meeting_id: str) -> set[str]:
+        connections = await self._store.connections(meeting_id)
+        return {c.lang for c in connections if c.lang}
 
-    def lang_of(self, conn_id: str) -> str | None:
-        conn = self._conns.get(conn_id)
-        return conn.lang if conn else None
+    async def online(self, meeting_id: str) -> list[dict]:
+        names: dict[str, str] = {}
+        for conn in await self._store.connections(meeting_id):
+            names.setdefault(conn.user_id, conn.name)
+        return [{"user_id": user_id, "name": name} for user_id, name in names.items()]
 
-    def languages(self, meeting_id: str) -> set[str]:
-        return {c.lang for c in self._in(meeting_id) if c.lang}
-
-    def online(self, meeting_id: str) -> list[dict]:
-        seen: dict[str, str] = {}
-        for c in self._in(meeting_id):
-            seen.setdefault(c.user_id, c.name)
-        return [{"user_id": uid, "name": name} for uid, name in seen.items()]
-
-    def has_user(self, meeting_id: str, user_id: str) -> bool:
-        return any(c.user_id == user_id for c in self._in(meeting_id))
-
-    def _in(self, meeting_id: str) -> list[Connection]:
-        return [c for c in self._conns.values() if c.meeting_id == meeting_id]
+    async def has_user(self, meeting_id: str, user_id: str) -> bool:
+        connections = await self._store.connections(meeting_id)
+        return any(c.user_id == user_id for c in connections)

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 
@@ -14,6 +14,14 @@ class MeetingStatus(str, Enum):
     PROCESSING = "processing"
     READY = "ready"
     BOT_FAILED = "bot_failed"
+
+    @property
+    def is_over(self) -> bool:
+        return self in (MeetingStatus.ENDED, MeetingStatus.PROCESSING, MeetingStatus.READY)
+
+    @property
+    def is_live(self) -> bool:
+        return self in (MeetingStatus.BOT_JOINING, MeetingStatus.LIVE)
 
 
 class Role(str, Enum):
@@ -101,12 +109,16 @@ class Meeting:
     invite_code: str
     meet_url: str | None = None
     platform: str = "meet"
+    invite_only: bool = True  # False: members of the organization see it while it is live and may join without a code
+    audio_only: bool = False  # LiveKit only: nobody sends a camera
+    push_to_talk: bool = False  # LiveKit only: microphones are closed except while their button is held
     zoom_password: str | None = None
     zoom_zak: str | None = None  # secret: never put it in a response for anyone but the host it belongs to
     zoom_zak_at: datetime | None = None
     zoom_host_id: str | None = None  # the MeetMind user whose Zoom account the token belongs to
     status: str = MeetingStatus.CREATED.value
     scheduled_at: datetime | None = None
+    reminded_at: datetime | None = None  # when the email about the coming start was sent
     started_at: datetime | None = None
     ended_at: datetime | None = None
     created_at: datetime | None = None
@@ -162,8 +174,27 @@ class Translation:
 
 @dataclass
 class MeetingEvent:
-    type: str  # joined | waiting | failed | ended
+    type: str  # joined | waiting | recorded (detail: path of the audio) | failed | ended
     detail: str = ""
+
+
+class RecordingStatus(str, Enum):
+    RECORDING = "recording"
+    SAVING = "saving"
+    READY = "ready"
+    FAILED = "failed"
+
+
+@dataclass
+class Recording:
+    """The sound of a meeting, from when someone pressed record until they stopped it."""
+
+    id: str
+    meeting_id: str
+    status: str
+    started_at: datetime
+    duration_ms: int = 0
+    size: int = 0
 
 
 @dataclass
@@ -178,6 +209,7 @@ class ActionItem:
     owner: str = ""
     due_date: str = ""
     evidence_segment_id: str | None = None
+    id: str = ""  # of the task that follows it; empty until the minutes are saved
 
 
 @dataclass
@@ -208,3 +240,119 @@ class VerifiedIdentity:
 
     email: str
     name: str = ""
+
+
+@dataclass
+class Connection:
+    """One open browser tab in a meeting."""
+
+    conn_id: str
+    meeting_id: str
+    user_id: str
+    name: str
+    lang: str | None = None  # None = show original, no translation
+
+
+@dataclass
+class PresenterState:
+    user_id: str
+    name: str
+    position: dict | None = None
+    seq: int = 0
+
+
+@dataclass
+class ChatMessage:
+    id: str
+    meeting_id: str
+    user_id: str
+    name: str
+    text: str
+    created_at: datetime
+
+
+@dataclass
+class Poll:
+    """A question put to everybody in a meeting. Only totals leave the server, never who chose what."""
+
+    id: str
+    meeting_id: str
+    question: str
+    options: list[str]
+    is_multiple: bool
+    created_at: datetime
+    closed_at: datetime | None = None
+    revision: int = 0  # grows with every change, so that a late event never replaces a newer result
+    votes: list[int] = field(default_factory=list)  # one total per option
+    voter_count: int = 0
+
+
+@dataclass
+class Task:
+    """An action item of some minutes, followed until it is done."""
+
+    id: str
+    meeting_id: str
+    task: str
+    owner: str = ""  # as written in the minutes
+    owner_id: str | None = None  # the participant it names, when that is clear
+    due_date: str = ""  # as said in the meeting
+    due_on: date | None = None  # the day it stands for, when that is clear
+    position: int = 0
+    is_done: bool = False
+
+
+@dataclass
+class ListedTask:
+    task: Task
+    meeting_title: str
+    role: str  # of the reader, in that meeting
+
+
+class MeetingFilter(str, Enum):
+    ALL = "all"
+    LIVE = "live"
+    UPCOMING = "upcoming"
+    READY = "ready"
+    RECENT = "recent"  # neither live nor upcoming
+
+
+@dataclass
+class MeetingQuery:
+    user_id: str
+    show: MeetingFilter = MeetingFilter.ALL
+    org_id: str | None = None
+    text: str = ""  # folded; empty = no search
+    text_org_ids: list[str] = field(default_factory=list)  # organizations whose name matches the text
+    occupied_ids: list[str] = field(default_factory=list)  # LiveKit rooms with people inside: live as well
+    page: int = 1
+    page_size: int = 12
+
+
+@dataclass
+class TextMatch:
+    """Where a search found its words, when not in the title."""
+
+    kind: str  # transcript | minutes
+    text: str
+    speaker: str = ""
+
+
+@dataclass
+class ListedMeeting:
+    meeting: Meeting
+    role: str | None  # None: may join, has not yet
+    is_live: bool
+    match: TextMatch | None = None
+
+
+@dataclass
+class MeetingPage:
+    items: list[ListedMeeting]
+    counts: dict[str, int]  # per MeetingFilter, for the same organization and search
+
+
+@dataclass
+class Page:
+    items: list
+    total: int

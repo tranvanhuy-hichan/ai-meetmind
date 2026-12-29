@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import logging
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
+from meetmind.domain.dates import as_utc
 from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.languages import LANGUAGES
-from meetmind.domain.platforms import LABEL, check_url, detect_platform, validate_platform
+from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
 from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.application.ports import EventBus, Repository
 from meetmind.application.services.access import AccessService
@@ -16,6 +18,17 @@ from meetmind.application.services.mail import meeting_invite_mail
 from meetmind.application.services.orgs import MAX_INVITES_AT_ONCE, login_link
 from meetmind.application.services.topics import meeting_topic
 
+MAX_TITLE_LENGTH = 200  # the column holds 255
+
+
+def validate_schedule(scheduled_at: datetime | None) -> datetime | None:
+    if scheduled_at is None:
+        return None
+    moment = as_utc(scheduled_at)
+    if moment < datetime.now(timezone.utc) - timedelta(minutes=5):
+        raise Invalid("Giờ họp đã qua, hãy chọn giờ khác")
+    return moment
+
 
 def validate_lang(lang: str | None) -> str | None:
     if lang in (None, "", "orig"):
@@ -23,6 +36,8 @@ def validate_lang(lang: str | None) -> str | None:
     if lang not in LANGUAGES:
         raise Invalid(f"Ngôn ngữ không được hỗ trợ: {lang}")
     return lang
+
+log = logging.getLogger(__name__)
 
 
 class MeetingService:
@@ -50,15 +65,22 @@ class MeetingService:
         meet_url: str | None,
         scheduled_at: datetime | None,
         platform: str | None = None,
+        invite_only: bool = True,
+        audio_only: bool = False,
+        push_to_talk: bool = False,
     ) -> Meeting:
         title = title.strip()
         if not title:
             raise Invalid("Tên phiên họp không được để trống")
+        if len(title) > MAX_TITLE_LENGTH:
+            raise Invalid(f"Tên phiên họp dài tối đa {MAX_TITLE_LENGTH} ký tự")
         if await self._repo.get_org_member(org_id, owner_id) is None:
             raise PermissionDenied("Bạn không thuộc tổ chức này")
         platform = validate_platform(platform or detect_platform(meet_url))
         meeting = await self._repo.create_meeting(
-            org_id, owner_id, title, check_url(meet_url, platform), scheduled_at, platform
+            org_id, owner_id, title, check_url(meet_url, platform), validate_schedule(scheduled_at), platform, invite_only,
+            # the two room modes mean nothing to Meet and Zoom, whose clients we do not control
+            audio_only=audio_only and platform == LIVEKIT, push_to_talk=push_to_talk and platform == LIVEKIT,
         )
         await self._repo.add_participant(meeting.id, owner_id, Role.HOST.value, None)
         return meeting
@@ -66,7 +88,7 @@ class MeetingService:
     async def invite_by_email(self, meeting_id: str, actor_id: str, emails: list[str]) -> InviteResult:
         """Add people by email: now if they already have an account, otherwise at their first sign-in."""
         actor = await self._access.manager(meeting_id, actor_id)
-        meeting = await self._access.meeting(meeting_id)
+        meeting = await self._access.open_meeting(meeting_id)
         cleaned = list(dict.fromkeys(normalize_email(e) for e in emails if e.strip()))
         if not cleaned:
             raise Invalid("Chưa nhập địa chỉ email nào")
@@ -87,7 +109,7 @@ class MeetingService:
                 result.skipped.append(email)
                 continue
             link = login_link(self._app_url, email, f"/meetings/{meeting_id}")
-            await self._invitations.notify(meeting_invite_mail(email, meeting.title, actor.name, link), result)
+            await self._invitations.notify(meeting_invite_mail(email, meeting.title, actor.name, link, meeting.scheduled_at), result)
         if result.added:
             await self._publish_participants(meeting_id)
         return result
@@ -96,24 +118,67 @@ class MeetingService:
         meeting = await self._repo.get_meeting_by_code(code.strip())
         if meeting is None:
             raise NotFound("Mã tham gia không đúng")
-        if await self._repo.get_participant(meeting.id, user_id) is None:
-            await self._repo.add_participant(meeting.id, user_id, Role.MEMBER.value, None)
-            await self._publish_participants(meeting.id)
+        await self._add_member(meeting.id, user_id)
         return meeting
+
+    async def join_from_org(self, user_id: str, meeting_id: str) -> Meeting:
+        """A member of the organization walks in without a code, unless the meeting is for invited people only."""
+        meeting = await self._access.meeting(meeting_id)
+        if await self._repo.get_participant(meeting_id, user_id) is not None:
+            return meeting
+        is_org_member = await self._repo.get_org_member(meeting.org_id, user_id) is not None
+        if meeting.invite_only or not is_org_member:
+            raise PermissionDenied("Phiên họp này chỉ dành cho người được mời")
+        await self._add_member(meeting_id, user_id)
+        return meeting
+
+    async def _add_member(self, meeting_id: str, user_id: str) -> None:
+        if await self._repo.get_participant(meeting_id, user_id) is not None:
+            return  # those already in may still come back to a finished meeting
+        await self._access.open_meeting(meeting_id)
+        await self._repo.add_participant(meeting_id, user_id, Role.MEMBER.value, None)
+        await self._publish_participants(meeting_id)
 
     async def set_meet_url(self, meeting_id: str, user_id: str, meet_url: str | None) -> None:
         await self._access.manager(meeting_id, user_id)
         meeting = await self._access.meeting(meeting_id)
         await self._repo.update_meeting(meeting_id, meet_url=check_url(meet_url, meeting.platform))
 
+    async def set_invite_only(self, meeting_id: str, user_id: str, invite_only: bool) -> None:
+        """Closing the meeting keeps those already in it."""
+        await self._access.manager(meeting_id, user_id)
+        await self._access.open_meeting(meeting_id)
+        await self._repo.update_meeting(meeting_id, invite_only=invite_only)
+
+    async def set_schedule(self, meeting_id: str, user_id: str, scheduled_at: datetime | None) -> None:
+        await self._access.manager(meeting_id, user_id)
+        meeting = await self._access.meeting(meeting_id)
+        if meeting.status != MeetingStatus.CREATED.value:
+            raise Invalid("Phiên họp đã bắt đầu nên không đổi giờ được nữa")
+        planned = validate_schedule(scheduled_at)
+        await self._repo.update_meeting(meeting_id, scheduled_at=planned, reminded_at=None)
+
     async def start(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)
         meeting = await self._access.meeting(meeting_id)
-        if not meeting.meet_url:
+        link = livekit_link(meeting_id) if meeting.platform == LIVEKIT else meeting.meet_url
+        if not link:
             raise Invalid(f"Chưa có link {LABEL.get(meeting.platform, 'cuộc họp')} cho phiên họp này")
         if meeting.status in (MeetingStatus.BOT_JOINING.value, MeetingStatus.LIVE.value):
             raise Invalid("Phiên họp đang diễn ra")
-        await self._pipeline.start(meeting_id, meeting.meet_url)
+        await self._pipeline.start(meeting_id, link)
+
+    async def start_on_entry(self, meeting_id: str) -> None:
+        """A LiveKit meeting is transcribed from when the first person enters its room; nobody has to press anything.
+
+        One that failed is left to the host to start again, so that entering does not retry over and over."""
+        meeting = await self._access.meeting(meeting_id)
+        if meeting.platform != LIVEKIT or meeting.status != MeetingStatus.CREATED.value:
+            return
+        try:
+            await self._pipeline.start(meeting_id, livekit_link(meeting_id))
+        except Invalid as exc:  # somebody else was first, or it failed: the meeting shows which
+            log.info("transcript of %s not started on entry: %s", meeting_id, exc)
 
     async def end(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)

@@ -11,6 +11,7 @@ import binascii
 import logging
 import json
 import secrets
+import socket
 import tempfile
 import time
 import uuid
@@ -24,9 +25,14 @@ from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from meetmind_speech.engine import FasterWhisperEngine
+from .announcer import Announcer
 from .realtime import RealtimeSession
 
 log = logging.getLogger(__name__)
+
+# A draft is replaced a moment later, so it is never retried; a final sentence gets one second chance.
+DRAFT_TEMPERATURES = (0.0,)
+FINAL_TEMPERATURES = (0.0, 0.4)
 
 
 class WhisperSettings(BaseSettings):
@@ -37,15 +43,33 @@ class WhisperSettings(BaseSettings):
     realtime_model: str = "base"  # fast drafts; the main model above corrects the final sentence
     device: str = "cpu"
     compute_type: str = "int8"
+    languages: str = "vi,en"  # what people may speak, the expected one first; empty = any language
     beam_size: int = Field(default=1, ge=1, le=10)
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     max_pending: int = Field(default=8, ge=1, le=64)
     partial_interval: float = Field(default=.35, ge=.15, le=2)
     silence_seconds: float = Field(default=.6, ge=.2, le=2)
+    max_sessions: int = Field(default=16, ge=1, le=64)  # meetings at the same time
+    # Set on a worker machine only: the main machine, and "IP:port" where it reaches this service.
+    server_url: str = ""
+    worker_address: str = ""
+    worker_name: str = socket.gethostname()
+
+    @property
+    def language_list(self) -> list[str]:
+        return [language.strip() for language in self.languages.split(",") if language.strip()]
 
 
 class SessionRequest(BaseModel):
     language: str | None = None
+
+
+def build_announcer(settings: WhisperSettings) -> Announcer | None:
+    if not settings.server_url:
+        return None
+    if not settings.worker_address:
+        raise ValueError("WHISPER_WORKER_ADDRESS is required together with WHISPER_SERVER_URL")
+    return Announcer(settings.server_url, settings.api_key, settings.worker_name, settings.worker_address)
 
 
 def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine | None = None) -> FastAPI:
@@ -54,11 +78,12 @@ def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine
         raise ValueError("WHISPER_API_KEY is required; run make whisper-setup")
     engine = asr or FasterWhisperEngine(
         settings.model, settings.device, settings.compute_type, settings.beam_size,
-        condition_on_previous_text=False,
+        condition_on_previous_text=False, languages=settings.language_list, temperatures=FINAL_TEMPERATURES,
     )
     partial_engine = (engine if asr is not None or settings.realtime_model == settings.model else
                       FasterWhisperEngine(settings.realtime_model, settings.device, settings.compute_type,
-                                       settings.beam_size, condition_on_previous_text=False))
+                                       settings.beam_size, condition_on_previous_text=False,
+                                       languages=settings.language_list, temperatures=DRAFT_TEMPERATURES))
     pending = 0
     inference_lock = asyncio.Lock()
     sessions: dict[str, RealtimeSession] = {}
@@ -85,12 +110,18 @@ def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine
         if partial_engine is not engine:
             await asyncio.to_thread(partial_engine.load)
         log.info("Local Whisper ready: model=%s device=%s", settings.model, settings.device)
-        janitor = asyncio.create_task(cleanup_sessions())
+        background = [asyncio.create_task(cleanup_sessions())]
+        announcer = build_announcer(settings)
+        if announcer is not None:
+            background.append(asyncio.create_task(announcer.run()))
         try:
             yield
         finally:
-            janitor.cancel()
-            await asyncio.gather(janitor, *(s.close() for s in sessions.values()), return_exceptions=True)
+            for task in background:
+                task.cancel()
+            if announcer is not None:
+                await announcer.leave()
+            await asyncio.gather(*background, *(s.close() for s in sessions.values()), return_exceptions=True)
 
     app = FastAPI(title="MeetMind local Whisper", lifespan=lifespan)
     bearer = HTTPBearer(auto_error=False)
@@ -103,7 +134,8 @@ def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine
     async def health() -> dict:
         return {"ok": True, "engine": "faster-whisper", "model": settings.model, "device": settings.device,
                 "streaming": True, "partial_interval": settings.partial_interval,
-                "realtime_model": settings.realtime_model}
+                "realtime_model": settings.realtime_model,
+                "sessions": len(sessions), "max_sessions": settings.max_sessions}
 
     def get_session(session_id: str) -> RealtimeSession:
         if session_id not in sessions:
@@ -112,7 +144,7 @@ def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine
 
     @app.post('/v1/realtime/sessions', dependencies=[Depends(authenticate)])
     async def create_session(body: SessionRequest):
-        if len(sessions) >= 16:
+        if len(sessions) >= settings.max_sessions:
             raise HTTPException(503, 'Too many audio sessions')
         session_id = uuid.uuid4().hex
         session = RealtimeSession(decode_pcm, body.language, settings.partial_interval, settings.silence_seconds,

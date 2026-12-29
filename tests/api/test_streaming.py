@@ -9,7 +9,8 @@ import pytest
 from meetmind.infrastructure.bot.attendee import AttendeeBot
 from meetmind.infrastructure.bus.memory import MemoryBus
 from meetmind.domain.models import Meeting, MeetingStatus, Segment, Translation
-from meetmind.application.services.recovery import recover_interrupted
+from meetmind.application.services.recovery import RecoveryService
+from meetmind.infrastructure.state.memory import MemoryMeetingLeases
 from meetmind.application.services.topics import meeting_topic
 from meetmind.application.services.translation import TranslationService
 
@@ -101,6 +102,9 @@ async def test_meetings_left_live_by_a_restart_are_closed_and_finalized():
             assert set(statuses) == {"bot_joining", "live"}
             return [Meeting(id="a", org_id="o", title="A", owner_id="u", invite_code="X"), Meeting(id="b", org_id="o", title="B", owner_id="u", invite_code="Y")]
 
+        async def get_meeting(self, meeting_id):
+            return Meeting(id=meeting_id, org_id="o", title=meeting_id, owner_id="u", invite_code="X", status="live")
+
         async def update_meeting(self, meeting_id, **fields):
             self.updates[meeting_id] = fields
 
@@ -112,7 +116,7 @@ async def test_meetings_left_live_by_a_restart_are_closed_and_finalized():
         done.append(meeting_id)
 
     repo = MeetingRepo()
-    assert await recover_interrupted(repo, finalize) == ["a", "b"]
+    assert await RecoveryService(repo, MemoryMeetingLeases(), finalize).close_abandoned_meetings() == ["a", "b"]
     assert {k: v["status"] for k, v in repo.updates.items()} == {"a": MeetingStatus.ENDED.value, "b": MeetingStatus.ENDED.value}
     assert done == ["b"]
 
@@ -147,29 +151,38 @@ async def test_orphaned_bots_are_told_to_leave_after_a_restart():
             assert sorted(request.url.params.get_list("states")) == sorted(
                 ["joining", "waiting_room", "joined_not_recording", "joined_recording", "joined_recording_paused"]
             )
-            return httpx.Response(200, json={"results": [{"id": "bot_a", "state": "joined_recording"}, {"id": "bot_b", "state": "joining"}]})
+            return httpx.Response(200, json={"results": [
+                {"id": "bot_a", "state": "joined_recording", "metadata": None},
+                {"id": "bot_b", "state": "joining", "metadata": {"meetmind_meeting_id": "gone"}},
+                {"id": "bot_c", "state": "joined_recording", "metadata": {"meetmind_meeting_id": "active"}},
+            ]})
         left.append(request.url.path)
         return httpx.Response(200, json={}) if "bot_a" in request.url.path else httpx.Response(500)  # one of them refuses
 
     client = httpx.AsyncClient(base_url="http://attendee", transport=httpx.MockTransport(handler))
     bot = AttendeeBot("http://attendee", "k", client=client)
-    assert await bot.release_orphans() == 1  # bot_b failed, and that does not stop the rest
+
+    async def is_active(meeting_id: str) -> bool:
+        return meeting_id == "active"  # another API process is listening to bot_c, so it stays
+
+    assert await bot.release_orphans(is_active) == 1  # bot_b failed, and that does not stop the rest
     assert left == ["/api/v1/bots/bot_a/leave", "/api/v1/bots/bot_b/leave"]
 
 
-async def test_recovery_releases_orphaned_bots_even_when_nothing_was_live():
+async def test_orphaned_bots_are_released_at_start_up_even_when_nothing_was_live():
     class EmptyRepo:
         async def list_meetings_by_status(self, statuses):
             return []
 
-    calls: list[str] = []
+    released = asyncio.Event()
 
-    async def release() -> int:
-        calls.append("released")
+    async def release(is_active) -> int:
+        released.set()
         return 2
 
     async def finalize(meeting_id: str) -> None:
         raise AssertionError("nothing to finalize")
 
-    assert await recover_interrupted(EmptyRepo(), finalize, release) == []
-    assert calls == ["released"]
+    task = asyncio.create_task(RecoveryService(EmptyRepo(), MemoryMeetingLeases(), finalize, release).run())
+    await asyncio.wait_for(released.wait(), 1)
+    task.cancel()

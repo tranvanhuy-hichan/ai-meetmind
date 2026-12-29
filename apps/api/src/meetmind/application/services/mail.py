@@ -1,6 +1,9 @@
 """The wording of every email the product sends."""
 from __future__ import annotations
 
+from datetime import date, datetime
+
+from meetmind.domain.dates import format_local
 from meetmind.domain.models import EmailMessage
 
 
@@ -29,12 +32,33 @@ def org_invite_mail(email: str, org_name: str, inviter: str, link: str, already_
     )
 
 
-def meeting_invite_mail(email: str, meeting_title: str, inviter: str, link: str) -> EmailMessage:
+def meeting_invite_mail(email: str, meeting_title: str, inviter: str, link: str, scheduled_at: datetime | None = None) -> EmailMessage:
+    planned = f"Thời gian: {format_local(scheduled_at)}\n\n" if scheduled_at else ""
     return EmailMessage(
         to=email,
         subject=f"Lời mời họp: {meeting_title}",
         body=(
             f"{inviter} mời bạn tham gia phiên họp \"{meeting_title}\" trên MeetMind.\n\n"
+            f"{planned}"
             f"Mở liên kết và đăng nhập bằng chính địa chỉ email này:\n{link}\n"
+        ),
+    )
+
+
+def meeting_reminder_mail(email: str, meeting_title: str, scheduled_at: datetime, link: str) -> EmailMessage:
+    return EmailMessage(
+        to=email,
+        subject=f"Sắp họp: {meeting_title}",
+        body=f"Phiên họp \"{meeting_title}\" bắt đầu lúc {format_local(scheduled_at)}.\n\nVào phòng tại:\n{link}\n",
+    )
+
+
+def task_reminder_mail(email: str, task: str, meeting_title: str, due_on: date, link: str) -> EmailMessage:
+    return EmailMessage(
+        to=email,
+        subject=f"Việc sắp đến hạn: {task[:80]}",
+        body=(
+            f"Công việc \"{task}\" từ phiên họp \"{meeting_title}\" đến hạn ngày {due_on.strftime('%d/%m/%Y')}.\n\n"
+            f"Xem và đánh dấu đã xong tại:\n{link}\n"
         ),
     )

@@ -1,19 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from meetmind.domain.errors import Invalid, PermissionDenied
-from meetmind.application.ports import EventBus, Repository
-from meetmind.application.services.access import AccessService, Actor
+from meetmind.domain.models import PresenterState
+from meetmind.application.ports import EventBus, PresenterStore, Repository
+from meetmind.application.services.access import Actor
+from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.topics import meeting_topic
-
-
-@dataclass
-class PresenterState:
-    user_id: str
-    name: str
-    position: dict | None = None
-    seq: int = 0
 
 
 class PresenterService:
@@ -26,32 +18,36 @@ class PresenterService:
     Positions are page + fraction of the page, so they hold on any screen size.
     """
 
-    def __init__(self, repo: Repository, access: AccessService, bus: EventBus):
+    def __init__(self, repo: Repository, bus: EventBus, store: PresenterStore, presence: PresenceRegistry):
         self._repo = repo
-        self._access = access
         self._bus = bus
-        self._states: dict[str, PresenterState] = {}
+        self._store = store
+        self._presence = presence
 
-    def state(self, meeting_id: str) -> dict | None:
-        st = self._states.get(meeting_id)
+    async def state(self, meeting_id: str) -> dict | None:
+        st = await self._store.get(meeting_id)
         if st is None:
             return None
         return {"user_id": st.user_id, "name": st.name, "position": st.position, "seq": st.seq}
 
     async def claim(self, meeting_id: str, actor: Actor) -> None:
-        current = self._states.get(meeting_id)
+        current = await self._store.get(meeting_id)
         if current and current.user_id == actor.user_id:
             return
-        if current is None or actor.can_manage:
-            await self._set(meeting_id, PresenterState(actor.user_id, actor.name))
-        else:
-            await self._publish(
-                meeting_id,
-                {"type": "presenter.request", "user_id": actor.user_id, "name": actor.name},
-            )
+        wanted = PresenterState(actor.user_id, actor.name)
+        if actor.can_manage or await self._is_abandoned(meeting_id, current):
+            await self._set(meeting_id, wanted)
+            return
+        if await self._store.put_if_absent(meeting_id, wanted):
+            await self._announce(meeting_id, wanted)
+            return
+        await self._publish(
+            meeting_id,
+            {"type": "presenter.request", "user_id": actor.user_id, "name": actor.name},
+        )
 
     async def release(self, meeting_id: str, actor: Actor) -> None:
-        current = self._states.get(meeting_id)
+        current = await self._store.get(meeting_id)
         if current is None:
             return
         if current.user_id != actor.user_id and not actor.can_manage:
@@ -59,7 +55,7 @@ class PresenterService:
         await self.clear(meeting_id)
 
     async def grant(self, meeting_id: str, actor: Actor, target_user_id: str) -> None:
-        current = self._states.get(meeting_id)
+        current = await self._store.get(meeting_id)
         is_presenter = current is not None and current.user_id == actor.user_id
         if not (is_presenter or actor.can_manage):
             raise PermissionDenied("Chỉ người đang trình bày hoặc chủ trì mới trao được quyền")
@@ -69,7 +65,7 @@ class PresenterService:
         await self._set(meeting_id, PresenterState(target.user_id, target.name))
 
     async def move(self, meeting_id: str, actor: Actor, position: dict) -> None:
-        current = self._states.get(meeting_id)
+        current = await self._store.get(meeting_id)
         if current is None or current.user_id != actor.user_id:
             raise PermissionDenied("Chỉ người đang trình bày mới điều khiển được vị trí")
         doc = await self._repo.get_document(str(position.get("doc_id", "")))
@@ -78,23 +74,30 @@ class PresenterService:
         page = min(max(int(position.get("page", 1)), 1), max(doc.page_count, 1))
         y_ratio = min(max(float(position.get("y_ratio", 0.0)), 0.0), 1.0)
         zoom = min(max(float(position.get("zoom", 1.0)), 0.25), 5.0)
-        current.seq += 1
-        current.position = {"doc_id": doc.id, "page": page, "y_ratio": y_ratio, "zoom": zoom}
-        await self._publish(
-            meeting_id, {"type": "presenter.position", "position": current.position, "seq": current.seq}
-        )
+        clamped = {"doc_id": doc.id, "page": page, "y_ratio": y_ratio, "zoom": zoom}
+        seq = await self._store.move(meeting_id, actor.user_id, clamped)
+        if seq is None:
+            return  # somebody took over while the document was being looked up
+        await self._publish(meeting_id, {"type": "presenter.position", "position": clamped, "seq": seq})
 
     async def clear(self, meeting_id: str) -> None:
-        if self._states.pop(meeting_id, None) is not None:
+        if await self._store.delete(meeting_id):
             await self._publish(meeting_id, {"type": "presenter.changed", "presenter": None})
 
     async def on_disconnect(self, meeting_id: str, user_id: str) -> None:
-        current = self._states.get(meeting_id)
+        current = await self._store.get(meeting_id)
         if current and current.user_id == user_id:
             await self.clear(meeting_id)
 
     async def _set(self, meeting_id: str, state: PresenterState) -> None:
-        self._states[meeting_id] = state
+        await self._store.put(meeting_id, state)
+        await self._announce(meeting_id, state)
+
+    async def _is_abandoned(self, meeting_id: str, current: PresenterState | None) -> bool:
+        """The API process of the presenter died before it could take the role back."""
+        return current is not None and not await self._presence.has_user(meeting_id, current.user_id)
+
+    async def _announce(self, meeting_id: str, state: PresenterState) -> None:
         await self._publish(
             meeting_id,
             {"type": "presenter.changed", "presenter": {"user_id": state.user_id, "name": state.name}},

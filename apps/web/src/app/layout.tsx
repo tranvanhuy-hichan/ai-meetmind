@@ -1,7 +1,19 @@
 import type { Metadata, Viewport } from "next";
+import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
-import "@/features/meetings/styles/live-captions.css";
+import { CallProvider } from "@/features/livekit/call/CallProvider";
 import { AuthProvider } from "@/lib/auth";
+
+const bodyFont = Be_Vietnam_Pro({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+});
+const displayFont = Bricolage_Grotesque({
+  subsets: ["latin", "vietnamese"],
+  weight: ["700"],
+  variable: "--font-display",
+});
 
 export const metadata: Metadata = {
   title: "MeetMind",
@@ -12,9 +24,11 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi">
+    <html lang="vi" className={`${bodyFont.variable} ${displayFont.variable}`}>
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <CallProvider>{children}</CallProvider>
+        </AuthProvider>
       </body>
     </html>
   );

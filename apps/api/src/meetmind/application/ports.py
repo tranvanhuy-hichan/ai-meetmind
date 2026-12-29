@@ -4,26 +4,39 @@ Adapters live in `adapters/`; the core never imports them.
 """
 from __future__ import annotations
 
+from datetime import date, datetime
+from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
 from meetmind.domain.models import (
+    ChatMessage,
+    Connection,
     Document,
     EmailMessage,
     Invitation,
     LoginCode,
     Meeting,
     MeetingEvent,
+    MeetingPage,
+    MeetingQuery,
     Minutes,
     MinutesRecord,
     OrgMember,
     Organization,
+    Page,
     Participant,
+    Poll,
+    PresenterState,
     ProcessedDocument,
+    Recording,
     Segment,
+    Task,
+    TextMatch,
     Translation,
     User,
     VerifiedIdentity,
 )
+from meetmind.domain.workers import Worker, WorkerKind
 
 
 class MeetingBot(Protocol):
@@ -42,6 +55,36 @@ class MeetingBot(Protocol):
     async def get_recording(self, meeting_id: str) -> str | None:
         """Local path of the recording after the meeting, if available."""
         ...
+
+
+class RecordingBot(Protocol):
+    """A bot that hears the sound itself and so can write it down."""
+
+    async def start_recording(self, meeting_id: str, path: str) -> None: ...
+
+    async def stop_recording(self, meeting_id: str) -> None:
+        """A `recorded` event follows, with the path, once the file is complete."""
+        ...
+
+
+class AudioEncoder(Protocol):
+    async def encode(self, pcm_path: Path) -> bytes:
+        """Raw 16 kHz mono 16-bit sound in, an AAC file (.m4a) out."""
+        ...
+
+
+class RecordingStore(Protocol):
+    async def add(self, meeting_id: str) -> Recording: ...
+
+    async def get(self, recording_id: str) -> Recording | None: ...
+
+    async def list_for(self, meeting_id: str) -> list[Recording]:
+        """Oldest first."""
+        ...
+
+    async def update(self, recording_id: str, **fields: Any) -> None: ...
+
+    async def delete(self, recording_id: str) -> None: ...
 
 
 class ASR(Protocol):
@@ -78,6 +121,20 @@ class MeetRooms(Protocol):
         ...
 
 
+class VideoRooms(Protocol):
+    """Rooms on a media server that MeetMind runs its own meetings on."""
+
+    url: str
+
+    def issue_token(self, room: str, identity: str, name: str, audio_only: bool = False) -> str:
+        """A short-lived pass that lets one person into one room."""
+        ...
+
+    async def close(self, room: str) -> None:
+        """Disconnects everybody. Closing a room that is already gone is not an error."""
+        ...
+
+
 class EmailSender(Protocol):
     async def send(self, message: EmailMessage) -> None: ...
 
@@ -98,6 +155,36 @@ class DocumentProcessor(Protocol):
     async def process(self, filename: str, data: bytes) -> ProcessedDocument: ...
 
 
+class ChatStore(Protocol):
+    async def add(self, meeting_id: str, user_id: str, name: str, text: str) -> ChatMessage: ...
+
+    async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
+        """The newest messages, oldest first."""
+        ...
+
+
+class PollStore(Protocol):
+    async def add(self, meeting_id: str, question: str, options: list[str], is_multiple: bool) -> Poll: ...
+
+    async def get(self, poll_id: str) -> Poll | None: ...
+
+    async def list_for(self, meeting_id: str) -> list[Poll]:
+        """Newest first."""
+        ...
+
+    async def choices(self, meeting_id: str, user_id: str) -> dict[str, list[int]]:
+        """What one person chose, by poll id."""
+        ...
+
+    async def vote(self, poll_id: str, user_id: str, choices: list[int]) -> Poll | None:
+        """Replaces this person's vote. None when the poll is closed."""
+        ...
+
+    async def close(self, poll_id: str) -> Poll | None:
+        """None when it was closed already."""
+        ...
+
+
 class Subscription(Protocol):
     async def get(self) -> dict: ...
 
@@ -110,11 +197,102 @@ class EventBus(Protocol):
     def subscribe(self, topic: str) -> Subscription: ...
 
 
+# State shared by every API process. Each port has an in-process adapter and a Redis one.
+
+
+class PresenceStore(Protocol):
+    """Open connections per meeting. A connection that is not saved again in time counts as gone."""
+
+    async def save(self, conn: Connection) -> None: ...
+
+    async def remove(self, conn: Connection) -> None: ...
+
+    async def connections(self, meeting_id: str) -> list[Connection]: ...
+
+
+class PresenterStore(Protocol):
+    async def get(self, meeting_id: str) -> PresenterState | None: ...
+
+    async def put(self, meeting_id: str, state: PresenterState) -> None: ...
+
+    async def put_if_absent(self, meeting_id: str, state: PresenterState) -> bool:
+        """False when somebody else became the presenter first."""
+        ...
+
+    async def move(self, meeting_id: str, user_id: str, position: dict) -> int | None:
+        """Stores the position and returns its sequence number; None when `user_id` is no longer the presenter."""
+        ...
+
+    async def delete(self, meeting_id: str) -> bool:
+        """True when there was a presenter to remove."""
+        ...
+
+
+class MeetingLeases(Protocol):
+    """Which API process is listening to the bot of a meeting. A lease expires unless its owner renews it."""
+
+    async def acquire(self, meeting_id: str) -> bool: ...
+
+    async def renew(self, meeting_id: str) -> bool:
+        """False when another process owns the meeting now."""
+        ...
+
+    async def release(self, meeting_id: str) -> None: ...
+
+    async def is_held(self, meeting_id: str) -> bool:
+        """True when any process, this one included, owns the meeting."""
+        ...
+
+
+class WorkerRegistry(Protocol):
+    """The worker machines that are there now. One that is not announced again within 30 seconds is forgotten."""
+
+    async def announce(self, kind: WorkerKind, worker: Worker) -> None: ...
+
+    async def withdraw(self, kind: WorkerKind, worker: Worker) -> None: ...
+
+    async def alive(self, kind: WorkerKind) -> list[Worker]: ...
+
+
 class MinutesExporter(Protocol):
     content_type: str
     extension: str
 
     def export(self, meeting: Meeting, minutes: Minutes, participants: list[Participant]) -> bytes: ...
+
+
+class MeetingIndex(Protocol):
+    """Finds the meetings a person may see: their own, and the live open ones of their organizations."""
+
+    async def find(self, query: MeetingQuery) -> MeetingPage: ...
+
+    async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
+        """Ids of LiveKit meetings, visible to the user once live, whose recording is not running."""
+        ...
+
+    async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
+        """The first line of each meeting that contains the folded text."""
+        ...
+
+
+class TaskStore(Protocol):
+    async def list_for(self, meeting_id: str) -> list[Task]: ...
+
+    async def replace(self, meeting_id: str, tasks: list[Task]) -> None:
+        """Makes these the tasks of the meeting. Those already known keep whether they are done."""
+        ...
+
+    async def get(self, task_id: str) -> Task | None: ...
+
+    async def set_done(self, task_id: str, is_done: bool) -> None: ...
+
+    async def find(self, user_id: str, only_mine: bool, is_done: bool, page: int, page_size: int) -> Page:
+        """ListedTask items of the meetings the user is in: their own first, then by due date."""
+        ...
+
+    async def claim_due(self, first: date, last: date) -> list[Task]:
+        """Open tasks with an owner, due in that range, that nobody was reminded of. Each is returned only once."""
+        ...
 
 
 class Repository(Protocol):
@@ -145,11 +323,13 @@ class Repository(Protocol):
     async def mark_invitation_accepted(self, inv_id: str) -> None: ...
     async def delete_invitation(self, inv_id: str) -> None: ...
     # meetings
-    async def create_meeting(self, org_id: str, owner_id: str, title: str, meet_url: str | None, scheduled_at, platform: str = "meet") -> Meeting: ...
+    async def create_meeting(self, org_id: str, owner_id: str, title: str, meet_url: str | None, scheduled_at, platform: str = "meet", invite_only: bool = True, audio_only: bool = False, push_to_talk: bool = False) -> Meeting: ...
     async def get_meeting(self, meeting_id: str) -> Meeting | None: ...
     async def get_meeting_by_code(self, code: str) -> Meeting | None: ...
-    async def list_meetings_for_user(self, user_id: str) -> list[tuple[Meeting, str]]: ...
     async def list_meetings_by_status(self, statuses: list[str]) -> list[Meeting]: ...
+    async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
+        """Meetings planned in that range and not reminded of yet. Each is returned only once, to one process."""
+        ...
     async def update_meeting(self, meeting_id: str, **fields: Any) -> None: ...
     # participants
     async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> Participant: ...
@@ -169,4 +349,7 @@ class Repository(Protocol):
     async def list_translations(self, meeting_id: str, lang: str) -> dict[str, Translation]: ...
     # minutes
     async def get_minutes(self, meeting_id: str) -> MinutesRecord | None: ...
-    async def save_minutes(self, meeting_id: str, minutes: Minutes, status: str) -> MinutesRecord: ...
+    async def save_minutes(self, meeting_id: str, minutes: Minutes, status: str, updated_at: datetime | None = None) -> MinutesRecord: ...
+    async def list_untracked_minutes(self) -> list[MinutesRecord]:
+        """Minutes from before tasks and search existed: they have to be saved once more."""
+        ...

@@ -1,0 +1,43 @@
+/* Design tokens. Lavender canvas, white rounded cards, one violet accent, solid colours only. */
+:root {
+  --bg: #f4f2fc;
+  --card: #ffffff;
+  --soft: #f8f6fe;
+  --ink: #1a1530;
+  --ink-2: #39334f;
+  --muted: #655f7d;
+  --line: #e7e3f3;
+  --line-strong: #d3cde6;
+
+  --violet: #5f42e7;
+  --violet-hover: #4e32d3;
+  --violet-soft: #eee8ff;
+  --violet-ink: #4a2fc9;
+  --red: #db2626;
+  --red-hover: #b91c1c;
+  --red-soft: #fde8e8;
+  --green: #0e7c49;
+  --green-soft: #e2f5ea;
+  --orange: #b84419;
+  --orange-soft: #fdeee4;
+  --amber: #8a5a00;
+  --amber-soft: #fff1cc;
+  --teal: #0d7e8d;
+  --teal-soft: #dff3f5;
+  --pink: #b7387a;
+  --pink-soft: #fbe4ef;
+
+  --danger: var(--red);
+  --ok: var(--green);
+
+  --r-sm: 12px;
+  --r: 16px;
+  --r-lg: 20px;
+  --pill: 999px;
+  --shadow: 0 1px 2px rgba(40, 28, 90, 0.04), 0 6px 18px rgba(40, 28, 90, 0.05);
+  --shadow-raised: 0 1px 2px rgba(40, 28, 90, 0.12), 0 8px 24px rgba(40, 28, 90, 0.14);
+  --shadow-pop: 0 18px 44px rgba(40, 28, 90, 0.18);
+
+  --font: var(--font-body), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --display: var(--font-display), var(--font-body), system-ui, sans-serif;
+}

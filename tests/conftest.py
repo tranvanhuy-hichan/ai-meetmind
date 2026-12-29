@@ -70,6 +70,7 @@ class Session:
         self.user_id = body["user"]["id"]
         self.email = email
         self.headers = {"Authorization": f"Bearer {self.token}"}
+        self.socket = ["meetmind", self.token]  # what the browser offers when it opens the meeting socket
 
 
 @pytest.fixture

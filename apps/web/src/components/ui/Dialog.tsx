@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { IconClose } from "@/components/ui/Icons";
 
 interface Props {
   title: string;
@@ -31,6 +32,7 @@ export function Dialog({ title, onClose, children, footer, onSubmit }: Props) {
       >
         <div className="dialog-head">
           <h2>{title}</h2>
+          <button type="button" className="btn sm ghost icon-only" aria-label="Đóng" onClick={onClose}><IconClose /></button>
         </div>
         <div className="dialog-body">{children}</div>
         <div className="dialog-foot">{footer}</div>

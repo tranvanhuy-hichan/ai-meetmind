@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from meetmind.domain.errors import NotFound, PermissionDenied
-from meetmind.domain.models import Meeting, Participant, Role
+from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
+from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.application.ports import Repository
 
 
@@ -28,6 +28,13 @@ class AccessService:
         meeting = await self._repo.get_meeting(meeting_id)
         if meeting is None:
             raise NotFound("Không tìm thấy phiên họp")
+        return meeting
+
+    async def open_meeting(self, meeting_id: str) -> Meeting:
+        """The meeting, as long as it is not over."""
+        meeting = await self.meeting(meeting_id)
+        if MeetingStatus(meeting.status).is_over:
+            raise Invalid("Phiên họp đã kết thúc")
         return meeting
 
     async def member(self, meeting_id: str, user_id: str) -> Actor:

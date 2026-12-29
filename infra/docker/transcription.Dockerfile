@@ -11,11 +11,15 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --packag
 COPY packages/speech/src packages/speech/src
 COPY services/transcription/src services/transcription/src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --package meetmind-transcription --no-editable
+# CUDA=1 adds the NVIDIA libraries that CTranslate2 loads (infra/compose/worker-transcription.gpu.yaml).
+ARG CUDA=0
+RUN --mount=type=cache,target=/root/.cache/uv if [ "$CUDA" = 1 ]; then uv pip install "nvidia-cublas-cu12>=12,<13" "nvidia-cudnn-cu12>=9,<10"; fi
 
 FROM python:3.12-slim-bookworm AS runtime
 ARG APP_UID=1000
 ARG APP_GID=1000
-ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/models
+ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/models \
+    LD_LIBRARY_PATH=/app/.venv/lib/python3.12/site-packages/nvidia/cublas/lib:/app/.venv/lib/python3.12/site-packages/nvidia/cudnn/lib
 RUN groupadd --gid ${APP_GID} app && useradd --uid ${APP_UID} --gid ${APP_GID} --create-home app \
  && mkdir -p /models && chown app:app /models
 WORKDIR /app

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, socketUrl } from "@/lib/api";
+import { api, openMeetingSocket, type MeetingPatch } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import type { CaptionUpdate } from "@/features/meetings/components/LiveCaptions";
 import type {
@@ -16,7 +16,14 @@ import type {
 
 const SPEAKING_MS = 2500;
 
-type ServerEvent = { type: string } & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type ServerEvent = { type: string } & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** What other features of the room (chat, polls) need to follow the live socket. */
+export interface RoomEvents {
+  connected: boolean;
+  /** Returns the function that stops listening. */
+  onEvent: (listener: (event: ServerEvent) => void) => () => void;
+}
 
 function upsert(list: Segment[], seg: Segment): Segment[] {
   if (seg.is_final && !seg.text.trim()) return list.filter((s) => s.id !== seg.id);
@@ -54,6 +61,14 @@ export function useMeetingRoom(meetingId: string) {
   const [position, setPosition] = useState<{ position: Position; seq: number } | null>(null);
   const [requests, setRequests] = useState<PresenterRef[]>([]);
   const [hasMinutes, setHasMinutes] = useState(false);
+
+  const listeners = useRef(new Set<(event: ServerEvent) => void>());
+  const onEvent = useCallback((listener: (event: ServerEvent) => void) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
 
   const wsRef = useRef<WebSocket | null>(null);
   const langRef = useRef<string | null>(null);
@@ -108,6 +123,24 @@ export function useMeetingRoom(meetingId: string) {
 
   const loaded = detail !== null;
 
+  // the start and end times are set by the server, so read the meeting again when its status changes
+  useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    const reloadMeeting = async () => {
+      try {
+        const latest = await api.getMeeting(meetingId);
+        if (!cancelled) setDetail((d) => (d ? { ...d, meeting: latest.meeting } : d));
+      } catch {
+        /* the times are only informative; the socket keeps the status right */
+      }
+    };
+    reloadMeeting();
+    return () => {
+      cancelled = true;
+    };
+  }, [status, loaded, meetingId]);
+
   // live socket with automatic reconnect
   useEffect(() => {
     const token = getToken();
@@ -117,6 +150,7 @@ export function useMeetingRoom(meetingId: string) {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const handle = (e: ServerEvent) => {
+      listeners.current.forEach((listener) => listener(e));
       switch (e.type) {
         case "hello":
           setStatus(e.status);
@@ -129,7 +163,11 @@ export function useMeetingRoom(meetingId: string) {
           break;
         case "status":
           setStatus(e.status);
-          if (e.status !== "live") setLiveCaptions([]);
+          if (e.status !== "live") {
+            setLiveCaptions([]);
+            lastSpoke.current.clear();
+            setSegments((prev) => prev.filter((s) => s.is_final)); // a draft that will never be completed
+          }
           if (e.status === "live") setBotNote("");
           break;
         case "bot.waiting":
@@ -183,7 +221,7 @@ export function useMeetingRoom(meetingId: string) {
     };
 
     const connect = () => {
-      const ws = new WebSocket(socketUrl(meetingId, token));
+      const ws = openMeetingSocket(meetingId, token);
       wsRef.current = ws;
       ws.onopen = () => {
         setConnected(true);
@@ -238,6 +276,7 @@ export function useMeetingRoom(meetingId: string) {
     status,
     botNote,
     connected,
+    onEvent,
     segments,
     liveCaptions,
     translations,
@@ -252,8 +291,8 @@ export function useMeetingRoom(meetingId: string) {
     requests,
     dismissRequest: (userId: string) => setRequests((prev) => prev.filter((r) => r.user_id !== userId)),
     hasMinutes,
-    setMeetUrl: (url: string | null) =>
-      api.setMeetUrl(meetingId, url).then((m) => setDetail((d) => (d ? { ...d, meeting: m } : d))),
+    updateMeeting: (patch: MeetingPatch) =>
+      api.updateMeeting(meetingId, patch).then((m) => setDetail((d) => (d ? { ...d, meeting: m } : d))),
     claim: () => send({ type: "presenter.claim" }),
     release: () => send({ type: "presenter.release" }),
     grant: (userId: string) => send({ type: "presenter.grant", user_id: userId }),

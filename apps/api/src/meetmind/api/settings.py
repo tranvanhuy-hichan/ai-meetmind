@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,17 @@ class Settings(BaseSettings):
     zoom_client_id: str = ""  # a Zoom General app; Zoom sends the user back to <public_api_url>/api/zoom/callback
     zoom_client_secret: str = ""
     zoom_redirect_uri: str = ""  # Zoom refuses "localhost", so locally this is http://127.0.0.1:8000/api/zoom/callback
+    # LiveKit: MeetMind's own video rooms. All three are needed; empty = LiveKit cannot be chosen.
+    livekit_url: str = ""  # wss://<project>.livekit.cloud
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
+    # State shared by several API processes. Empty = kept in this process, so only one may run.
+    redis_url: str = ""
+    node_id: str = socket.gethostname()  # must differ between API processes
+    # Set on a worker machine only: "IP:port" where the gateway of the main machine reaches this process.
+    worker_address: str = ""
+    # Set on the main machine only: the list of API workers for nginx is written here.
+    gateway_workers_file: Path | None = None
     public_api_url: str = "http://localhost:8000"
     meet_access_type: str = "OPEN"  # OPEN: anyone with the link joins, so the bot is not left waiting to be admitted
     # Sign-in by emailed code: "auto" = only when Google sign-in is not configured, "on", or "off".

@@ -13,7 +13,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from meetmind.infrastructure.bot.attendee import AttendeeBot
-from meetmind.api.container import _bot
+from meetmind.api.adapters import build_bot
 from meetmind_transcription.app import WhisperSettings, create_app
 from meetmind.domain.models import Segment
 
@@ -89,7 +89,7 @@ async def test_service_bounds_pending_work_without_losing_the_active_request():
 
 
 def test_whisper_provider_overrides_legacy_captions_on_both_platforms():
-    router = _bot({'adapter': 'attendee', 'base_url': 'http://attendee', 'api_key': 'k',
+    router = build_bot({'adapter': 'attendee', 'base_url': 'http://attendee', 'api_key': 'k',
                    'transcript_source': 'whisper',
                    'transcription_settings': {'meeting_closed_captions': {}}, 'whisper_language': 'vi'})
     for bot in router._bots.values():

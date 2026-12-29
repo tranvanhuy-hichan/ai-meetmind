@@ -1,11 +1,13 @@
 # Source reload only; combine with compose.yaml and, when needed, host.yaml.
+x-api-dev: &api-dev
+  environment:
+    PYTHONPATH: /workspace/apps/api/src
+  volumes:
+    - ./apps/api/src:/workspace/apps/api/src:ro
+  command: [sh, -c, 'exec python -m uvicorn meetmind.api.main:create_app --factory --host "$$API_HOST" --port "$$API_PORT" --loop asyncio --reload --reload-dir /workspace/apps/api/src']
+
 services:
-  api:
-    environment:
-      PYTHONPATH: /workspace/apps/api/src
-    volumes:
-      - ./apps/api/src:/workspace/apps/api/src:ro
-    command: [python, -m, uvicorn, "meetmind.api.main:create_app", --factory, --host, 0.0.0.0, --port, "8000", --loop, asyncio, --reload, --reload-dir, /workspace/apps/api/src]
+  api-1: *api-dev
   web:
     build:
       target: development

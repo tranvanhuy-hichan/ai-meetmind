@@ -1,0 +1,38 @@
+# Transcription worker on another machine. Stands alone: it needs the transcription key and no other secret.
+name: meetmind-worker-transcription
+
+services:
+  transcription:
+    image: meetmind/transcription:local
+    build:
+      context: ../..
+      dockerfile: infra/docker/transcription.Dockerfile
+      args: {APP_UID: "${APP_UID:-1000}", APP_GID: "${APP_GID:-1000}"}
+    restart: unless-stopped
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    ports: ["${WORKER_IP:?Set WORKER_IP}:${WORKER_TRANSCRIPTION_PORT:-8178}:8178"]
+    environment:
+      WHISPER_SERVER_URL: ${SERVER_URL:?Set SERVER_URL}
+      WHISPER_WORKER_ADDRESS: ${WORKER_IP}:${WORKER_TRANSCRIPTION_PORT:-8178}
+      WHISPER_WORKER_NAME: ${WORKER_NAME:?Set WORKER_NAME}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:?Set WHISPER_API_KEY}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_REALTIME_MODEL: ${WHISPER_REALTIME_MODEL:-base}
+      WHISPER_LANGUAGES: ${WHISPER_LANGUAGES-vi,en}
+      WHISPER_MAX_SESSIONS: ${WHISPER_MAX_SESSIONS:-16}
+      WHISPER_DEVICE: cpu
+      WHISPER_COMPUTE_TYPE: int8
+      HF_HOME: /models
+    volumes: [models:/models]
+    read_only: true
+    tmpfs:
+      - "/tmp:size=128m,mode=1777"
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  models: {}

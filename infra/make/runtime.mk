@@ -1,4 +1,4 @@
-.PHONY: up up-demo start dev down restart logs ps status shell whisper-start network
+.PHONY: up up-demo start roll dev down restart logs ps status shell whisper-start network
 network: setup
 	@python3 scripts/runtime.py network -- $(COMPOSE)
 
@@ -10,9 +10,17 @@ whisper-start: whisper-setup ## Build/chạy dịch vụ transcription bằng Do
 	$(COMPOSE) --profile ai up -d --no-build --wait --wait-timeout 900 transcription
 
 start: check-env network ## Build/chạy API và web (không tạo lại bot)
-	$(COMPOSE) build api web
-	@python3 scripts/runtime.py prepare api -- $(COMPOSE)
-	$(COMPOSE) up -d --no-build --wait --wait-timeout 180 api web
+	$(COMPOSE) build api-1 web
+	@python3 scripts/runtime.py prepare api-1 -- $(COMPOSE)
+	@$(MAKE) roll
+	$(COMPOSE) up -d --no-build --wait --wait-timeout 180 web
+
+# With one API process the API is away for some seconds while it is replaced.
+roll: ## Thay API đang chạy (gián đoạn vài giây)
+	$(COMPOSE) up -d --wait --wait-timeout 60 redis
+	$(COMPOSE) up -d --no-build --no-deps --wait --wait-timeout 180 api-1
+	$(COMPOSE) up -d --no-build --wait --wait-timeout 60 gateway
+	@$(COMPOSE) exec -T gateway nginx -s reload
 
 # Recursive commands enforce order even when make is invoked with -j.
 up: check-env ## Chạy toàn bộ dịch vụ và kiểm tra sẵn sàng
@@ -32,16 +40,16 @@ up-demo: check-env ## Chạy cuộc họp mẫu, không cần bot hoặc Whisper
 	@$(MAKE) start
 
 dev: check-env network ## Chạy Docker với source reload cho API/web
-	$(COMPOSE) -f infra/compose/dev.yaml build api web
-	@python3 scripts/runtime.py prepare api -- $(COMPOSE)
-	$(COMPOSE) -f infra/compose/dev.yaml up -d --no-build --wait --wait-timeout 180 api web
+	$(COMPOSE) -f infra/compose/dev.yaml build api-1 web
+	@python3 scripts/runtime.py prepare api-1 -- $(COMPOSE)
+	$(COMPOSE) -f infra/compose/dev.yaml up -d --no-build --wait --wait-timeout 180 api-1 gateway web
 
 down: ## Dừng dịch vụ, giữ toàn bộ volume dữ liệu
-	$(COMPOSE) --profile ai --profile tunnel down
+	$(COMPOSE) --profile ai --profile tunnel down --remove-orphans
 	@$(MAKE) attendee-down
 
 restart: network ## Tạo lại API để nhận thay đổi môi trường/cấu hình
-	$(COMPOSE) up -d --no-build --force-recreate api
+	@$(MAKE) roll
 
 logs: ## Xem log API, web và phiên âm
 	$(COMPOSE) --profile ai logs -f --tail=100
@@ -54,7 +62,7 @@ status: ## Kiểm tra các endpoint trên máy
 	@python3 scripts/runtime.py status
 
 shell: ## Shell không đặc quyền trong API container
-	$(COMPOSE) exec api sh
+	$(COMPOSE) exec api-1 sh
 
 .PHONY: tunnel-start tunnel-auto tunnel-logs tunnel-stop
 tunnel-start: check-env network ## Chạy Cloudflare Tunnel đã cấu hình

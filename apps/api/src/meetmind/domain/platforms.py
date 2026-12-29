@@ -1,4 +1,5 @@
-"""Which meeting platform a link belongs to. Meet and Zoom are the two a meeting can be held on."""
+"""Which meeting platform a link belongs to. Google Meet and Zoom rooms live elsewhere and are
+reached by a link; a LiveKit room belongs to MeetMind and only exists for the meeting it was made for."""
 from __future__ import annotations
 
 import re
@@ -8,8 +9,10 @@ from meetmind.domain.errors import Invalid
 
 MEET = "meet"
 ZOOM = "zoom"
-PLATFORMS = (MEET, ZOOM)
-LABEL = {MEET: "Google Meet", ZOOM: "Zoom"}
+LIVEKIT = "livekit"
+PLATFORMS = (MEET, ZOOM, LIVEKIT)
+LABEL = {MEET: "Google Meet", ZOOM: "Zoom", LIVEKIT: "LiveKit"}
+_LIVEKIT_SCHEME = "livekit"
 
 
 class MeetingLink(str):
@@ -31,8 +34,21 @@ def zoom_meeting_number(url: str | None) -> str | None:
     return match.group(1) if match else None
 
 
+def livekit_room(meeting_id: str) -> str:
+    """The prefix keeps our rooms apart from those of other applications in the same LiveKit project."""
+    return f"meetmind-{meeting_id}"
+
+
+def livekit_link(meeting_id: str) -> str:
+    """Internal address handed to the bot. It is never shown to people and never stored."""
+    return f"{_LIVEKIT_SCHEME}://{livekit_room(meeting_id)}"
+
+
 def detect_platform(url: str | None) -> str | None:
-    host = (urlparse(url or "").hostname or "").lower()
+    parsed = urlparse(url or "")
+    if parsed.scheme == _LIVEKIT_SCHEME:
+        return LIVEKIT
+    host = (parsed.hostname or "").lower()
     if host == "meet.google.com":
         return MEET
     if host in ("zoom.us", "zoom.com") or host.endswith((".zoom.us", ".zoom.com")):
@@ -51,6 +67,8 @@ def check_url(url: str | None, platform: str) -> str | None:
     url = (url or "").strip()
     if not url:
         return None
+    if platform == LIVEKIT:
+        raise Invalid("Phòng LiveKit do MeetMind tạo sẵn, không dùng link ngoài")
     if not url.startswith("https://"):
         raise Invalid("Link cuộc họp phải bắt đầu bằng https://")
     if detect_platform(url) != platform:
