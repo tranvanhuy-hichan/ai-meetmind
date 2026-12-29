@@ -37,14 +37,9 @@ export default function TasksPage() {
 
   return (
     <Shell user={user} onLogout={logout}>
-      <div className="topline">
-        <div>
-          <h1>Công việc</h1>
-          <p>{data === null ? "Đang tải…" : `${data.total} việc ${state === "open" ? "đang làm" : "đã xong"}`}</p>
-        </div>
-      </div>
-
-      <div className="toolbar loose">
+      <div className="tasks-head">
+        <h1>Công việc</h1>
+        <p>{data === null ? "Đang tải…" : `${data.total} việc ${state === "open" ? "đang làm" : "đã xong"}`}</p>
         <div className="page-tabs" role="tablist">
           {SCOPES.map((item) => (
             <button key={item.id} role="tab" aria-selected={scope === item.id} className={scope === item.id ? "active" : ""} onClick={() => pick(item.id, state)}>{item.label}</button>

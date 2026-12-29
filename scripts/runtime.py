@@ -6,7 +6,7 @@ import socket
 import sys
 import urllib.request
 
-API_SERVICES = ['api-1', 'api-2']
+API_SERVICES = ['api-1']
 
 
 def configuration(argv: list[str]) -> dict:

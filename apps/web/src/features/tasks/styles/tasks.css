@@ -1,3 +1,8 @@
+.tasks-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.tasks-head h1 { font-size: 26px; white-space: nowrap; }
+.tasks-head p { margin: 4px auto 0 0; color: var(--muted); white-space: nowrap; }
+.tasks-head .select { height: 40px; border-radius: var(--pill); }
+
 .tasks { margin: 0; padding: 0; list-style: none; }
 .tasks li { display: flex; align-items: center; padding-left: 18px; transition: background 120ms; }
 .tasks li + li { border-top: 1px solid var(--line); }
@@ -17,6 +22,10 @@
 .due.late { background: var(--red-soft); color: #b51d1d; }
 
 @media (max-width: 760px) {
+  .tasks-head { flex-wrap: wrap; gap: 10px; }
+  .tasks-head h1 { font-size: 23px; }
+  .tasks-head p { flex: 1 0 calc(100% - 130px); }
+  .tasks-head .page-tabs { flex: 1 0 170px; }
   .tasks li { padding-left: 14px; }
   .tasks a { flex-wrap: wrap; gap: 6px 10px; padding: 12px 14px 12px 12px; }
   .tasks a > .grow { flex: 1 1 100%; }

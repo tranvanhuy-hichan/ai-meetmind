@@ -22,11 +22,6 @@ services:
     environment:
       <<: *api-host-environment
       API_PORT: "8001"
-  api-2:
-    <<: *api-host
-    environment:
-      <<: *api-host-environment
-      API_PORT: "8002"
   gateway:
     network_mode: host
     networks: !reset []

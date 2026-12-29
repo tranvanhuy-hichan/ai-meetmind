@@ -8,7 +8,6 @@ x-api-dev: &api-dev
 
 services:
   api-1: *api-dev
-  api-2: *api-dev
   web:
     build:
       target: development

@@ -32,7 +32,7 @@ make up
 docker compose --env-file .env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
 ```
 
-Overlay host chỉ đưa gateway, hai bản API (và tunnel nếu bật) lên host network: gateway ở cổng 8000, `api-1` ở `127.0.0.1:8001`, `api-2` ở `127.0.0.1:8002`, Redis ở `127.0.0.1:6380`. Web và transcription vẫn chạy bridge. Transcription publish cổng 8178 trên host để worker ở project Attendee truy cập bằng `host.docker.internal`; token bắt buộc cho phiên âm và từng audio socket.
+Overlay host chỉ đưa gateway, API (và tunnel nếu bật) lên host network: gateway ở cổng 8000, `api-1` ở `127.0.0.1:8001`, Redis ở `127.0.0.1:6380`. Web và transcription vẫn chạy bridge. Transcription publish cổng 8178 trên host để worker ở project Attendee truy cập bằng `host.docker.internal`; token bắt buộc cho phiên âm và từng audio socket.
 
 ## Cấu hình và profile
 
@@ -61,7 +61,7 @@ make logs
 make ps
 make status
 make restart   # như make roll
-make roll      # thay lần lượt từng bản API, web vẫn gọi được
+make roll      # thay API đang chạy, gián đoạn vài giây
 make down
 ```
 
@@ -69,8 +69,8 @@ make down
 
 ## Cân bằng tải
 
-`gateway` (nginx) chia yêu cầu và WebSocket cho `api-1`, `api-2` theo `least_conn`. Kiểm tra nhanh: gọi vài lần `curl localhost:8000/api/health`, trường `node` phải đổi giữa hai bản và `shared_state` phải là `true`.
+Mặc định chỉ chạy **một bản API** (`api-1`) cho nhẹ máy. `gateway` (nginx) vẫn đứng trước và chia theo `least_conn` khi có thêm bản. Kiểm tra nhanh: `curl localhost:8000/api/health`, `shared_state` phải là `true`; khi có nhiều bản, trường `node` đổi giữa các lần gọi.
 
-`make roll` thay từng bản: WebSocket đang nối vào bản bị thay sẽ tự nối lại sang bản kia. Cuộc họp mà bản bị thay đang nghe sẽ được đóng và soạn biên bản từ phần đã ghi, nên tránh chạy `make roll` khi có người đang họp.
+`make roll` thay API: với một bản, API ngừng vài giây rồi WebSocket tự nối lại; có từ hai bản thì thay lần lượt, không gián đoạn. Cuộc họp mà bản bị thay đang nghe sẽ được đóng và soạn biên bản từ phần đã ghi, nên tránh chạy `make roll` khi có người đang họp.
 
-Thêm một bản API: thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.
+Thêm một bản API (ví dụ `api-2`, cổng 8002): thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.

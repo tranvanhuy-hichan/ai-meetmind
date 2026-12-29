@@ -1,5 +1,7 @@
 # Thiết kế: phòng họp LiveKit và cân bằng tải API
 
+> Mặc định hiện chỉ chạy một bản API cho nhẹ máy. Phần nhiều bản dưới đây áp dụng khi thêm bản; cách thêm ở [Docker và mạng](../deployment.md#cân-bằng-tải).
+
 ## Mục tiêu
 
 1. Thêm **LiveKit** (SFU cloud) làm nền tảng họp thứ ba, chọn được như Google Meet và Zoom, có đủ phụ đề, bản dịch và biên bản.

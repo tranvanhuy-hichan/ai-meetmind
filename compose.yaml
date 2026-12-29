@@ -9,7 +9,7 @@ x-runtime: &runtime
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
 
-# Every API process is the same apart from its name. State they share is in Redis, so any of them can serve anybody.
+# One API process runs by default. State is in Redis, so more can be added (docs/deployment.md, "Cân bằng tải").
 x-api: &api
   <<: *runtime
   image: meetmind/api:local
@@ -73,19 +73,12 @@ services:
       <<: *api-environment
       MEETMIND_NODE_ID: api-1
 
-  api-2:
-    <<: *api
-    environment:
-      <<: *api-environment
-      MEETMIND_NODE_ID: api-2
-
-  # The only way in to the API: spreads connections over the processes above (infra/nginx).
+  # The only way in to the API: spreads connections when there are several API processes (infra/nginx).
   gateway:
     <<: *runtime
     image: nginxinc/nginx-unprivileged:1.29-alpine
     depends_on:
       api-1: {condition: service_healthy}
-      api-2: {condition: service_healthy}
     ports: ["${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
     networks: [runtime]
     volumes:

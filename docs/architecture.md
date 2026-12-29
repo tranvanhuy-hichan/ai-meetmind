@@ -5,7 +5,7 @@ Repo dùng monorepo với ba thành phần triển khai độc lập: API nghi�
 ```mermaid
 flowchart LR
     Web[apps/web] <-->|REST + WebSocket| LB[nginx: least_conn]
-    LB <--> API[apps/api: api-1, api-2]
+    LB <--> API[apps/api: api-1]
     API <-->|sự kiện, presence, lease| Redis[(Redis)]
     Web <-->|WebRTC| SFU[LiveKit Cloud]
     API <-->|nghe micro, cấp vé vào phòng| SFU
@@ -57,8 +57,8 @@ Next.js `app/` chứa route và ghép các feature. `features/meetings` sở h�
 
 ## Các ràng buộc vận hành
 
-- Hai bản API đứng sau nginx, trạng thái chung nằm trong Redis; xem [thiết kế](design/livekit-load-balancer.md). Khi không đặt `MEETMIND_REDIS_URL`, trạng thái nằm trong bộ nhớ và chỉ được chạy một process.
-- Hai bản API nằm trên cùng một máy: chịu được một process hỏng hoặc đang thay, không chịu được cả máy hỏng.
+- API đứng sau nginx, mặc định chạy một bản và có thể thêm bản; trạng thái chung nằm trong Redis; xem [thiết kế](design/livekit-load-balancer.md). Khi không đặt `MEETMIND_REDIS_URL`, trạng thái nằm trong bộ nhớ và chỉ được chạy một process.
+- Với một bản API, khi process hỏng hoặc đang thay thì API ngừng vài giây tới khi khởi động lại.
 - Database vẫn dùng cơ chế tạo/bổ sung bảng hiện có. Việc sắp xếp repo không thay schema hoặc chuyển dữ liệu sang database mới.
 - Attendee là upstream riêng. Các patch được quản lý bằng script idempotent, có kiểm tra vị trí mã nguồn trước khi sửa; không chỉnh vendor làm nguồn chân lý.
 - Chưa kiểm chứng cuộc họp Meet/Zoom đầu cuối trong đợt refactor; test giao thức audio và luồng ứng dụng không thay cho kiểm thử provider thật.
