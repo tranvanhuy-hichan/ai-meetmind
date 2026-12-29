@@ -1,11 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartAudio, useRoomContext, useTrackToggle } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { useCall } from "@/features/livekit/call/CallProvider";
 import { PushToTalk } from "@/features/livekit/components/PushToTalk";
-import { IconLeave, IconMic, IconMicOff, IconScreenShare, IconVideo, IconVideoOff } from "@/components/ui/Icons";
+import { IconClose, IconLeave, IconMore, IconMic, IconMicOff, IconScreenShare, IconVideo, IconVideoOff } from "@/components/ui/Icons";
 
 type Source = Track.Source.Microphone | Track.Source.Camera | Track.Source.ScreenShare;
 
@@ -18,8 +18,19 @@ function canShareScreen(): boolean {
 export function MediaControls({ onError, compact = false }: { onError: (message: string) => void; compact?: boolean }) {
   const room = useRoomContext();
   const { call, setBarSlot } = useCall();
+  // over another tab only the microphone shows, until the rest is asked for
+  const [isOpen, setIsOpen] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    function closeFromOutside(event: PointerEvent) {
+      if (!bar.current?.contains(event.target as Node)) setIsOpen(false);
+    }
+    document.addEventListener("pointerdown", closeFromOutside);
+    return () => document.removeEventListener("pointerdown", closeFromOutside);
+  }, [isOpen]);
   return (
-    <div className="lk-buttons lk-bar" role="toolbar" aria-label="Micro, camera và màn hình">
+    <div ref={bar} className={`lk-buttons lk-bar ${isOpen ? "open" : ""}`} role="toolbar" aria-label="Micro, camera và màn hình">
       {call?.pushToTalk ? (
         <PushToTalk compact={compact} onError={onError} />
       ) : (
@@ -35,6 +46,11 @@ export function MediaControls({ onError, compact = false }: { onError: (message:
         <IconLeave size={20} />
       </button>
       {!compact && <span className="lk-host" ref={setBarSlot} />}
+      {!compact && (
+        <button type="button" className="lk-button lk-more" aria-expanded={isOpen} aria-label={isOpen ? "Thu gọn" : "Thêm nút"} title={isOpen ? "Thu gọn" : "Thêm nút"} onClick={() => setIsOpen(!isOpen)}>
+          {isOpen ? <IconClose size={18} /> : <IconMore size={20} />}
+        </button>
+      )}
       <StartAudio className="btn sm" label="Bật âm thanh" />
     </div>
   );
@@ -54,6 +70,7 @@ function Toggle({ source, name, on, off, onError }: ToggleProps) {
   // a muted microphone is something to notice; a screen that is not shared is normal
   let look = enabled ? "" : "off";
   if (isScreen) look = enabled ? "active" : "";
+  if (source === Track.Source.Microphone) look = `lk-mic ${look}`;
 
   async function change() {
     try {

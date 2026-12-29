@@ -88,7 +88,7 @@ function Composer({ onSend }: { onSend: Props["onSend"] }) {
         rows={1}
         maxLength={MAX_LENGTH}
         aria-label="Tin nhắn"
-        placeholder="Nhắn cho mọi người"
+        placeholder="Nhắn tin"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}

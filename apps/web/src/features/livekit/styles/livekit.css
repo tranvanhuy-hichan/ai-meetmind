@@ -79,19 +79,49 @@
   .lk-bar .lk-host > :first-child { margin-left: 4px; }
 }
 
-/* another tab is open: only the buttons of the call are left, in a strip under it */
-.video-pane.docked { order: 1; flex: 0 0 auto; }
+/* another tab is open: the call shrinks to its microphone in the corner, the rest behind "⋯".
+   The pane has no height, so it covers nothing and the buttons hang from the bottom edge of the content. */
+.lk-button.lk-more { display: none; }
+.stage > .video-pane.docked { position: absolute; z-index: 35; left: 0; right: 0; bottom: 0; background: none; }
 .video-pane.docked :is(.call-slot, .call-docked, .lk-stage) { flex: 0 0 auto; }
 .video-pane.docked :is(.lk-grid, .lk-focus) { display: none; }
-.video-pane.docked .lk-bar { position: static; align-self: center; margin: 8px; transform: none; box-shadow: none; opacity: 1; }
-.video-pane.docked .lk-message { position: static; margin: 8px; }
-.has-dock .live-captions { bottom: 76px; }
+.video-pane.docked .lk-bar { left: auto; right: 12px; bottom: 8px; transform: none; opacity: 1; }
+.video-pane.docked .lk-more { display: grid; }
+.video-pane.docked .lk-bar:not(.open) > :not(.ptt, .lk-mic, .lk-more, .btn) { display: none; }
+.video-pane.docked .lk-bar:not(.open) .ptt { min-width: 40px; width: 40px; padding: 0; }
+.video-pane.docked .lk-bar:not(.open) .ptt span { display: none; }
+.video-pane.docked .lk-message { top: auto; bottom: 74px; }
+.has-dock .live-captions { bottom: 12px; left: 128px; right: 128px; }
+.stage.has-dock:has(.lk-bar.open) .live-captions { bottom: 72px; left: 16px; right: 16px; }
+/* what is under the buttons can be scrolled up past them */
+.stage.has-dock :is(.viewer-scroll, .minutes-body, .poll-stage, .recording-stage) { padding-bottom: 70px; scroll-padding-bottom: 70px; }
 @media (max-width: 900px) {
-  /* a phone showing chat, polls or people: the same strip, below that pane */
-  .room-body > .stage.stage-away { order: 1; flex: 0 0 auto; }
+  /* a phone showing chat, polls or people: the same corner buttons, over that pane */
+  .room-body { position: relative; }
+  .room-body > .stage.stage-away { position: absolute; z-index: 35; left: 0; right: 0; bottom: 0; overflow: visible; background: none; }
   .stage.stage-away > :not(.video-pane) { display: none; }
-  .stage-away .video-pane { flex: 0 0 auto; }
+  .stage-away .video-pane { flex: 0 0 auto; background: none; }
   .stage-away .video-pane :is(.call-slot, .call-docked, .lk-stage) { flex: 0 0 auto; }
   .stage-away .video-pane :is(.lk-grid, .lk-focus) { display: none; }
-  .stage-away .video-pane .lk-bar { position: static; align-self: center; margin: 8px; transform: none; box-shadow: none; opacity: 1; }
+  .stage-away .video-pane .lk-bar { left: auto; right: 12px; bottom: 8px; transform: none; opacity: 1; }
+  .stage-away .video-pane .lk-more { display: grid; }
+  .stage-away .video-pane .lk-bar:not(.open) > :not(.ptt, .lk-mic, .lk-more, .btn) { display: none; }
+  .stage-away .video-pane .lk-bar:not(.open) .ptt { min-width: 40px; width: 40px; padding: 0; }
+  .stage-away .video-pane .lk-bar:not(.open) .ptt span { display: none; }
+  .stage-away .video-pane .lk-message { top: auto; bottom: 74px; }
+  /* no room for the whole label beside five buttons */
+  .video-pane.docked .lk-bar .ptt { min-width: 40px; width: 40px; padding: 0; }
+  .video-pane.docked .lk-bar .ptt span, .stage-away .lk-bar .ptt span { display: none; }
+  .stage-away .lk-bar .ptt { min-width: 40px; width: 40px; padding: 0; }
+  .has-dock .live-captions, .stage.has-dock:has(.lk-bar.open) .live-captions { bottom: 72px; left: 8px; right: 8px; }
+  .room-body:has(> .stage-away) .side-pane :is(.transcript, .pp, .poll-list) { padding-bottom: 70px; scroll-padding-bottom: 70px; }
+  /* the box to type in makes way sideways, so no strip of the screen is lost */
+  .room-body:has(> .stage-away) .side-pane .chat-composer { padding-right: 126px; }
+}
+
+/* the key that does the same, shown where there is a keyboard */
+.ptt kbd { display: none; padding: 1px 7px; border: 1px solid currentColor; border-radius: 6px; font: 600 11px/1.5 var(--font); opacity: 0.7; white-space: nowrap; }
+@media (hover: hover) and (min-width: 901px) {
+  .ptt kbd { display: inline-block; }
+  .video-pane.docked .lk-bar:not(.open) kbd { display: none; }
 }

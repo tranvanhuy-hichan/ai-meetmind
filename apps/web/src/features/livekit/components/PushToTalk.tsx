@@ -5,7 +5,8 @@ import { useConnectionState, useLocalParticipant } from "@livekit/components-rea
 import { ConnectionState, Track } from "livekit-client";
 import { IconMic, IconMicOff } from "@/components/ui/Icons";
 
-const OTHER_CONTROLS = "input, textarea, select, button:not(.ptt), a, [contenteditable]";
+// the space bar is a letter there; everywhere else, a focused button included, it means "talk"
+const TYPING_PLACES = "input, textarea, select, [contenteditable]";
 
 interface Props {
   compact: boolean;
@@ -61,8 +62,8 @@ export function PushToTalk({ compact, onError }: Props) {
   useEffect(() => {
     if (compact || !isReady) return;
     function onKey(event: KeyboardEvent) {
-      if (event.code !== "Space" || (event.target as HTMLElement).closest?.(OTHER_CONTROLS)) return;
-      event.preventDefault();
+      if (event.code !== "Space" || (event.target as HTMLElement).closest?.(TYPING_PLACES)) return;
+      event.preventDefault(); // or the focused button would be clicked as well
       change(event.type === "keydown");
     }
     window.addEventListener("keydown", onKey);
@@ -92,6 +93,7 @@ export function PushToTalk({ compact, onError }: Props) {
     >
       {isHeld ? <IconMic size={20} /> : <IconMicOff size={20} />}
       {!compact && <span>{isHeld ? "Đang nói" : "Giữ để nói"}</span>}
+      {!compact && <kbd>Phím cách</kbd>}
     </button>
   );
 }
