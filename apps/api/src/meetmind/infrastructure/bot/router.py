@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import AsyncIterator
+from typing import AsyncIterator, Awaitable, Callable
 
 from meetmind.domain.models import MeetingEvent, Segment
 from meetmind.domain.platforms import MEET, detect_platform
@@ -35,10 +35,10 @@ class PlatformBotRouter:
     async def get_recording(self, meeting_id: str) -> str | None:
         return await self._by_meeting[meeting_id].get_recording(meeting_id)
 
-    async def release_orphans(self) -> int:
+    async def release_orphans(self, is_active: Callable[[str], Awaitable[bool]]) -> int:
         released = 0
         for bot in {id(b): b for b in self._bots.values()}.values():
             release = getattr(bot, "release_orphans", None)
             if release:
-                released += await release()
+                released += await release(is_active)
         return released

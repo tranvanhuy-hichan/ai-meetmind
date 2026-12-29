@@ -116,6 +116,18 @@ Vào https://zoom.us/profile/setting, mục **In Meeting (Basic)**:
 - **Screen sharing → Who can share? → All Participants** (xem mục 7 về chia sẻ màn hình).
 - Bot cần quyền nhận audio của cuộc họp để phiên âm bằng Whisper.
 
+### 4.9 LiveKit (họp ngay trong MeetMind)
+
+Tạo dự án ở cloud.livekit.io, vào **Settings → Keys**, tạo khóa rồi điền vào `.env`:
+
+```bash
+LIVEKIT_URL=wss://<du-an>.livekit.cloud
+LIVEKIT_API_KEY=...
+LIVEKIT_API_SECRET=...
+```
+
+Rồi `make start`. `curl localhost:8000/api/config` phải có `"livekit":true`, và hộp thoại tạo phiên có thêm lựa chọn LiveKit. Phòng tên `meetmind-<mã phiên>`, trình duyệt chỉ nhận vé có hạn cho đúng phòng đó, không bao giờ nhận secret. Dùng chung dự án LiveKit với ứng dụng khác thì dùng chung hạn mức, và webhook của dự án cũng nhận sự kiện của các phòng này.
+
 ## 5. Tên miền công khai bằng Cloudflare Tunnel
 
 Cần khi dùng Zoom (callback phải `https://`). Tunnel nối một hostname công khai về `localhost` của máy, không cần mở cổng router.

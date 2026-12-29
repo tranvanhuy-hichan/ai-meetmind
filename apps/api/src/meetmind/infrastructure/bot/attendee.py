@@ -21,7 +21,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, AsyncIterator, Callable
+from typing import Any, AsyncIterator, Awaitable, Callable
 from urllib.parse import quote
 
 import httpx
@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 _JOINED = {"joined_not_recording", "joined_recording", "joined_recording_paused"}
 _GONE = {"ended", "post_processing", "leaving", "data_deleted"}
 _ACTIVE = ("joining", "waiting_room", "joined_not_recording", "joined_recording", "joined_recording_paused")
+_MEETING_KEY = "meetmind_meeting_id"  # bot metadata: which of our meetings the bot serves
 _OVERLAP = timedelta(seconds=2)  # re-read a little before the last poll so no update falls into a gap
 
 
@@ -118,7 +119,12 @@ class AttendeeBot:
                         raise ValueError("Unexpected Whisper service")
                 except Exception as exc:
                     raise RuntimeError("Whisper chưa sẵn sàng. Chạy make whisper-start hoặc make whisper-local trước.") from exc
-        body: dict[str, Any] = {**self._options, "meeting_url": meet_url, "bot_name": self._bot_name}
+        body: dict[str, Any] = {
+            **self._options,
+            "meeting_url": meet_url,
+            "bot_name": self._bot_name,
+            "metadata": {_MEETING_KEY: meeting_id},
+        }
         if self._transcription:
             body["transcription_settings"] = self._transcription
         session = None
@@ -163,14 +169,15 @@ class AttendeeBot:
     def events(self, meeting_id: str) -> AsyncIterator[MeetingEvent]:
         return self._drain(self._runs[meeting_id].events)
 
-    async def release_orphans(self) -> int:
-        """Make every bot that is still in a meeting leave. Called after a restart: the process that was listening to
-        those bots is gone, so they would only sit in the room (and keep a Chrome running) for nothing."""
+    async def release_orphans(self, is_active: Callable[[str], Awaitable[bool]]) -> int:
+        """Make bots leave whose meeting no API process is listening to any more: they would only sit in the room
+        (and keep a Chrome running) for nothing. `is_active` tells whether a meeting still has a listener."""
         mine = {run.bot_id for run in self._runs.values()}
         data = await self._get("/api/v1/bots", [("states", state) for state in _ACTIVE])
         released = 0
         for bot in data.get("results", []) if isinstance(data, dict) else []:
-            if bot.get("id") in mine:
+            meeting_id = (bot.get("metadata") or {}).get(_MEETING_KEY)
+            if bot.get("id") in mine or (meeting_id and await is_active(meeting_id)):
                 continue
             try:
                 (await self._client.post(f"/api/v1/bots/{bot['id']}/leave")).raise_for_status()

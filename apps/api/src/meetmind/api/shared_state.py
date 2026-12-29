@@ -1,0 +1,53 @@
+"""Chooses where the state shared by API processes lives: Redis when it is configured, this process otherwise."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from redis.asyncio import Redis
+
+from meetmind.api.settings import Settings
+from meetmind.application.ports import EventBus, MeetingLeases, PresenceStore, PresenterStore
+from meetmind.infrastructure.bus.memory import MemoryBus
+from meetmind.infrastructure.bus.redis import RedisBus
+from meetmind.infrastructure.state.memory import MemoryMeetingLeases, MemoryPresenceStore, MemoryPresenterStore
+from meetmind.infrastructure.state.redis import RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
+
+
+@dataclass
+class SharedState:
+    bus: EventBus
+    presence: PresenceStore
+    presenters: PresenterStore
+    leases: MeetingLeases
+    redis: Redis | None = None
+
+    async def open(self) -> None:
+        if isinstance(self.bus, RedisBus):
+            await self.bus.start()
+
+    async def close(self) -> None:
+        if isinstance(self.bus, RedisBus):
+            await self.bus.close()
+        if self.redis is not None:
+            await self.redis.aclose()
+
+    async def is_healthy(self) -> bool:
+        if self.redis is None:
+            return True
+        try:
+            return bool(await self.redis.ping())
+        except Exception:
+            return False
+
+
+def build_shared_state(settings: Settings) -> SharedState:
+    if not settings.redis_url:
+        return SharedState(MemoryBus(), MemoryPresenceStore(), MemoryPresenterStore(), MemoryMeetingLeases())
+    redis = Redis.from_url(settings.redis_url, decode_responses=True, health_check_interval=30)
+    return SharedState(
+        bus=RedisBus(redis),
+        presence=RedisPresenceStore(redis),
+        presenters=RedisPresenterStore(redis),
+        leases=RedisMeetingLeases(redis, settings.node_id),
+        redis=redis,
+    )

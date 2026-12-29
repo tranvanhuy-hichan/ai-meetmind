@@ -7,6 +7,8 @@
 | `meetmind/api:local` | `infra/docker/api.Dockerfile` | API + dependencies khóa trong uv.lock + LibreOffice |
 | `meetmind/web:local` | `infra/docker/web.Dockerfile` | Next.js standalone + static/public; không mang source hoặc dev node_modules |
 | `meetmind/transcription:local` | `infra/docker/transcription.Dockerfile` | service phiên âm + speech engine; không cài API nghiệp vụ |
+| `nginxinc/nginx-unprivileged` | có sẵn | `gateway`: cân bằng tải trước API, cấu hình ở `infra/nginx` |
+| `redis` | có sẵn | trạng thái chung của các bản API, không ghi xuống đĩa |
 | `meetmind/attendee:local` | Dockerfile upstream đã ghim | một image chung cho ba process Attendee |
 
 Python image dùng wheel không editable và venv cùng đường dẫn `/app/.venv` ở build/runtime để giữ đúng shebang. Build context ở root; `.dockerignore` loại secrets, vendor checkout, dữ liệu, venv và node_modules. Runtime dùng user không đặc quyền, healthcheck, graceful stop và log rotation. Web/phiên âm dùng root filesystem chỉ đọc với tmpfs riêng.
@@ -30,7 +32,7 @@ make up
 docker compose --env-file .env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
 ```
 
-Overlay host chỉ đưa API (và tunnel nếu bật) lên host network. Web và transcription vẫn chạy bridge. Transcription publish cổng 8178 trên host để worker ở project Attendee truy cập bằng `host.docker.internal`; token bắt buộc cho phiên âm và từng audio socket.
+Overlay host chỉ đưa gateway, hai bản API (và tunnel nếu bật) lên host network: gateway ở cổng 8000, `api-1` ở `127.0.0.1:8001`, `api-2` ở `127.0.0.1:8002`, Redis ở `127.0.0.1:6380`. Web và transcription vẫn chạy bridge. Transcription publish cổng 8178 trên host để worker ở project Attendee truy cập bằng `host.docker.internal`; token bắt buộc cho phiên âm và từng audio socket.
 
 ## Cấu hình và profile
 
@@ -58,10 +60,17 @@ make check
 make logs
 make ps
 make status
-make restart
+make restart   # như make roll
+make roll      # thay lần lượt từng bản API, web vẫn gọi được
 make down
 ```
 
-Đổi biến môi trường thì cần tạo lại container; `make restart` thực hiện việc đó cho API. Cấu hình tunnel hiện tại trên máy trỏ về `localhost:8000` nên dùng host overlay; bridge mode cần sửa origin tunnel thành địa chỉ mà container tunnel thấy, chẳng hạn `http://api:8000`.
+Đổi biến môi trường thì cần tạo lại container; `make restart` thực hiện việc đó cho API. Cấu hình tunnel hiện tại trên máy trỏ về `localhost:8000` nên dùng host overlay; bridge mode cần sửa origin tunnel thành địa chỉ mà container tunnel thấy, chẳng hạn `http://gateway:8000`.
 
-Kiến trúc ứng dụng hiện dùng event bus/presence trong process. Chạy một API worker; chưa nhân bản API cho đến khi thay bus và state bằng hạ tầng dùng chung.
+## Cân bằng tải
+
+`gateway` (nginx) chia yêu cầu và WebSocket cho `api-1`, `api-2` theo `least_conn`. Kiểm tra nhanh: gọi vài lần `curl localhost:8000/api/health`, trường `node` phải đổi giữa hai bản và `shared_state` phải là `true`.
+
+`make roll` thay từng bản: WebSocket đang nối vào bản bị thay sẽ tự nối lại sang bản kia. Cuộc họp mà bản bị thay đang nghe sẽ được đóng và soạn biên bản từ phần đã ghi, nên tránh chạy `make roll` khi có người đang họp.
+
+Thêm một bản API: thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.

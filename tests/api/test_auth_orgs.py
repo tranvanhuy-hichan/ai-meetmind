@@ -125,6 +125,13 @@ def test_meeting_invitation_by_email(client, make_user, make_org, outbox):
     assert client.post(f"/api/meetings/{mid}/invitations", json={"emails": ["nonsense"]}, headers=host.headers).status_code == 400
 
 
+def test_meeting_title_has_a_limit(client, make_user, make_org):
+    host = make_user("host@example.com", "Chủ trì")
+    body = {"org_id": make_org(host), "title": "a" * 200}
+    assert client.post("/api/meetings", json=body, headers=host.headers).status_code == 200
+    assert client.post("/api/meetings", json={**body, "title": "a" * 201}, headers=host.headers).status_code == 400
+
+
 def test_organization_basics_and_rename(client, make_user, make_org):
     owner = make_user("owner@example.com", "Chủ")
     member = make_user("member@example.com", "Thường")

@@ -150,6 +150,9 @@ def _to(cls: type[T], row: Any, **extra: Any) -> T:
     return cls(**values)
 
 
+_SCHEMA_LOCK = 7_304_991  # any number that nothing else in this database uses
+
+
 def _add_missing_columns(conn) -> None:
     """`create_all` leaves existing tables alone, so a column added later is added here for databases made before it."""
     have = {c["name"] for c in inspect(conn).get_columns("meetings")}
@@ -168,8 +171,16 @@ class SqlRepository:
         self._engine = create_async_engine(url)
         self._session: async_sessionmaker[AsyncSession] = async_sessionmaker(self._engine, expire_on_commit=False)
 
+    @property
+    def session(self) -> async_sessionmaker[AsyncSession]:
+        """For the stores that keep their tables in this database too."""
+        return self._session
+
     async def create_schema(self) -> None:
         async with self._engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                # several API processes start together; the second waits and then finds everything in place
+                await conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK})
             await conn.run_sync(Base.metadata.create_all)
             await conn.run_sync(_add_missing_columns)
 

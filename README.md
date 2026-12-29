@@ -1,6 +1,6 @@
 # MeetMind
 
-Ứng dụng hỗ trợ họp Google Meet/Zoom: phụ đề và dịch trực tiếp, tài liệu đồng bộ, quản lý thành viên và biên bản sau họp.
+Ứng dụng hỗ trợ họp qua Google Meet, Zoom hoặc LiveKit (ngay trong trang): phụ đề và dịch trực tiếp, tài liệu đồng bộ, quản lý thành viên và biên bản sau họp.
 
 Audio theo người nói từ Attendee được gửi tới dịch vụ phiên âm riêng. Whisper `base` tạo chữ tạm khi đang nói, `small` sửa bản cuối. Phụ đề hiện trên vùng Zoom/tài liệu và trong khung transcript, có nút **CC**.
 
@@ -27,7 +27,7 @@ make up                     # chế độ host cho máy Linux đang dùng dịch
 
 Mở http://localhost:3000. Chạy trực tiếp: `make api-local`, `make web-local`, `make whisper-local` ở các terminal riêng. Không chạy Whisper trực tiếp và container phiên âm cùng cổng 8178.
 
-Hướng dẫn: [cài đặt](docs/getting-started.md), [Docker và mạng](docs/deployment.md), [Google/Zoom](docs/providers.md), [Whisper realtime](docs/whisper.md).
+Hướng dẫn: [cài đặt](docs/getting-started.md), [Docker và mạng](docs/deployment.md), [Google/Zoom/LiveKit](docs/providers.md), [cân bằng tải](docs/design/livekit-load-balancer.md), [Whisper realtime](docs/whisper.md).
 
 ## Cấu trúc
 

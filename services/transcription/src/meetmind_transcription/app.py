@@ -28,6 +28,10 @@ from .realtime import RealtimeSession
 
 log = logging.getLogger(__name__)
 
+# A draft is replaced a moment later, so it is never retried; a final sentence gets one second chance.
+DRAFT_TEMPERATURES = (0.0,)
+FINAL_TEMPERATURES = (0.0, 0.4)
+
 
 class WhisperSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="WHISPER_", env_file=(".env", "config/env/transcription.env"), extra="ignore")
@@ -37,11 +41,16 @@ class WhisperSettings(BaseSettings):
     realtime_model: str = "base"  # fast drafts; the main model above corrects the final sentence
     device: str = "cpu"
     compute_type: str = "int8"
+    languages: str = "vi,en"  # what people may speak, the expected one first; empty = any language
     beam_size: int = Field(default=1, ge=1, le=10)
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     max_pending: int = Field(default=8, ge=1, le=64)
     partial_interval: float = Field(default=.35, ge=.15, le=2)
     silence_seconds: float = Field(default=.6, ge=.2, le=2)
+
+    @property
+    def language_list(self) -> list[str]:
+        return [language.strip() for language in self.languages.split(",") if language.strip()]
 
 
 class SessionRequest(BaseModel):
@@ -54,11 +63,12 @@ def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine
         raise ValueError("WHISPER_API_KEY is required; run make whisper-setup")
     engine = asr or FasterWhisperEngine(
         settings.model, settings.device, settings.compute_type, settings.beam_size,
-        condition_on_previous_text=False,
+        condition_on_previous_text=False, languages=settings.language_list, temperatures=FINAL_TEMPERATURES,
     )
     partial_engine = (engine if asr is not None or settings.realtime_model == settings.model else
                       FasterWhisperEngine(settings.realtime_model, settings.device, settings.compute_type,
-                                       settings.beam_size, condition_on_previous_text=False))
+                                       settings.beam_size, condition_on_previous_text=False,
+                                       languages=settings.language_list, temperatures=DRAFT_TEMPERATURES))
     pending = 0
     inference_lock = asyncio.Lock()
     sessions: dict[str, RealtimeSession] = {}

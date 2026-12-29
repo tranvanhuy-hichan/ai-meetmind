@@ -64,6 +64,13 @@ def test_full_session(client, make_user, make_org):
     statuses = [e["status"] for e in events if e["type"] == "status"]
     assert statuses == ["bot_joining", "live", "ended", "processing", "ready"]
 
+    # a finished meeting takes nobody new, but whoever was in it can still open it
+    code, late = {"invite_code": meeting["invite_code"]}, make_user("late@example.com", "Đến muộn")
+    assert client.post(f"/api/meetings/{mid}/invitations", json={"emails": ["late@example.com"]}, headers=host.headers).status_code == 400
+    assert client.post("/api/meetings/join", json=code, headers=late.headers).status_code == 400
+    assert client.get(f"/api/meetings/{mid}", headers=late.headers).status_code == 403
+    assert client.post("/api/meetings/join", json=code, headers=member.headers).status_code == 200
+
     transcript = client.get(f"/api/meetings/{mid}/transcript?lang=en", headers=member.headers).json()
     assert len(transcript["segments"]) == 12
     vi_lines = [s for s in transcript["segments"] if s["lang"] == "vi"]

@@ -4,7 +4,7 @@ import asyncio
 from collections import defaultdict
 
 
-class _Subscription:
+class MemorySubscription:
     def __init__(self, bus: "MemoryBus", topic: str):
         self._bus = bus
         self._topic = topic
@@ -18,16 +18,16 @@ class _Subscription:
 
 
 class MemoryBus:
-    """In-process pub/sub. Enough for a single API process; swap for Redis to run several."""
+    """In-process pub/sub. Enough for a single API process; `RedisBus` connects several."""
 
     def __init__(self) -> None:
-        self._subs: dict[str, set[_Subscription]] = defaultdict(set)
+        self._subs: dict[str, set[MemorySubscription]] = defaultdict(set)
 
     async def publish(self, topic: str, payload: dict) -> None:
         for sub in list(self._subs[topic]):
             sub.queue.put_nowait(payload)
 
-    def subscribe(self, topic: str) -> _Subscription:
-        sub = _Subscription(self, topic)
+    def subscribe(self, topic: str) -> MemorySubscription:
+        sub = MemorySubscription(self, topic)
         self._subs[topic].add(sub)
         return sub

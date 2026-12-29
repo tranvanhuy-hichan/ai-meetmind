@@ -15,6 +15,10 @@ class MeetingStatus(str, Enum):
     READY = "ready"
     BOT_FAILED = "bot_failed"
 
+    @property
+    def is_over(self) -> bool:
+        return self in (MeetingStatus.ENDED, MeetingStatus.PROCESSING, MeetingStatus.READY)
+
 
 class Role(str, Enum):
     HOST = "host"
@@ -208,3 +212,48 @@ class VerifiedIdentity:
 
     email: str
     name: str = ""
+
+
+@dataclass
+class Connection:
+    """One open browser tab in a meeting."""
+
+    conn_id: str
+    meeting_id: str
+    user_id: str
+    name: str
+    lang: str | None = None  # None = show original, no translation
+
+
+@dataclass
+class PresenterState:
+    user_id: str
+    name: str
+    position: dict | None = None
+    seq: int = 0
+
+
+@dataclass
+class ChatMessage:
+    id: str
+    meeting_id: str
+    user_id: str
+    name: str
+    text: str
+    created_at: datetime
+
+
+@dataclass
+class Poll:
+    """A question put to everybody in a meeting. Only totals leave the server, never who chose what."""
+
+    id: str
+    meeting_id: str
+    question: str
+    options: list[str]
+    is_multiple: bool
+    created_at: datetime
+    closed_at: datetime | None = None
+    revision: int = 0  # grows with every change, so that a late event never replaces a newer result
+    votes: list[int] = field(default_factory=list)  # one total per option
+    voter_count: int = 0

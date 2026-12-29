@@ -9,55 +9,112 @@ x-runtime: &runtime
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
 
+# Every API process is the same apart from its name. State they share is in Redis, so any of them can serve anybody.
+x-api: &api
+  <<: *runtime
+  image: meetmind/api:local
+  build:
+    context: .
+    dockerfile: infra/docker/api.Dockerfile
+    args: {APP_UID: "${APP_UID:-1000}", APP_GID: "${APP_GID:-1000}"}
+  extra_hosts: [host.docker.internal:host-gateway]
+  networks: [runtime]
+  depends_on:
+    redis: {condition: service_healthy}
+    transcription: {condition: service_healthy, required: false}
+  environment: &api-environment
+    MEETMIND_JWT_SECRET: ${MEETMIND_JWT_SECRET:?Run make setup}
+    MEETMIND_APP_URL: ${MEETMIND_APP_URL:-http://localhost:3000}
+    MEETMIND_CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000"]}
+    MEETMIND_DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL:?Set DATABASE_URL}}
+    MEETMIND_DATA_DIR: /data
+    MEETMIND_CONFIG_PATH: /config/api.yaml
+    MEETMIND_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    MEETMIND_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    MEETMIND_ZOOM_CLIENT_ID: ${ZOOM_CLIENT_ID:-}
+    MEETMIND_ZOOM_CLIENT_SECRET: ${ZOOM_CLIENT_SECRET:-}
+    MEETMIND_ZOOM_REDIRECT_URI: ${ZOOM_REDIRECT_URI:-}
+    MEETMIND_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    MEETMIND_GOOGLE_ALLOWED_DOMAINS: ${GOOGLE_ALLOWED_DOMAINS:-[]}
+    MEETMIND_EMAIL_CODE: ${EMAIL_CODE:-auto}
+    MEETMIND_LIVEKIT_URL: ${LIVEKIT_URL:-}
+    MEETMIND_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+    MEETMIND_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+    MEETMIND_REDIS_URL: redis://:${REDIS_PASSWORD:?Run make setup}@redis:6379/0
+    BOT_ADAPTER: ${BOT_ADAPTER:-fake}
+    ATTENDEE_URL: http://attendee:8000
+    ATTENDEE_API_KEY: ${ATTENDEE_API_KEY:-}
+    WHISPER_HEALTH_URL: http://transcription:8178/health
+    WHISPER_WS_BASE_URL: ws://transcription:8178
+    WHISPER_API_KEY: ${WHISPER_API_KEY:-}
+    LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    MINIO_ENDPOINT: ${DOCKER_MINIO_ENDPOINT:-${MINIO_ENDPOINT:-host.docker.internal:9000}}
+    MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY}
+    MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
+    MINIO_BUCKET: ${MINIO_BUCKET:-meetmind}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  volumes:
+    - api-data:/data
+    - ./config/api/runtime.yaml:/config/api.yaml:ro
+  read_only: true
+  tmpfs:
+    - "/tmp:size=512m,mode=1777"
+  stop_grace_period: 30s
+
 services:
-  api:
-    <<: *runtime
-    image: meetmind/api:local
-    build:
-      context: .
-      dockerfile: infra/docker/api.Dockerfile
-      args: {APP_UID: "${APP_UID:-1000}", APP_GID: "${APP_GID:-1000}"}
-    ports: ["${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
-    extra_hosts: [host.docker.internal:host-gateway]
-    networks: [runtime]
-    depends_on:
-      transcription: {condition: service_healthy, required: false}
+  api-1:
+    <<: *api
     environment:
-      MEETMIND_JWT_SECRET: ${MEETMIND_JWT_SECRET:?Run make setup}
-      MEETMIND_APP_URL: ${MEETMIND_APP_URL:-http://localhost:3000}
-      MEETMIND_CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000"]}
-      MEETMIND_DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL:?Set DATABASE_URL}}
-      MEETMIND_DATA_DIR: /data
-      MEETMIND_CONFIG_PATH: /config/api.yaml
-      MEETMIND_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      MEETMIND_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      MEETMIND_ZOOM_CLIENT_ID: ${ZOOM_CLIENT_ID:-}
-      MEETMIND_ZOOM_CLIENT_SECRET: ${ZOOM_CLIENT_SECRET:-}
-      MEETMIND_ZOOM_REDIRECT_URI: ${ZOOM_REDIRECT_URI:-}
-      MEETMIND_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
-      MEETMIND_GOOGLE_ALLOWED_DOMAINS: ${GOOGLE_ALLOWED_DOMAINS:-[]}
-      MEETMIND_EMAIL_CODE: ${EMAIL_CODE:-auto}
-      BOT_ADAPTER: ${BOT_ADAPTER:-fake}
-      ATTENDEE_URL: http://attendee:8000
-      ATTENDEE_API_KEY: ${ATTENDEE_API_KEY:-}
-      WHISPER_HEALTH_URL: http://transcription:8178/health
-      WHISPER_WS_BASE_URL: ws://transcription:8178
-      WHISPER_API_KEY: ${WHISPER_API_KEY:-}
-      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
-      MINIO_ENDPOINT: ${DOCKER_MINIO_ENDPOINT:-${MINIO_ENDPOINT:-host.docker.internal:9000}}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
-      MINIO_BUCKET: ${MINIO_BUCKET:-meetmind}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      <<: *api-environment
+      MEETMIND_NODE_ID: api-1
+
+  api-2:
+    <<: *api
+    environment:
+      <<: *api-environment
+      MEETMIND_NODE_ID: api-2
+
+  # The only way in to the API: spreads connections over the processes above (infra/nginx).
+  gateway:
+    <<: *runtime
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    depends_on:
+      api-1: {condition: service_healthy}
+      api-2: {condition: service_healthy}
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
+    networks: [runtime]
     volumes:
-      - api-data:/data
-      - ./config/api/runtime.yaml:/config/api.yaml:ro
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/bridge:/etc/nginx/deployment:ro
     read_only: true
     tmpfs:
-      - "/tmp:size=512m,mode=1777"
-    stop_grace_period: 30s
+      - "/tmp:size=128m,mode=1777"
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8000/gateway/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # Events, presence and leases shared by the API processes. Nothing here has to survive a restart.
+  redis:
+    <<: *runtime
+    image: redis:7-alpine
+    user: redis
+    command: [sh, -c, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run make setup}
+    networks: [runtime]
+    read_only: true
+    tmpfs:
+      - "/data:size=16m,mode=1777"
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   web:
     <<: *runtime
@@ -69,7 +126,7 @@ services:
       args:
         NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8000}
     depends_on:
-      api: {condition: service_healthy}
+      gateway: {condition: service_healthy}
     ports: ["${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:3000"]
     networks: [runtime]
     read_only: true
@@ -90,6 +147,7 @@ services:
       WHISPER_API_KEY: ${WHISPER_API_KEY:-}
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
       WHISPER_REALTIME_MODEL: ${WHISPER_REALTIME_MODEL:-base}
+      WHISPER_LANGUAGES: ${WHISPER_LANGUAGES-vi,en}
       WHISPER_PARTIAL_INTERVAL: ${WHISPER_PARTIAL_INTERVAL:-0.35}
       WHISPER_SILENCE_SECONDS: ${WHISPER_SILENCE_SECONDS:-0.6}
       WHISPER_DEVICE: cpu

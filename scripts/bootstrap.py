@@ -8,6 +8,20 @@ from migrate_legacy import migrate
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def ensure_redis_password(env: Path) -> None:
+    """Installations made before Redis was added have no password yet."""
+    lines = env.read_text().splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith('REDIS_PASSWORD='):
+            if line == 'REDIS_PASSWORD=':
+                lines[index] += secrets.token_hex(24)
+                break
+            return
+    else:
+        lines.append('REDIS_PASSWORD=' + secrets.token_hex(24))
+    env.write_text('\n'.join(lines) + '\n')
+
+
 def main() -> None:
     migrate(apply=True)
     env = ROOT / '.env'
@@ -17,6 +31,7 @@ def main() -> None:
                                     'MEETMIND_JWT_SECRET=' + secrets.token_hex(32))
         env.write_text(template)
         env.chmod(0o600)
+    ensure_redis_password(env)
     target = ROOT / 'config/api/runtime.yaml'
     if not target.exists():
         shutil.copyfile(ROOT / 'config/api/docker.yaml', target)

@@ -98,8 +98,8 @@ async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Co
         "me": {"user_id": user.id, "name": user.name, "role": actor.role.value, "display_lang": mine.display_lang if mine else None},
         "participants": [participant_view(p) for p in participants],
         "documents": [document_view(d) for d in await c.repo.list_documents(meeting_id)],
-        "presenter": c.presenter.state(meeting_id),
-        "online": c.presence.online(meeting_id),
+        "presenter": await c.presenter.state(meeting_id),
+        "online": await c.presence.online(meeting_id),
         "has_minutes": await c.minutes.get(meeting_id) is not None,
     }
 
@@ -192,4 +192,5 @@ async def public_config(c: Container = Depends(get_container)) -> dict:
         "email_code": c.auth.email_code_enabled,
         "meet_rooms": c.meet_rooms is not None,
         "zoom_rooms": c.zoom_rooms is not None,
+        "livekit": c.video_rooms is not None,
     }

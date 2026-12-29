@@ -47,7 +47,7 @@ bot:
   whisper_health_url: ${WHISPER_HEALTH_URL:-http://localhost:8178/health}
   whisper_api_key: ${WHISPER_API_KEY:-}
   whisper_ws_base_url: ${WHISPER_WS_BASE_URL:-ws://host.docker.internal:8178}
-  # whisper_language: vi  # bỏ trống: tự nhận diện; vi: cố định tiếng Việt
+  # whisper_language: vi  # bỏ trống: chọn trong WHISPER_LANGUAGES; vi: cố định tiếng Việt
 ```
 
 Giữ các phần `llm`, `storage`, `translator` hiện có. `whisper_ws_base_url` là địa chỉ nhìn từ **container Attendee**. `whisper_health_url` là địa chỉ nhìn từ backend. Token chung được `make whisper-setup` tạo và đồng bộ vào `.env`, `config/env/api.env`; từng socket audio dùng token riêng cho phiên, không đưa token chung vào URL.
@@ -62,6 +62,7 @@ Attendee được patch để gửi tên người nói, nhận WebSocket nội b
 | `WHISPER_MODEL` | `small` | Model sửa bản cuối và phiên âm file |
 | `WHISPER_DEVICE` | `cpu` | Thiết bị khi chạy trực tiếp |
 | `WHISPER_COMPUTE_TYPE` | `int8` | Cách tính khi chạy trực tiếp |
+| `WHISPER_LANGUAGES` | `vi,en` | Ngôn ngữ có thể được nói, tiếng chính đứng đầu. Để trống thì Whisper tự đoán trong mọi ngôn ngữ và dễ nhận nhầm khi ồn |
 | `WHISPER_PARTIAL_INTERVAL` | `0.35` | Thời gian tối thiểu giữa các lần giải mã tạm |
 | `WHISPER_SILENCE_SECONDS` | `0.6` | Khoảng im lặng để chốt câu |
 

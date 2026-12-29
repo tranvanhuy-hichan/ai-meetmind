@@ -7,6 +7,8 @@ from __future__ import annotations
 from typing import Any, AsyncIterator, Protocol
 
 from meetmind.domain.models import (
+    ChatMessage,
+    Connection,
     Document,
     EmailMessage,
     Invitation,
@@ -18,6 +20,8 @@ from meetmind.domain.models import (
     OrgMember,
     Organization,
     Participant,
+    Poll,
+    PresenterState,
     ProcessedDocument,
     Segment,
     Translation,
@@ -78,6 +82,20 @@ class MeetRooms(Protocol):
         ...
 
 
+class VideoRooms(Protocol):
+    """Rooms on a media server that MeetMind runs its own meetings on."""
+
+    url: str
+
+    def issue_token(self, room: str, identity: str, name: str) -> str:
+        """A short-lived pass that lets one person into one room."""
+        ...
+
+    async def close(self, room: str) -> None:
+        """Disconnects everybody. Closing a room that is already gone is not an error."""
+        ...
+
+
 class EmailSender(Protocol):
     async def send(self, message: EmailMessage) -> None: ...
 
@@ -98,6 +116,36 @@ class DocumentProcessor(Protocol):
     async def process(self, filename: str, data: bytes) -> ProcessedDocument: ...
 
 
+class ChatStore(Protocol):
+    async def add(self, meeting_id: str, user_id: str, name: str, text: str) -> ChatMessage: ...
+
+    async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
+        """The newest messages, oldest first."""
+        ...
+
+
+class PollStore(Protocol):
+    async def add(self, meeting_id: str, question: str, options: list[str], is_multiple: bool) -> Poll: ...
+
+    async def get(self, poll_id: str) -> Poll | None: ...
+
+    async def list_for(self, meeting_id: str) -> list[Poll]:
+        """Newest first."""
+        ...
+
+    async def choices(self, meeting_id: str, user_id: str) -> dict[str, list[int]]:
+        """What one person chose, by poll id."""
+        ...
+
+    async def vote(self, poll_id: str, user_id: str, choices: list[int]) -> Poll | None:
+        """Replaces this person's vote. None when the poll is closed."""
+        ...
+
+    async def close(self, poll_id: str) -> Poll | None:
+        """None when it was closed already."""
+        ...
+
+
 class Subscription(Protocol):
     async def get(self) -> dict: ...
 
@@ -108,6 +156,53 @@ class EventBus(Protocol):
     async def publish(self, topic: str, payload: dict) -> None: ...
 
     def subscribe(self, topic: str) -> Subscription: ...
+
+
+# State shared by every API process. Each port has an in-process adapter and a Redis one.
+
+
+class PresenceStore(Protocol):
+    """Open connections per meeting. A connection that is not saved again in time counts as gone."""
+
+    async def save(self, conn: Connection) -> None: ...
+
+    async def remove(self, conn: Connection) -> None: ...
+
+    async def connections(self, meeting_id: str) -> list[Connection]: ...
+
+
+class PresenterStore(Protocol):
+    async def get(self, meeting_id: str) -> PresenterState | None: ...
+
+    async def put(self, meeting_id: str, state: PresenterState) -> None: ...
+
+    async def put_if_absent(self, meeting_id: str, state: PresenterState) -> bool:
+        """False when somebody else became the presenter first."""
+        ...
+
+    async def move(self, meeting_id: str, user_id: str, position: dict) -> int | None:
+        """Stores the position and returns its sequence number; None when `user_id` is no longer the presenter."""
+        ...
+
+    async def delete(self, meeting_id: str) -> bool:
+        """True when there was a presenter to remove."""
+        ...
+
+
+class MeetingLeases(Protocol):
+    """Which API process is listening to the bot of a meeting. A lease expires unless its owner renews it."""
+
+    async def acquire(self, meeting_id: str) -> bool: ...
+
+    async def renew(self, meeting_id: str) -> bool:
+        """False when another process owns the meeting now."""
+        ...
+
+    async def release(self, meeting_id: str) -> None: ...
+
+    async def is_held(self, meeting_id: str) -> bool:
+        """True when any process, this one included, owns the meeting."""
+        ...
 
 
 class MinutesExporter(Protocol):

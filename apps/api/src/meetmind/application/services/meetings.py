@@ -5,7 +5,7 @@ from datetime import datetime
 
 from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.languages import LANGUAGES
-from meetmind.domain.platforms import LABEL, check_url, detect_platform, validate_platform
+from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
 from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.application.ports import EventBus, Repository
 from meetmind.application.services.access import AccessService
@@ -15,6 +15,8 @@ from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.application.services.mail import meeting_invite_mail
 from meetmind.application.services.orgs import MAX_INVITES_AT_ONCE, login_link
 from meetmind.application.services.topics import meeting_topic
+
+MAX_TITLE_LENGTH = 200  # the column holds 255
 
 
 def validate_lang(lang: str | None) -> str | None:
@@ -54,6 +56,8 @@ class MeetingService:
         title = title.strip()
         if not title:
             raise Invalid("Tên phiên họp không được để trống")
+        if len(title) > MAX_TITLE_LENGTH:
+            raise Invalid(f"Tên phiên họp dài tối đa {MAX_TITLE_LENGTH} ký tự")
         if await self._repo.get_org_member(org_id, owner_id) is None:
             raise PermissionDenied("Bạn không thuộc tổ chức này")
         platform = validate_platform(platform or detect_platform(meet_url))
@@ -66,7 +70,7 @@ class MeetingService:
     async def invite_by_email(self, meeting_id: str, actor_id: str, emails: list[str]) -> InviteResult:
         """Add people by email: now if they already have an account, otherwise at their first sign-in."""
         actor = await self._access.manager(meeting_id, actor_id)
-        meeting = await self._access.meeting(meeting_id)
+        meeting = await self._access.open_meeting(meeting_id)
         cleaned = list(dict.fromkeys(normalize_email(e) for e in emails if e.strip()))
         if not cleaned:
             raise Invalid("Chưa nhập địa chỉ email nào")
@@ -97,6 +101,7 @@ class MeetingService:
         if meeting is None:
             raise NotFound("Mã tham gia không đúng")
         if await self._repo.get_participant(meeting.id, user_id) is None:
+            await self._access.open_meeting(meeting.id)  # those already in may still come back to a finished one
             await self._repo.add_participant(meeting.id, user_id, Role.MEMBER.value, None)
             await self._publish_participants(meeting.id)
         return meeting
@@ -109,11 +114,12 @@ class MeetingService:
     async def start(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)
         meeting = await self._access.meeting(meeting_id)
-        if not meeting.meet_url:
+        link = livekit_link(meeting_id) if meeting.platform == LIVEKIT else meeting.meet_url
+        if not link:
             raise Invalid(f"Chưa có link {LABEL.get(meeting.platform, 'cuộc họp')} cho phiên họp này")
         if meeting.status in (MeetingStatus.BOT_JOINING.value, MeetingStatus.LIVE.value):
             raise Invalid("Phiên họp đang diễn ra")
-        await self._pipeline.start(meeting_id, meeting.meet_url)
+        await self._pipeline.start(meeting_id, link)
 
     async def end(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)

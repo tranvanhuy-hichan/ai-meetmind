@@ -15,7 +15,8 @@ FROM python:3.12-slim-bookworm AS runtime
 ARG APP_UID=1000
 ARG APP_GID=1000
 ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    XDG_CACHE_HOME=/tmp/cache XDG_CONFIG_HOME=/tmp/config
+    XDG_CACHE_HOME=/tmp/cache XDG_CONFIG_HOME=/tmp/config \
+    API_HOST=0.0.0.0 API_PORT=8000
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-impress fonts-dejavu fonts-noto-core \
  && rm -rf /var/lib/apt/lists/* \
@@ -26,5 +27,5 @@ COPY --from=builder /app/.venv /app/.venv
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
- CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
-CMD ["python", "-m", "uvicorn", "meetmind.api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--loop", "asyncio"]
+ CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['API_PORT'] + '/api/health', timeout=3)"
+CMD ["sh", "-c", "exec python -m uvicorn meetmind.api.main:create_app --factory --host \"$API_HOST\" --port \"$API_PORT\" --loop asyncio --timeout-graceful-shutdown 10"]

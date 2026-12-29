@@ -10,18 +10,23 @@ from typing import Awaitable, Callable
 from meetmind.domain.errors import Invalid
 from meetmind.domain.languages import guess_lang
 from meetmind.domain.models import MeetingEvent, MeetingStatus, Segment
-from meetmind.application.ports import EventBus, MeetingBot, Repository
+from meetmind.application.ports import EventBus, MeetingBot, MeetingLeases, Repository
 from meetmind.application.services.presence import PresenceRegistry
-from meetmind.application.services.topics import meeting_topic
+from meetmind.application.services.topics import PIPELINE_COMMANDS, meeting_topic
 from meetmind.application.services.translation import TranslationService
 
 log = logging.getLogger(__name__)
+
+RENEW_EVERY_S = 10  # a lease lasts 30 seconds, so two renewals may fail before it is lost
 
 FinalizeHook = Callable[[str], Awaitable[None]]
 
 
 class LivePipeline:
-    """bot -> segments -> store -> broadcast -> translate for whoever is reading another language."""
+    """bot -> segments -> store -> broadcast -> translate for whoever is reading another language.
+
+    One API process listens to the bot of a meeting and holds its lease. A request to stop may reach any process;
+    it is passed on to the owner over the event bus."""
 
     def __init__(
         self,
@@ -30,6 +35,7 @@ class LivePipeline:
         bus: EventBus,
         presence: PresenceRegistry,
         translation: TranslationService,
+        leases: MeetingLeases,
         on_ended: FinalizeHook | None = None,
         context_size: int = 4,
     ):
@@ -38,23 +44,30 @@ class LivePipeline:
         self._bus = bus
         self._presence = presence
         self._translation = translation
+        self._leases = leases
         self._on_ended = on_ended
         self._context_size = context_size
         self._runs: dict[str, tuple[asyncio.Task, asyncio.Task]] = {}
         self._context: dict[str, deque[Segment]] = {}
         self._background: set[asyncio.Task] = set()
 
+    def open(self) -> None:
+        """Starts the housekeeping of this process; call once when the application starts."""
+        self._spawn(self._listen_for_commands())
+        self._spawn(self._keep_leases())
+
     def is_running(self, meeting_id: str) -> bool:
         return meeting_id in self._runs
 
     async def start(self, meeting_id: str, meet_url: str) -> None:
-        if self.is_running(meeting_id):
+        if not await self._leases.acquire(meeting_id):
             raise Invalid("Bot đã được gọi vào cuộc họp này")
-        await self._set_status(meeting_id, MeetingStatus.BOT_JOINING)
         try:
+            await self._set_status(meeting_id, MeetingStatus.BOT_JOINING)
             await self._bot.join(meeting_id, meet_url)
         except Exception as exc:
             await self._set_status(meeting_id, MeetingStatus.BOT_FAILED)
+            await self._leases.release(meeting_id)
             raise Invalid(f"Không thể gọi bot vào cuộc họp: {exc}") from exc
         self._context[meeting_id] = deque(maxlen=self._context_size + 1)
         seg_task = asyncio.create_task(self._consume_segments(meeting_id))
@@ -62,17 +75,53 @@ class LivePipeline:
         self._runs[meeting_id] = (seg_task, evt_task)
 
     async def stop(self, meeting_id: str) -> None:
-        if not self.is_running(meeting_id):
+        if self.is_running(meeting_id):
+            await self._bot.leave(meeting_id)
+            return
+        if not await self._leases.is_held(meeting_id):
             raise Invalid("Bot chưa ở trong cuộc họp")
-        await self._bot.leave(meeting_id)
+        await self._bus.publish(PIPELINE_COMMANDS, {"type": "stop", "meeting_id": meeting_id})
 
     async def shutdown(self) -> None:
-        for seg_task, evt_task in list(self._runs.values()):
-            seg_task.cancel()
-            evt_task.cancel()
-        for task in list(self._background):
+        tasks = [task for run in self._runs.values() for task in run]
+        tasks.extend(self._background)
+        for task in tasks:
             task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)  # each event task gives its lease back on the way out
         self._runs.clear()
+
+    async def _listen_for_commands(self) -> None:
+        commands = self._bus.subscribe(PIPELINE_COMMANDS)
+        while True:
+            command = await commands.get()
+            meeting_id = command.get("meeting_id", "")
+            if command.get("type") != "stop" or not self.is_running(meeting_id):
+                continue
+            try:
+                await self._bot.leave(meeting_id)
+            except Exception:
+                log.exception("could not stop %s for another process", meeting_id)
+
+    async def _keep_leases(self) -> None:
+        while True:
+            await asyncio.sleep(RENEW_EVERY_S)
+            for meeting_id in list(self._runs):
+                try:
+                    still_ours = await self._leases.renew(meeting_id)
+                except Exception:
+                    log.warning("could not renew the lease of %s, trying again", meeting_id)
+                    continue
+                if not still_ours:
+                    self._abandon(meeting_id)
+
+    def _abandon(self, meeting_id: str) -> None:
+        """This process was cut off for so long that another one took the meeting over."""
+        run = self._runs.pop(meeting_id, None)
+        if run is None:
+            return
+        log.error("lost the lease of %s, dropping its transcript stream", meeting_id)
+        for task in run:
+            task.cancel()
 
     async def _consume_segments(self, meeting_id: str) -> None:
         try:
@@ -95,6 +144,7 @@ class LivePipeline:
         finally:
             self._runs.pop(meeting_id, None)
             self._context.pop(meeting_id, None)
+            await self._leases.release(meeting_id)
 
     async def _on_event(self, meeting_id: str, event: MeetingEvent, seg_task: asyncio.Task) -> bool:
         """Returns True when the meeting is over and the event loop should stop."""
@@ -126,11 +176,11 @@ class LivePipeline:
             return
         context = list(self._context.get(meeting_id, []))[-self._context_size :]
         if not seg.is_final:
-            for lang in self._presence.languages(meeting_id) - {seg.lang}:
+            for lang in await self._presence.languages(meeting_id) - {seg.lang}:
                 self._spawn(self._translation.translate_partial(seg, lang, context))  # live, while the person is still speaking
             return
         self._context.setdefault(meeting_id, deque(maxlen=self._context_size + 1)).append(seg)
-        for lang in self._presence.languages(meeting_id) - {seg.lang}:
+        for lang in await self._presence.languages(meeting_id) - {seg.lang}:
             self._spawn(self._translation.translate_and_publish(seg, lang, context))
 
     async def _set_status(self, meeting_id: str, status: MeetingStatus) -> None:
