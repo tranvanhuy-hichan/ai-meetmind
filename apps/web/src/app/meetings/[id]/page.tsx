@@ -83,6 +83,16 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
+  // somebody starts presenting: everyone else is taken to the document, unless they are typing
+  const presenterId = room.presenter?.user_id;
+  useEffect(() => {
+    if (!presenterId || !user || presenterId === user.id) return;
+    if (document.activeElement?.matches("input, textarea, [contenteditable]")) return;
+    setStageTab("docs");
+    setMobilePane("stage");
+    if (window.matchMedia("(max-width: 900px)").matches) setSide(null);
+  }, [presenterId, user]);
+
   if (!user) return null;
   if (room.error) {
     return (

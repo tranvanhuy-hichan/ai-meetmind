@@ -1,8 +1,18 @@
 /* LiveKit room. It sits on the dark video pane of the meeting stage. */
 .lk-stage { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; color: #f4f1ff; }
-.lk-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; flex: 1 1 0; min-height: 0; padding: 6px; }
-.lk-grid > .lk-tile:only-child { margin: -6px; border-radius: 0; }
+.lk-cameras { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+/* rows that are not full sit in the middle */
+.lk-grid { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; flex: 1 1 0; min-height: 0; margin: 6px; overflow: hidden; }
+.lk-grid > .lk-tile { width: calc((100% - (var(--columns) - 1) * 6px) / var(--columns)); height: calc((100% - (var(--rows) - 1) * 6px) / var(--rows)); }
+/* with others in the room the floating buttons get a strip of their own, so they cover nobody */
+.lk-cameras.many .lk-grid { margin-bottom: 68px; }
+.lk-grid > .lk-tile:only-child { width: calc(100% + 12px); height: calc(100% + 12px); margin: -6px; border-radius: 0; }
+.lk-cameras:not(.many) .lk-grid { overflow: visible; }
 .lk-grid > .lk-tile:only-child::after { display: none; } /* alone in the room there is no speaker to point out */
+.lk-pages { align-self: center; display: flex; flex: none; align-items: center; gap: 4px; margin-top: 6px; padding: 2px; border-radius: var(--pill); background: rgba(20, 14, 38, 0.85); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lk-pages button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.lk-pages button:hover:not(:disabled) { background: #4b4070; }
+.lk-pages button:disabled { opacity: 0.35; cursor: default; }
 .lk-tile { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border-radius: 12px; background: #2a2340; overflow: hidden; }
 .lk-tile::after { content: ""; position: absolute; inset: 0; border: 2px solid rgba(255, 255, 255, 0.08); border-radius: inherit; transition: border-color 120ms; pointer-events: none; }
 .lk-tile.speaking::after { border-color: #34c77b; }
@@ -10,13 +20,27 @@
 .lk-tile video.mirrored { transform: scaleX(-1); }
 .lk-name { position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); padding: 4px 11px; border-radius: var(--pill); background: rgba(20, 14, 38, 0.8); font-size: 13px; font-weight: 600; }
 
-/* the shared screen gets the height, people stand in a column beside it */
+/* a pinned tile gets the height, the others stand in a column beside it */
 .lk-focus { display: flex; gap: 6px; flex: 1 1 0; min-height: 0; padding: 6px; }
-.lk-screen { flex: 1 1 0; min-width: 0; min-height: 0; border-radius: 12px; background: #0b0814; overflow: hidden; }
-.lk-screen video { width: 100%; height: 100%; object-fit: contain; }
-.lk-strip { display: flex; flex-direction: column; gap: 6px; flex: 0 0 168px; overflow-y: auto; }
+.lk-main { display: grid; flex: 1 1 0; min-width: 0; min-height: 0; }
+.lk-tile.screen { background: #0b0814; }
+.lk-tile.screen video { object-fit: contain; }
+.lk-sharing { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 44px 12px 12px; color: #c9c2e4; font-size: 14px; text-align: center; }
+.lk-pin { position: absolute; z-index: 1; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(20, 14, 38, 0.8); color: #fff; cursor: pointer; transition: opacity 120ms; }
+.lk-pin.on { background: var(--violet); }
+.lk-tile:has(.lk-pin) .lk-name { max-width: calc(100% - 56px); }
+/* with a mouse it shows when the tile is pointed at */
+@media (hover: hover) {
+  .lk-tile:not(:hover) .lk-pin:not(.on):not(:focus-visible) { opacity: 0; }
+}
+.lk-strip { display: flex; flex-direction: column; gap: 6px; flex: 0 0 168px; overflow: hidden; }
 .lk-strip .lk-tile { flex: 0 0 104px; }
+.lk-more-people { border: 0; color: #fff; font: 700 18px var(--font); cursor: pointer; }
+.lk-more-people:hover { background: #4b4070; }
 .lk-strip .avatar.lg { width: 44px; height: 44px; font-size: 15px; }
+.lk-strip .lk-name { left: 5px; top: 5px; padding: 2px 8px; font-size: 11px; }
+.lk-strip .lk-pin { top: auto; right: 4px; bottom: 4px; width: 28px; height: 28px; }
+.lk-strip .lk-tile:has(.lk-pin) .lk-name { max-width: calc(100% - 10px); }
 
 .lk-buttons { display: flex; align-items: center; justify-content: center; gap: 12px; }
 /* floats over the video, so it takes no room of its own */
@@ -45,9 +69,8 @@
 .lk-message { position: absolute; z-index: 4; top: 12px; left: 12px; right: 12px; }
 
 @media (max-width: 900px) {
-  .lk-grid { grid-template-columns: repeat(min(var(--columns), 2), minmax(0, 1fr)); }
   .lk-focus { flex-direction: column-reverse; }
-  .lk-strip { flex-direction: row; flex: 0 0 84px; overflow-x: auto; }
+  .lk-strip { flex-direction: row; flex: 0 0 84px; }
   .lk-strip .lk-tile { flex: 0 0 120px; }
 }
 
@@ -84,7 +107,7 @@
 .lk-button.lk-more { display: none; }
 .stage > .video-pane.docked { position: absolute; z-index: 35; left: 0; right: 0; bottom: 0; background: none; }
 .video-pane.docked :is(.call-slot, .call-docked, .lk-stage) { flex: 0 0 auto; }
-.video-pane.docked :is(.lk-grid, .lk-focus) { display: none; }
+.video-pane.docked :is(.lk-cameras, .lk-focus) { display: none; }
 .video-pane.docked .lk-bar { left: auto; right: 12px; bottom: 8px; transform: none; opacity: 1; }
 .video-pane.docked .lk-more { display: grid; }
 .video-pane.docked .lk-bar:not(.open) > :not(.ptt, .lk-mic, .lk-more, .btn) { display: none; }
@@ -102,7 +125,7 @@
   .stage.stage-away > :not(.video-pane) { display: none; }
   .stage-away .video-pane { flex: 0 0 auto; background: none; }
   .stage-away .video-pane :is(.call-slot, .call-docked, .lk-stage) { flex: 0 0 auto; }
-  .stage-away .video-pane :is(.lk-grid, .lk-focus) { display: none; }
+  .stage-away .video-pane :is(.lk-cameras, .lk-focus) { display: none; }
   .stage-away .video-pane .lk-bar { left: auto; right: 12px; bottom: 8px; transform: none; opacity: 1; }
   .stage-away .video-pane .lk-more { display: grid; }
   .stage-away .video-pane .lk-bar:not(.open) > :not(.ptt, .lk-mic, .lk-more, .btn) { display: none; }
@@ -119,9 +142,3 @@
   .room-body:has(> .stage-away) .side-pane .chat-composer { padding-right: 126px; }
 }
 
-/* the key that does the same, shown where there is a keyboard */
-.ptt kbd { display: none; padding: 1px 7px; border: 1px solid currentColor; border-radius: 6px; font: 600 11px/1.5 var(--font); opacity: 0.7; white-space: nowrap; }
-@media (hover: hover) and (min-width: 901px) {
-  .ptt kbd { display: inline-block; }
-  .video-pane.docked .lk-bar:not(.open) kbd { display: none; }
-}

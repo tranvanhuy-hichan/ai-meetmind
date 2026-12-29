@@ -66,6 +66,11 @@ export function DocumentPane(props: Props) {
     if (!presenter) personal.current = {};
   }, [presenter]);
 
+  // whoever starts presenting is followed, even by those who had gone off to read on their own
+  useEffect(() => {
+    setFollowing(true);
+  }, [presenter?.user_id]);
+
   // when this reader becomes the presenter, tell everyone where they are right now
   useEffect(() => {
     if (isPresenter && activeDoc) {

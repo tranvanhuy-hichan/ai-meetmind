@@ -56,6 +56,7 @@ import {
   ScreenShare,
   PhoneOff,
   Zap,
+  Pin, PinOff
 } from "lucide-react";
 
 export {
@@ -114,6 +115,8 @@ export const IconMinus = wrapIcon(Minus);
 export const IconClose = wrapIcon(X);
 export const IconTrash = wrapIcon(Trash2);
 export const IconPresent = wrapIcon(Presentation);
+export const IconPin = wrapIcon(Pin);
+export const IconPinOff = wrapIcon(PinOff);
 export const IconUsers = wrapIcon(Users);
 export const IconVideo = wrapIcon(Video);
 export const IconBot = wrapIcon(Bot);
