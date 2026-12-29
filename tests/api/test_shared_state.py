@@ -14,7 +14,7 @@ from meetmind.application.services.topics import meeting_topic
 from meetmind.domain.errors import Invalid
 from meetmind.domain.models import Connection, Meeting, MeetingEvent, PresenterState
 from meetmind.infrastructure.bus.redis import RedisBus
-from meetmind.infrastructure.state.redis import RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
+from meetmind.infrastructure.state.redis import RedisHandStore, RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
 
 
 @pytest.fixture
@@ -183,3 +183,19 @@ async def test_only_one_member_becomes_presenter_and_only_the_presenter_moves(se
     assert state.position == {"page": 2} and state.seq == 1
     assert await first.delete("m") and not await second.delete("m")
     assert await first.move("m", winner, {"page": 3}) is None
+
+
+def test_raised_hands_are_one_queue_for_every_process(server):
+    async def scenario():
+        clock = iter([1.0, 2.0, 3.0]).__next__
+        here, there = RedisHandStore(connect(server), clock), RedisHandStore(connect(server), clock)
+        await there.add("m", "lan", "Lan")
+        await here.add("m", "duc", "Đức")
+        await here.add("m", "lan", "Lan")  # keeps the first time
+        assert [hand.user_id for hand in await here.list("m")] == ["lan", "duc"]
+        await there.remove("m", "lan")
+        assert [hand.name for hand in await here.list("m")] == ["Đức"]
+        await here.clear("m")
+        assert await there.list("m") == []
+
+    asyncio.run(scenario())

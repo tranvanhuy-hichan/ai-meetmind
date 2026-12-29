@@ -60,6 +60,7 @@ export function useMeetingRoom(meetingId: string) {
   const [presenter, setPresenter] = useState<PresenterRef | null>(null);
   const [position, setPosition] = useState<{ position: Position; seq: number } | null>(null);
   const [requests, setRequests] = useState<PresenterRef[]>([]);
+  const [hands, setHands] = useState<PresenterRef[]>([]); // the speaking queue, first raised first
   const [hasMinutes, setHasMinutes] = useState(false);
 
   const listeners = useRef(new Set<(event: ServerEvent) => void>());
@@ -157,6 +158,10 @@ export function useMeetingRoom(meetingId: string) {
           setPresenter(e.presenter ? { user_id: e.presenter.user_id, name: e.presenter.name } : null);
           if (e.presenter?.position) setPosition({ position: e.presenter.position, seq: e.presenter.seq });
           setOnline(new Set((e.online as { user_id: string }[]).map((o) => o.user_id)));
+          setHands(e.hands);
+          break;
+        case "hands":
+          setHands(e.hands);
           break;
         case "presence":
           setOnline(new Set((e.online as { user_id: string }[]).map((o) => o.user_id)));
@@ -289,6 +294,10 @@ export function useMeetingRoom(meetingId: string) {
     presenter,
     position,
     requests,
+    hands,
+    raiseHand: () => send({ type: "hand.raise" }),
+    lowerHand: (userId: string) => send({ type: "hand.lower", user_id: userId }),
+    lowerAllHands: () => send({ type: "hand.lower_all" }),
     dismissRequest: (userId: string) => setRequests((prev) => prev.filter((r) => r.user_id !== userId)),
     hasMinutes,
     updateMeeting: (patch: MeetingPatch) =>

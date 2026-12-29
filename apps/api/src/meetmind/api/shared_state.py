@@ -6,18 +6,20 @@ from dataclasses import dataclass
 from redis.asyncio import Redis
 
 from meetmind.api.settings import Settings
-from meetmind.application.ports import EventBus, MeetingLeases, PresenceStore, PresenterStore, WorkerRegistry
+from meetmind.application.ports import EventBus, HandStore, MeetingLeases, PresenceStore, PresenterStore, WorkerRegistry
 from meetmind.infrastructure.bus.memory import MemoryBus
 from meetmind.infrastructure.bus.redis import RedisBus
 from meetmind.infrastructure.state.memory import (
     MemoryMeetingLeases,
     MemoryPresenceStore,
+    MemoryHandStore,
     MemoryPresenterStore,
     MemoryWorkerRegistry,
 )
 from meetmind.infrastructure.state.redis import (
     RedisMeetingLeases,
     RedisPresenceStore,
+    RedisHandStore,
     RedisPresenterStore,
     RedisWorkerRegistry,
 )
@@ -28,6 +30,7 @@ class SharedState:
     bus: EventBus
     presence: PresenceStore
     presenters: PresenterStore
+    hands: HandStore
     leases: MeetingLeases
     workers: WorkerRegistry
     redis: Redis | None = None
@@ -54,13 +57,14 @@ class SharedState:
 def build_shared_state(settings: Settings) -> SharedState:
     if not settings.redis_url:
         return SharedState(
-            MemoryBus(), MemoryPresenceStore(), MemoryPresenterStore(), MemoryMeetingLeases(), MemoryWorkerRegistry()
+            MemoryBus(), MemoryPresenceStore(), MemoryPresenterStore(), MemoryHandStore(), MemoryMeetingLeases(), MemoryWorkerRegistry()
         )
     redis = Redis.from_url(settings.redis_url, decode_responses=True, health_check_interval=30)
     return SharedState(
         bus=RedisBus(redis),
         presence=RedisPresenceStore(redis),
         presenters=RedisPresenterStore(redis),
+        hands=RedisHandStore(redis),
         leases=RedisMeetingLeases(redis, settings.node_id),
         workers=RedisWorkerRegistry(redis),
         redis=redis,

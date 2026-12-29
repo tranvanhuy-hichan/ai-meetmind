@@ -27,6 +27,7 @@ from meetmind.domain.models import (
     Participant,
     Poll,
     PresenterState,
+    RaisedHand,
     ProcessedDocument,
     Recording,
     Segment,
@@ -225,6 +226,20 @@ class PresenterStore(Protocol):
 
     async def delete(self, meeting_id: str) -> bool:
         """True when there was a presenter to remove."""
+        ...
+
+
+class HandStore(Protocol):
+    async def add(self, meeting_id: str, user_id: str, name: str) -> None:
+        """A hand that is up already keeps its place."""
+        ...
+
+    async def remove(self, meeting_id: str, user_id: str) -> None: ...
+
+    async def clear(self, meeting_id: str) -> None: ...
+
+    async def list(self, meeting_id: str) -> list[RaisedHand]:
+        """First raised first."""
         ...
 
 
