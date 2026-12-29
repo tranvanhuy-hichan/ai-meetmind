@@ -2,21 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { AppBar } from "@/components/layout/AppBar";
+import { ChatPanel } from "@/features/chat/components/ChatPanel";
+import { useChat } from "@/features/chat/hooks/useChat";
 import { DocumentPane } from "@/features/documents/components/DocumentPane";
-import { InviteCode } from "@/features/meetings/components/InviteCode";
 import { LiveCaptions } from "@/features/meetings/components/LiveCaptions";
+import { MobileRoomTabs, type MobileTab } from "@/features/meetings/components/MobileRoomTabs";
 import { ParticipantsPanel } from "@/features/meetings/components/ParticipantsPanel";
-import { RoomClock } from "@/features/meetings/components/RoomClock";
-import { RoomControls, type SideTab, type StageTab } from "@/features/meetings/components/RoomControls";
+import { RoomBar } from "@/features/meetings/components/RoomBar";
+import { hasEmbeddedVideo, RoomStage } from "@/features/meetings/components/RoomStage";
 import { TranscriptPanel } from "@/features/meetings/components/TranscriptPanel";
-import { ZoomEmbed } from "@/features/meetings/components/ZoomEmbed";
-import { IconCaption, IconClose, IconDoc, IconUsers } from "@/components/ui/Icons";
+import { MinutesStage } from "@/features/minutes/components/MinutesStage";
+import { PollPanel } from "@/features/polls/components/PollPanel";
+import { PollPopup } from "@/features/polls/components/PollPopup";
+import { PollStage } from "@/features/polls/components/PollStage";
+import { usePolls } from "@/features/polls/hooks/usePolls";
+import { IconClose } from "@/components/ui/Icons";
 import { RoomSkeleton } from "@/components/ui/Skeleton";
 import { useMeetingRoom } from "@/features/meetings/hooks/useMeetingRoom";
+import type { SideTab, StageTab } from "@/features/meetings/roomView";
 import { useSideWidth } from "@/features/meetings/hooks/useSideWidth";
-import { api, NO_ROOMS } from "@/lib/api";
+import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
-import { canManage as canManageRole, PLATFORM_LABEL, STATUS_LABEL } from "@/lib/format";
+import { canManage as canManageRole } from "@/lib/format";
 import type { Language } from "@/lib/types";
 
 const CAPTIONS_KEY = "meetmind.captions";
@@ -33,9 +40,11 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const room = useMeetingRoom(user ? params.id : "");
   const { width: sideWidth, startResize, resetWidth } = useSideWidth();
   const [languages, setLanguages] = useState<Language[]>([]);
-  const [side, setSide] = useState<SideTab>("transcript");
-  const [mobileTab, setMobileTab] = useState<SideTab | "stage">("transcript");
-  const [stageTab, setStageTab] = useState<StageTab>("zoom");
+  const [side, setSide] = useState<SideTab | null>("transcript");
+  const [mobilePane, setMobilePane] = useState<"stage" | "side" | null>(null);
+  const [stageTab, setStageTab] = useState<StageTab>("video");
+  const chat = useChat(room.detail ? params.id : "", user?.id ?? "", room, side === "chat");
+  const polls = usePolls(room.detail ? params.id : "", room);
   const [captionsOn, setCaptionsOn] = useState(true);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -53,7 +62,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     if (user) {
       api.languages().then(setLanguages).catch(() => {});
-      api.config().then((c) => setMeetRooms({ meet: c.meet_rooms, zoom: c.zoom_rooms })).catch(() => {});
+      api.config().then((c) => setMeetRooms(availableRooms(c))).catch(() => {});
     }
   }, [user]);
 
@@ -85,13 +94,24 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const { meeting, me } = room.detail;
   const myRole = room.participants.find((p) => p.user_id === me.user_id)?.role ?? me.role;
   const manage = canManageRole(myRole);
-  const live = room.status === "bot_joining" || room.status === "live";
-  const meetUrl = room.detail.meeting.meet_url;
-  // a finished meeting has nothing left to join: no embedded Zoom, just the documents
+  // a finished meeting has nothing left to join: no embedded call, just the documents
   const meetingOver = ["ended", "processing", "ready"].includes(room.status);
-  const hasZoom = meeting.platform === "zoom" && !!room.detail.meeting.meet_url && !meetingOver;
-  const platformName = PLATFORM_LABEL[meeting.platform ?? "meet"];
-  const showMinutes = room.hasMinutes || meetingOver;
+  const hasVideo = hasEmbeddedVideo(meeting) && !meetingOver;
+  const shownPolls = meetingOver ? polls.polls.map((poll) => ({ ...poll, is_open: false })) : polls.polls; // the end closes them all
+  // an empty documents tab is only of use to those who can still add one
+  const showDocs = room.documents.length > 0 || (manage && !meetingOver);
+  const stageTabs: StageTab[] = showDocs ? ["docs"] : [];
+  if (shownPolls.length > 0) stageTabs.push("results");
+  if (room.hasMinutes || meetingOver) stageTabs.unshift("minutes"); // first, so it opens by itself once the call is over
+  if (hasVideo) stageTabs.unshift("video");
+  const shownStage = stageTabs.includes(stageTab) ? stageTab : stageTabs[0] ?? "docs"; // with nothing to show, the documents pane says so
+  const hasPollPanel = !meetingOver || shownPolls.length > 0;
+  const openSide = side === "polls" && !hasPollPanel ? "transcript" : side;
+  const shownSide: SideTab = openSide ?? "transcript"; // stays rendered while closed, so its place is kept
+  // on a phone: the call first in a LiveKit meeting, the minutes first when the meeting is over
+  const firstPane = meetingOver || (hasVideo && meeting.platform === "livekit") ? "stage" : "side";
+  const mobileTab: MobileTab = (mobilePane ?? firstPane) === "stage" && stageTabs.length > 0 ? shownStage : shownSide;
+  const isStageOnMobile = mobileTab === shownStage;
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -121,64 +141,52 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     if (confirmed) run(() => api.endMeeting(meeting.id));
   }
 
-  function showSide(tab: SideTab) {
-    setSide(tab);
-    setMobileTab(tab);
+  /** A second press on the open panel closes it, which leaves the whole width to the stage. */
+  function toggleSide(tab: SideTab) {
+    setSide(openSide === tab ? null : tab);
   }
 
   function showStage(tab: StageTab) {
     setStageTab(tab);
-    setMobileTab("stage");
+    setMobilePane("stage");
+  }
+
+  function showMobileTab(tab: MobileTab) {
+    if (tab === "video" || tab === "docs" || tab === "results" || tab === "minutes") {
+      showStage(tab);
+      setSide(null); // the panel is not on screen now, so new messages count as unread
+      return;
+    }
+    setSide(tab);
+    setMobilePane("side");
   }
 
   return (
-    <div className="room">
-      <AppBar user={user}>
-        <strong className="rh-title truncate">{meeting.title}</strong>
-        <span className={`status ${room.status}`}>
-          {live && <span className="live-dot" />}
-          {STATUS_LABEL[room.status]}
-        </span>
-        {meeting.started_at && (
-          <>
-            <span className="rh-sep" />
-            <RoomClock running={!meetingOver} startedAt={meeting.started_at} endedAt={meeting.ended_at} />
-          </>
-        )}
-        <div className="grow" />
-        {manage && meeting.invite_code && !meetingOver && <InviteCode code={meeting.invite_code} />}
-      </AppBar>
+    <div className="room room-live">
+      <RoomBar
+        meeting={meeting}
+        status={room.status}
+        canManage={manage}
+        busy={busy}
+        isOver={meetingOver}
+        captionsOn={captionsOn}
+        participantCount={room.participants.length}
+        documentCount={room.documents.length}
+        side={openSide}
+        hasPollPanel={hasPollPanel}
+        stageTab={shownStage}
+        stageTabs={stageTabs}
+        unreadCount={chat.unreadCount}
+        waitingPollCount={shownPolls.filter((poll) => poll.is_open && poll.my_choices.length === 0).length}
+        onToggleCaptions={toggleCaptions}
+        onToggleSide={toggleSide}
+        onStage={showStage}
+        onOpenMeet={openMeet}
+        onStart={() => run(() => api.startMeeting(meeting.id))}
+        onEnd={endMeeting}
+      />
 
-      {/* Mobile Tab Switcher */}
-      <div className="mobile-room-tab-bar" role="tablist">
-        <button
-          role="tab"
-          aria-selected={mobileTab === "transcript"}
-          className={`mobile-rtab ${mobileTab === "transcript" ? "active" : ""}`}
-          onClick={() => showSide("transcript")}
-        >
-          <IconCaption size={15} />
-          <span>Hội thoại</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={mobileTab === "stage"}
-          className={`mobile-rtab ${mobileTab === "stage" ? "active" : ""}`}
-          onClick={() => setMobileTab("stage")}
-        >
-          <IconDoc size={15} />
-          <span>Tài liệu {room.documents.length > 0 ? `(${room.documents.length})` : ""}</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={mobileTab === "people"}
-          className={`mobile-rtab ${mobileTab === "people" ? "active" : ""}`}
-          onClick={() => showSide("people")}
-        >
-          <IconUsers size={15} />
-          <span>Thành viên ({room.participants.length})</span>
-        </button>
-      </div>
+      <MobileRoomTabs tab={mobileTab} stageTabs={stageTabs} hasPollPanel={hasPollPanel} unreadCount={chat.unreadCount} onTab={showMobileTab} />
 
       <div className="room-notes">
         {!room.connected && <div className="notice warn">Mất kết nối với máy chủ, đang thử kết nối lại…</div>}
@@ -188,35 +196,27 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         {room.notice && <ClosableNotice warn text={room.notice} onClose={room.clearNotice} />}
       </div>
 
-      <div className="room-body" style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
-        <div className={`stage ${hasZoom && stageTab === "zoom" ? "stage-video" : ""} ${mobileTab !== "stage" ? "mobile-room-pane-hide" : ""}`}>
-          {hasZoom && (
-            <div className="tabs stage-tabs" role="tablist">
-              <button
-                role="tab"
-                aria-selected={stageTab === "zoom"}
-                className={`tab ${stageTab === "zoom" ? "active" : ""}`}
-                onClick={() => setStageTab("zoom")}
-              >
-                Zoom
-              </button>
-              <button
-                role="tab"
-                aria-selected={stageTab === "docs"}
-                className={`tab ${stageTab === "docs" ? "active" : ""}`}
-                onClick={() => setStageTab("docs")}
-              >
-                Tài liệu{room.documents.length > 0 ? ` (${room.documents.length})` : ""}
-              </button>
-            </div>
-          )}
-          {hasZoom && meetUrl && (
-            // stays mounted while the documents tab is open, so the video does not drop out of the meeting
-            <section className="zoom-pane" hidden={stageTab !== "zoom"} aria-label="Cuộc họp Zoom">
-              <ZoomEmbed meetingId={meeting.id} url={meetUrl} />
-            </section>
-          )}
-          <div className="stage-docs" hidden={hasZoom && stageTab !== "docs"}>
+      <div className={`room-body ${openSide === null ? "side-closed" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
+        <RoomStage
+          meeting={meeting}
+          userName={me.name}
+          hasVideo={hasVideo}
+          tab={shownStage}
+          results={<PollStage polls={shownPolls} />}
+          minutes={
+            stageTabs.includes("minutes") && (
+              <MinutesStage
+                meeting={meeting}
+                status={room.status}
+                canManage={manage}
+                segments={room.segments}
+                participants={room.participants}
+                onEvent={room.onEvent}
+              />
+            )
+          }
+          hiddenOnMobile={!isStageOnMobile}
+          documents={
             <DocumentPane
               meetingId={meeting.id}
               meId={me.user_id}
@@ -232,12 +232,13 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               onMove={room.move}
               onDismissRequest={room.dismissRequest}
             />
-          </div>
-          {captionsOn && !meetingOver && (
-            <LiveCaptions captions={room.liveCaptions} translations={room.translations}
-              lang={room.lang} connected={room.connected} />
-          )}
-        </div>
+          }
+          captions={
+            captionsOn && !meetingOver && (
+              <LiveCaptions captions={room.liveCaptions} translations={room.translations} lang={room.lang} connected={room.connected} />
+            )
+          }
+        />
 
         <div
           className="splitter"
@@ -250,28 +251,10 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         />
 
         <section
-          className={`side-pane ${mobileTab === "stage" ? "mobile-room-pane-hide" : ""}`}
-          aria-label="Hội thoại và thành viên"
+          className={`side-pane ${isStageOnMobile ? "mobile-room-pane-hide" : ""}`}
+          aria-label="Bảng bên cạnh"
         >
-          <div className="tabs desktop-side-tabs" role="tablist">
-            <button
-              role="tab"
-              aria-selected={side === "transcript"}
-              className={`tab ${side === "transcript" ? "active" : ""}`}
-              onClick={() => setSide("transcript")}
-            >
-              Hội thoại
-            </button>
-            <button
-              role="tab"
-              aria-selected={side === "people"}
-              className={`tab ${side === "people" ? "active" : ""}`}
-              onClick={() => setSide("people")}
-            >
-              Thành viên ({room.participants.length})
-            </button>
-          </div>
-          {side === "transcript" ? (
+          {shownSide === "transcript" && (
             <TranscriptPanel
               segments={room.segments}
               translations={room.translations}
@@ -281,12 +264,26 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               onLang={room.changeLang}
               speaking={room.speaking}
             />
-          ) : (
+          )}
+          {shownSide === "chat" && <ChatPanel messages={chat.messages} meId={me.user_id} isOver={meetingOver} onSend={chat.send} />}
+          {shownSide === "polls" && (
+            <PollPanel
+              polls={shownPolls}
+              canManage={manage}
+              isOver={meetingOver}
+              onCreate={polls.create}
+              onVote={polls.vote}
+              onClosePoll={(pollId) => run(() => polls.close(pollId))}
+              onShowOnStage={() => showStage("results")}
+            />
+          )}
+          {shownSide === "people" && (
             <ParticipantsPanel
               meeting={room.detail.meeting}
               meId={me.user_id}
               isHost={myRole === "host"}
               canManage={manage}
+              isOver={meetingOver}
               participants={room.participants}
               online={room.online}
               presenter={room.presenter}
@@ -297,27 +294,9 @@ export default function RoomPage({ params }: { params: { id: string } }) {
             />
           )}
         </section>
-      </div>
 
-      <RoomControls
-        meetingId={meeting.id}
-        status={room.status}
-        canManage={manage}
-        busy={busy}
-        meetUrl={meetUrl}
-        platformName={platformName}
-        showMinutes={showMinutes}
-        isOver={meetingOver}
-        captionsOn={captionsOn}
-        side={side}
-        stageTab={hasZoom ? stageTab : null}
-        onToggleCaptions={toggleCaptions}
-        onSide={showSide}
-        onStage={showStage}
-        onOpenMeet={openMeet}
-        onStart={() => run(() => api.startMeeting(meeting.id))}
-        onEnd={endMeeting}
-      />
+        {side !== "polls" && <PollPopup polls={shownPolls} onVote={polls.vote} />}
+      </div>
     </div>
   );
 }

@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "meetmind.sideW";
-const DEFAULT_WIDTH = 420;
+const DEFAULT_WIDTH = 380;
 const MIN_WIDTH = 300;
 const MAX_WIDTH = 900;
 const MIN_STAGE_WIDTH = 420;
-/** Page padding plus half of the divider: the distance from the pointer to the pane. */
-const EDGE = 28;
+/** Half of the divider: the distance from the pointer to the pane. */
+const EDGE = 4;
 
 /** Width of the right-hand pane: dragged with the divider, remembered on this device. */
 export function useSideWidth() {

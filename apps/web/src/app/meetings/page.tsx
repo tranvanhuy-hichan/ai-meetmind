@@ -6,7 +6,7 @@ import { CreateDialog, JoinDialog } from "@/components/ui/dialogs";
 import { IconPlus, IconSearch } from "@/components/ui/Icons";
 import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
 import { Shell } from "@/components/layout/Shell";
-import { api, NO_ROOMS } from "@/lib/api";
+import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import type { MeetingSummary, OrgSummary } from "@/lib/types";
 
@@ -38,7 +38,7 @@ export default function MeetingsPage() {
   useEffect(() => {
     if (!user) return;
     load();
-    api.config().then((c) => setMeetRooms({ meet: c.meet_rooms, zoom: c.zoom_rooms })).catch(() => {});
+    api.config().then((c) => setMeetRooms(availableRooms(c))).catch(() => {});
     try {
       setOrgId(localStorage.getItem(FILTER_KEY) ?? "");
     } catch {

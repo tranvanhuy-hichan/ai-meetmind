@@ -19,22 +19,6 @@ export function Skeleton({ width, height, rounded, className = "", style, ...pro
   return <div className={`skeleton-shimmer ${className}`} style={styles} {...props} />;
 }
 
-export function StatCardsSkeleton() {
-  return (
-    <div className="stats">
-      {[1, 2, 3, 4].map((i) => (
-        <div className="stat skeleton-card" key={i}>
-          <Skeleton className="icon-tile" />
-          <div>
-            <Skeleton width={44} height={24} style={{ marginBottom: 6 }} />
-            <Skeleton width={84} height={14} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function MeetingTableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div>
@@ -48,25 +32,6 @@ export function MeetingTableSkeleton({ rows = 5 }: { rows?: number }) {
           <span className="mt-status"><Skeleton width={96} height={26} rounded={13} /></span>
           <span className="mt-role"><Skeleton width={74} height={24} rounded={12} /></span>
           <span className="mt-time"><Skeleton width={116} height={14} /></span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function OrgGridSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <div className="org-grid">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="org-card skeleton-card">
-          <div className="org-card-head">
-            <Skeleton className="icon-tile" />
-            <div className="grow">
-              <Skeleton width="60%" height={17} style={{ marginBottom: 7 }} />
-              <Skeleton width="40%" height={13} />
-            </div>
-          </div>
-          <div className="org-card-foot"><Skeleton width="70%" height={18} /></div>
         </div>
       ))}
     </div>
@@ -95,29 +60,22 @@ export function OrgDetailSkeleton() {
 
 export function MinutesSkeleton() {
   return (
-    <div className="split">
-      <div>
-        {[1, 2, 3].map((i) => (
-          <div className="card min-section" key={i}>
-            <Skeleton width={180} height={22} style={{ marginBottom: 18 }} />
-            <Skeleton width="100%" height={16} style={{ marginBottom: 9 }} />
-            <Skeleton width="85%" height={16} />
-          </div>
-        ))}
-      </div>
-      <div className="card min-section">
-        <Skeleton width={140} height={22} style={{ marginBottom: 18 }} />
-        <Skeleton width="100%" height={30} style={{ marginBottom: 10 }} />
-        <Skeleton width="100%" height={30} />
-      </div>
+    <div className="col" style={{ gap: 32 }} aria-busy="true">
+      {[1, 2, 3].map((i) => (
+        <div key={i}>
+          <Skeleton width={180} height={22} style={{ marginBottom: 16 }} />
+          <Skeleton width="100%" height={16} style={{ marginBottom: 9 }} />
+          <Skeleton width="85%" height={16} />
+        </div>
+      ))}
     </div>
   );
 }
 
 export function RoomSkeleton() {
   return (
-    <div className="room" aria-busy="true">
-      <div className="roomhead"><Skeleton width={240} height={24} /></div>
+    <div className="room room-live" aria-busy="true">
+      <div className="roombar"><Skeleton width={240} height={22} /></div>
       <div className="room-body">
         <div className="stage" style={{ padding: 24 }}><Skeleton width="100%" height="100%" rounded={14} /></div>
         <div className="splitter mobile-room-pane-hide" />
@@ -125,7 +83,6 @@ export function RoomSkeleton() {
           {[1, 2, 3, 4].map((i) => <Skeleton key={i} width="100%" height={56} rounded={16} />)}
         </div>
       </div>
-      <div className="controls"><Skeleton width="100%" height={62} rounded={14} /></div>
     </div>
   );
 }

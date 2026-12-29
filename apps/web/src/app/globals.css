@@ -4,4 +4,9 @@
 @import "../styles/shell.css";
 @import "../styles/pages.css";
 @import "../styles/room.css";
+@import "../features/home/styles/home.css";
+@import "../features/livekit/styles/livekit.css";
+@import "../features/chat/styles/chat.css";
+@import "../features/polls/styles/polls.css";
+@import "../features/minutes/styles/minutes.css";
 @import "../features/meetings/styles/live-captions.css";

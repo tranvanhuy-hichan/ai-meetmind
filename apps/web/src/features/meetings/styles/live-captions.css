@@ -1,11 +1,11 @@
 /* Live subtitles belong to the stage, above both video and document content. */
-.live-captions { position: absolute; z-index: 40; left: 16px; right: 16px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.live-captions { position: absolute; z-index: 40; left: 16px; right: 16px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .stage-video .live-captions { bottom: 76px; }
-.live-caption { width: fit-content; max-width: min(100%, 900px); padding: 11px 20px; border-radius: 18px; background: rgba(20, 14, 38, 0.92); color: #fff; text-align: center; overflow-wrap: anywhere; }
-.live-caption-speaker { display: block; margin-bottom: 2px; color: #c9bbff; font-size: 13px; font-weight: 600; }
-.live-caption-text { font-size: clamp(17px, 1.6vw, 24px); line-height: 1.4; font-weight: 500; }
+.live-caption { width: fit-content; max-width: min(100%, 520px); padding: 5px 12px; border-radius: 12px; background: rgba(20, 14, 38, 0.78); box-shadow: 0 6px 18px rgba(10, 6, 24, 0.28); color: #fff; text-align: center; overflow-wrap: anywhere; }
+.live-caption-speaker { margin-right: 8px; color: #c9bbff; font-size: 13px; font-weight: 600; }
+.live-caption-text { font-size: 15px; line-height: 1.35; font-weight: 500; }
 @media (max-width: 640px) {
   .live-captions { left: 8px; right: 8px; bottom: 12px; }
-  .stage-video .live-captions { bottom: 62px; }
-  .live-caption { padding: 8px 14px; }
+  .stage-video .live-captions { bottom: 72px; }
+  .live-caption-text { font-size: 14px; }
 }

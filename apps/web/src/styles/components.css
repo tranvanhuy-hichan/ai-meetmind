@@ -159,8 +159,9 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 .dialog-head h2 { font-size: 21px; }
 .dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 12px 26px 8px; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 18px 26px 24px; }
-.choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.choice { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); font-weight: 600; cursor: pointer; }
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.choice { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); font-weight: 600; cursor: pointer; }
+.choice input { flex: none; margin: 0; }
 .choice:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); }
 
 /* ---------- Menus ---------- */

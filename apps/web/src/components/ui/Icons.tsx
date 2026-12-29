@@ -36,7 +36,17 @@ import {
   LogOut,
   CircleUser,
   Keyboard,
+  AudioLines,
+  ChartColumn,
+  Maximize2,
   MessageSquareText,
+  SendHorizontal,
+  Mic,
+  MicOff,
+  VideoOff,
+  ScreenShare,
+  PhoneOff,
+  Zap,
 } from "lucide-react";
 
 export {
@@ -117,7 +127,17 @@ export const IconChevronDown = wrapIcon(ChevronDown, 16);
 export const IconLogout = wrapIcon(LogOut);
 export const IconUser = wrapIcon(CircleUser);
 export const IconKeyboard = wrapIcon(Keyboard);
-export const IconTranscript = wrapIcon(MessageSquareText);
+export const IconTranscript = wrapIcon(AudioLines);
+export const IconChat = wrapIcon(MessageSquareText);
+export const IconPoll = wrapIcon(ChartColumn);
+export const IconExpand = wrapIcon(Maximize2);
+export const IconSend = wrapIcon(SendHorizontal);
+export const IconMic = wrapIcon(Mic);
+export const IconMicOff = wrapIcon(MicOff);
+export const IconVideoOff = wrapIcon(VideoOff);
+export const IconScreenShare = wrapIcon(ScreenShare);
+export const IconBolt = wrapIcon(Zap);
+export const IconLeave = wrapIcon(PhoneOff);
 
 export const IconMeetMark = () => (
   <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -138,7 +158,8 @@ export function avatarClass(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   // the low bits barely change between similar names, so mix in the higher ones
-  return `av-${(h ^ (h >>> 7) ^ (h >>> 15)) % 8}`;
+  const mixed = (h ^ (h >>> 7) ^ (h >>> 15)) >>> 0; // ^ can turn negative, and there is no colour -3
+  return `av-${mixed % 8}`;
 }
 
 export function initials(name: string): string {

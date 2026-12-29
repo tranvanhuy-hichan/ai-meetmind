@@ -54,25 +54,3 @@ function MeetingRow({ meeting, orgName }: { meeting: MeetingSummary; orgName?: M
     </Link>
   );
 }
-
-/** Large card for a meeting that is happening now. */
-export function LiveMeetingCard({ meeting, org }: { meeting: MeetingSummary; org: string }) {
-  const words = meeting.title.trim().split(/\s+/);
-  const letters = words.slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  return (
-    <Link href={`/meetings/${meeting.id}`} className="live-card">
-      <div className={`cover ${avatarClass(meeting.title)}`}>
-        {letters}
-        <span className="badge on-air"><span className="live-dot" />{STATUS_LABEL[meeting.status]}</span>
-        <span className="badge platform">{PLATFORM_LABEL[meeting.platform ?? "meet"]}</span>
-      </div>
-      <div className="live-card-foot">
-        <div className="grow">
-          <b className="truncate">{meeting.title}</b>
-          <div className="muted small truncate">{org}</div>
-        </div>
-        <span className="btn sm soft">Vào phòng</span>
-      </div>
-    </Link>
-  );
-}

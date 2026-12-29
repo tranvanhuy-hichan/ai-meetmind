@@ -8,10 +8,10 @@ import { Dialog } from "@/components/ui/Dialog";
 import { avatarClass, IconCaption, IconDoc, IconMail, IconPlus, IconSearch, IconUsers, IconVideo, initials } from "@/components/ui/Icons";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
 import { isLive, MeetingTable } from "@/features/meetings/components/MeetingTable";
-import { ORG_ROLE_LABEL as ROLE_LABEL } from "@/features/orgs/components/OrgCard";
+import { ORG_ROLE_LABEL as ROLE_LABEL } from "@/features/orgs/orgRole";
 import { Shell } from "@/components/layout/Shell";
 import { OrgDetailSkeleton } from "@/components/ui/Skeleton";
-import { api, NO_ROOMS } from "@/lib/api";
+import { api, availableRooms, NO_ROOMS } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import { dateShort, dateTime } from "@/lib/format";
 import type { MeetingSummary, OrgDetail, OrgRole, OrgSummary } from "@/lib/types";
@@ -58,7 +58,7 @@ function OrgView({ id }: { id: string }) {
     load();
     api.listMeetings().then(setMeetings).catch(() => setMeetings([]));
     api.listOrgs().then(setAllOrgs).catch(() => {});
-    api.config().then((c) => setMeetRooms({ meet: c.meet_rooms, zoom: c.zoom_rooms })).catch(() => {});
+    api.config().then((c) => setMeetRooms(availableRooms(c))).catch(() => {});
   }, [user, load]);
 
   async function act(action: () => Promise<unknown>) {

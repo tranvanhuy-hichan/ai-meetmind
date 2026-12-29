@@ -1,0 +1,79 @@
+/* soft panel with every way into a meeting, then covers and lists */
+.hm-hero { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 24px 44px 24px 40px; border-radius: 28px; background: var(--violet-soft); }
+.hm-hello { flex: 1 1 0; min-width: 0; }
+.hm-hero h1 { font-size: 38px; overflow-wrap: anywhere; }
+.hm-hero h1 em { font-style: normal; color: var(--violet); }
+.hm-hero p { margin: 8px 0 24px; color: var(--ink-2); }
+.hm-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hm-actions > .btn { height: 48px; padding: 0 22px; border-color: transparent; box-shadow: var(--shadow); }
+.hm-actions .join { width: 310px; border-color: transparent; box-shadow: var(--shadow); }
+.hm-art { width: 350px; height: auto; flex: 0 0 auto; }
+
+.hm-section { margin-top: 34px; }
+.hm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-bottom: 14px; }
+.hm-head h2 { display: flex; align-items: center; gap: 10px; font-size: 23px; }
+.hm-head .live-dot { width: 10px; height: 10px; color: var(--red); }
+.hm-live-count { padding: 2px 10px; border-radius: var(--pill); background: var(--red-soft); color: #b51d1d; font-family: var(--font); font-size: 14px; letter-spacing: 0; }
+.hm-blank { margin: 0; padding: 22px 20px; color: var(--muted); }
+
+.cover { position: relative; isolation: isolate; display: grid; place-items: center; overflow: hidden; }
+.cover::before { content: ""; position: absolute; z-index: -1; right: -12%; bottom: -70%; width: 62%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, 0.13); }
+
+.hm-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.hm-card, .hm-minute { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); color: var(--ink); overflow: hidden; transition: border-color 120ms; }
+.hm-card:hover, .hm-minute:hover { border-color: var(--violet); text-decoration: none; }
+.hm-card .cover { height: 150px; font-family: var(--display); font-size: 46px; font-weight: 700; }
+.hm-badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: var(--pill); background: #fff; color: var(--ink); font: 600 12.5px var(--font); }
+.hm-badge.live { background: var(--red); color: #fff; }
+.hm-badge.platform { top: auto; bottom: 12px; background: rgba(20, 14, 45, 0.72); color: #fff; }
+.hm-card-foot { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 13px 16px; }
+.hm-card b, .hm-minute b, .hm-orgs b { display: block; }
+.hm-card .small { display: block; margin-top: 2px; }
+.hm-card .grow, .hm-minute .grow, .hm-tasks .grow, .hm-orgs .grow { min-width: 0; }
+
+.hm-minutes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.hm-minutes > :only-child { grid-column: 1 / -1; }
+.hm-minute { display: flex; align-items: center; gap: 16px; padding: 16px; }
+.hm-minute .cover { flex: 0 0 auto; width: 108px; height: 84px; border-radius: 14px; }
+.hm-minute .cover::before { display: none; }
+.hm-summary { display: -webkit-box; margin: 3px 0 5px; color: var(--ink-2); font-size: 14px; line-height: 1.5; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+.hm-pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 34px 18px; }
+.hm-pair .card { overflow: hidden; }
+.hm-tasks, .hm-orgs { margin: 0; padding: 0; list-style: none; }
+.hm-tasks a, .hm-orgs a { display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; color: var(--ink); transition: background 120ms; }
+.hm-tasks li + li, .hm-orgs li + li { border-top: 1px solid var(--line); }
+.hm-tasks a:hover, .hm-orgs a:hover { background: var(--soft); text-decoration: none; }
+.hm-tasks b { display: -webkit-box; font-size: 14.5px; font-weight: 600; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hm-tasks .muted { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.hm-tasks .mn-due { flex: 0 0 auto; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-nobody { background: #eeecf5; color: var(--muted); }
+.hm-orgs a { align-items: center; }
+.hm-orgs .icon-tile { width: 42px; height: 42px; }
+.hm-orgs .icon { color: var(--muted); }
+
+@media (max-width: 1180px) {
+  .hm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .hm-hero .hm-art { display: none; }
+  .hm-pair, .hm-minutes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .hm-hero { padding: 24px 20px; border-radius: 24px; }
+  .hm-hero h1 { font-size: 28px; }
+  .hm-hero p { margin-bottom: 18px; }
+  .hm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hm-actions > .btn { padding: 0 10px; }
+  .hm-actions > .btn.primary, .hm-actions .join { grid-column: 1 / -1; width: auto; }
+  .hm-section { margin-top: 26px; }
+  .hm-head h2 { font-size: 20px; }
+  /* covers slide sideways, so four of them do not fill four screens */
+  .hm-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(78vw, 300px); gap: 12px; margin: 0 -16px; padding: 2px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 16px; scrollbar-width: none; }
+  .hm-card { scroll-snap-align: start; }
+  .hm-cards > :only-child { width: calc(100vw - 32px); }
+  .hm-card .cover { height: 130px; }
+  .hm-minute { padding: 12px; gap: 12px; }
+  .hm-minute .cover { width: 64px; height: 64px; }
+  .hm-minute .btn { display: none; }
+}

@@ -6,15 +6,29 @@ import { api, type Rooms } from "@/lib/api";
 import { PLATFORM_LABEL } from "@/lib/format";
 import type { MeetingSummary, OrgSummary, Platform } from "@/lib/types";
 
-export function CreateDialog({ orgs, initialOrg, meetRooms, onClose, onDone }: { orgs: OrgSummary[]; initialOrg: string; meetRooms: Rooms; onClose: () => void; onDone: (m: MeetingSummary) => void }) {
+const MAX_TITLE_LENGTH = 200; // same limit as the API
+
+interface CreateDialogProps {
+  orgs: OrgSummary[];
+  initialOrg: string;
+  initialTitle?: string;
+  initialPlatform?: Platform;
+  meetRooms: Rooms;
+  onClose: () => void;
+  onDone: (meeting: MeetingSummary) => void;
+}
+
+export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatform = "meet", meetRooms, onClose, onDone }: CreateDialogProps) {
   const [org, setOrg] = useState(orgs.some((o) => o.id === initialOrg) ? initialOrg : orgs[0]?.id ?? "");
-  const [title, setTitle] = useState("");
-  const [platform, setPlatform] = useState<Platform>("meet");
+  const [title, setTitle] = useState(initialTitle);
+  const [platform, setPlatform] = useState<Platform>(initialPlatform);
   const [url, setUrl] = useState("");
   const [makeRoom, setMakeRoom] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const canMakeRoom = meetRooms[platform];
+  const platforms: Platform[] = meetRooms.livekit ? ["meet", "zoom", "livekit"] : ["meet", "zoom"];
+  const needsLink = platform !== "livekit"; // a LiveKit room comes with the meeting
+  const canMakeRoom = needsLink && meetRooms[platform];
   const wantRoom = canMakeRoom && makeRoom && !url.trim();
 
   async function submit() {
@@ -59,12 +73,12 @@ export function CreateDialog({ orgs, initialOrg, meetRooms, onClose, onDone }: {
       )}
       <div className="field">
         <label htmlFor="t">Tên phiên họp</label>
-        <input id="t" className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+        <input id="t" className="input" maxLength={MAX_TITLE_LENGTH} value={title} onChange={(e) => setTitle(e.target.value)} onFocus={(e) => e.target.select()} autoFocus />
       </div>
       <div className="field">
         <label>Nền tảng họp</label>
         <div className="choice-grid" role="radiogroup" aria-label="Nền tảng họp">
-          {(["meet", "zoom"] as const).map((p) => (
+          {platforms.map((p) => (
             <label key={p} className="choice">
               <input type="radio" name="platform" checked={platform === p} onChange={() => { setPlatform(p); setUrl(""); }} />
               {PLATFORM_LABEL[p]}
@@ -72,26 +86,46 @@ export function CreateDialog({ orgs, initialOrg, meetRooms, onClose, onDone }: {
           ))}
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="u">Link {PLATFORM_LABEL[platform]}</label>
-        <input id="u" className="input" placeholder={platform === "zoom" ? "https://zoom.us/j/123456789" : "https://meet.google.com/abc-defg-hij"} value={url} onChange={(e) => setUrl(e.target.value)} />
-        {canMakeRoom ? (
-          <label className="row small" style={{ gap: 8 }}>
-            <input type="checkbox" checked={makeRoom} disabled={!!url.trim()} onChange={(e) => setMakeRoom(e.target.checked)} />
-            Để MeetMind tạo {platform === "zoom" ? "cuộc họp Zoom" : "phòng Google Meet"} cho tôi ({platform === "zoom" ? "Zoom" : "Google"} sẽ hỏi quyền một lần)
-          </label>
-        ) : platform === "zoom" ? (
-          <span className="muted small">
-            Tạo cuộc họp trong Zoom rồi dán link mời vào đây. Có thể bổ sung sau; cần có link trước khi gọi bot vào họp.
-          </span>
-        ) : (
-          <span className="muted small">
-            Tạo phòng ở <a href="https://meet.new" target="_blank" rel="noopener noreferrer">meet.new</a> rồi dán link vào đây. Có thể bổ sung sau; cần có link trước khi gọi bot vào họp.
-          </span>
-        )}
-      </div>
+      {needsLink ? (
+        <LinkField platform={platform} url={url} onUrl={setUrl} canMakeRoom={canMakeRoom} makeRoom={makeRoom} onMakeRoom={setMakeRoom} />
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>Họp ngay trong MeetMind, không cần link hay tài khoản khác. Mời người vào bằng email hoặc mã tham gia.</p>
+      )}
       {error && <div className="error">{error}</div>}
     </Dialog>
+  );
+}
+
+interface LinkFieldProps {
+  platform: Platform;
+  url: string;
+  onUrl: (url: string) => void;
+  canMakeRoom: boolean;
+  makeRoom: boolean;
+  onMakeRoom: (make: boolean) => void;
+}
+
+/** Google Meet and Zoom: paste a link, or let MeetMind create the room. */
+function LinkField({ platform, url, onUrl, canMakeRoom, makeRoom, onMakeRoom }: LinkFieldProps) {
+  return (
+    <div className="field">
+      <label htmlFor="u">Link {PLATFORM_LABEL[platform]}</label>
+      <input id="u" className="input" placeholder={platform === "zoom" ? "https://zoom.us/j/123456789" : "https://meet.google.com/abc-defg-hij"} value={url} onChange={(e) => onUrl(e.target.value)} />
+      {canMakeRoom ? (
+        <label className="row small" style={{ gap: 8 }}>
+          <input type="checkbox" checked={makeRoom} disabled={!!url.trim()} onChange={(e) => onMakeRoom(e.target.checked)} />
+          Để MeetMind tạo {platform === "zoom" ? "cuộc họp Zoom" : "phòng Google Meet"} cho tôi ({platform === "zoom" ? "Zoom" : "Google"} sẽ hỏi quyền một lần)
+        </label>
+      ) : platform === "zoom" ? (
+        <span className="muted small">
+          Tạo cuộc họp trong Zoom rồi dán link mời vào đây. Có thể bổ sung sau; cần có link trước khi gọi bot vào họp.
+        </span>
+      ) : (
+        <span className="muted small">
+          Tạo phòng ở <a href="https://meet.new" target="_blank" rel="noopener noreferrer">meet.new</a> rồi dán link vào đây. Có thể bổ sung sau; cần có link trước khi gọi bot vào họp.
+        </span>
+      )}
+    </div>
   );
 }
 

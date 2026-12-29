@@ -1,5 +1,8 @@
 import { clearToken, getToken, loginUrl } from "./auth";
 import type {
+  ChatMessage,
+  Poll,
+  PollDraft,
   InviteResult,
   Language,
   MeetingDetail,
@@ -61,11 +64,22 @@ export interface AppConfig {
   email_code: boolean;
   meet_rooms: boolean;
   zoom_rooms: boolean;
+  livekit: boolean;
 }
 
 /** Which platforms MeetMind can create a room on by itself. */
 export type Rooms = Record<Platform, boolean>;
-export const NO_ROOMS: Rooms = { meet: false, zoom: false };
+export const NO_ROOMS: Rooms = { meet: false, zoom: false, livekit: false };
+
+export function availableRooms(config: AppConfig): Rooms {
+  return { meet: config.meet_rooms, zoom: config.zoom_rooms, livekit: config.livekit };
+}
+
+/** What the browser needs to enter a LiveKit room. */
+export interface VideoPass {
+  url: string;
+  token: string;
+}
 
 export interface Session {
   token: string;
@@ -113,6 +127,14 @@ export const api = {
       host: boolean;
       can_host_again: boolean;
     }>(`/api/meetings/${id}/zoom-sdk`),
+  videoPass: (id: string) => json<VideoPass>(`/api/meetings/${id}/video-token`, { method: "POST" }),
+  listMessages: (id: string) => json<ChatMessage[]>(`/api/meetings/${id}/messages`),
+  sendMessage: (id: string, text: string) => json<ChatMessage>(`/api/meetings/${id}/messages`, { method: "POST", ...body({ text }) }),
+  listPolls: (id: string) => json<Poll[]>(`/api/meetings/${id}/polls`),
+  createPoll: (id: string, draft: PollDraft) => json<Poll>(`/api/meetings/${id}/polls`, { method: "POST", ...body(draft) }),
+  vote: (id: string, pollId: string, choices: number[]) =>
+    json<Poll>(`/api/meetings/${id}/polls/${pollId}/vote`, { method: "PUT", ...body({ choices }) }),
+  closePoll: (id: string, pollId: string) => raw(`/api/meetings/${id}/polls/${pollId}/close`, { method: "POST" }),
   setMeetUrl: (id: string, meet_url: string | null) =>
     json<MeetingSummary>(`/api/meetings/${id}`, { method: "PATCH", ...body({ meet_url }) }),
   createMeetRoom: (id: string) => json<{ authorize_url: string }>(`/api/meetings/${id}/meet-room`, { method: "POST" }),
@@ -138,8 +160,6 @@ export const api = {
     json<{ lang: string | null; segments: Segment[] }>(
       `/api/meetings/${id}/transcript${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`,
     ),
-  translateTranscript: (id: string, lang: string) =>
-    json(`/api/meetings/${id}/transcript/translate?lang=${encodeURIComponent(lang)}`, { method: "POST" }),
 
   getMinutes: (id: string) => json<MinutesResponse | null>(`/api/meetings/${id}/minutes`),
   generateMinutes: (id: string) => json<MinutesResponse>(`/api/meetings/${id}/minutes/generate`, { method: "POST" }),

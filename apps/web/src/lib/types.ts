@@ -51,7 +51,7 @@ export interface InviteResult {
   email_failed: string[];
 }
 
-export type Platform = "meet" | "zoom";
+export type Platform = "meet" | "zoom" | "livekit";
 
 export interface MeetingSummary {
   id: string;
@@ -157,4 +157,32 @@ export interface MinutesResponse {
 export interface Language {
   code: string;
   label: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  user_id: string;
+  name: string;
+  text: string;
+  created_at: string;
+}
+
+export interface PollDraft {
+  question: string;
+  options: string[];
+  is_multiple: boolean;
+}
+
+export interface Poll {
+  id: string;
+  question: string;
+  options: { text: string; votes: number }[];
+  is_multiple: boolean;
+  is_open: boolean;
+  voter_count: number;
+  /** Grows with every change: tells which of two versions is newer. */
+  revision: number;
+  created_at: string;
+  /** Options this reader chose; empty when they have not voted. */
+  my_choices: number[];
 }

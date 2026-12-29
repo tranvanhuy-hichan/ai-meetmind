@@ -35,6 +35,7 @@
   --r-lg: 20px;
   --pill: 999px;
   --shadow: 0 1px 2px rgba(40, 28, 90, 0.04), 0 6px 18px rgba(40, 28, 90, 0.05);
+  --shadow-raised: 0 1px 2px rgba(40, 28, 90, 0.12), 0 8px 24px rgba(40, 28, 90, 0.14);
   --shadow-pop: 0 18px 44px rgba(40, 28, 90, 0.18);
 
   --font: var(--font-body), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
