@@ -197,9 +197,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     onEnd: endMeeting,
   };
   // in a call that is on screen, the host buttons sit with the other controls over the video
-  const callBar = call?.meetingId === meeting.id && shownStage === "video" ? barSlot : null;
-  let hostInCall: RoomBarProps["hostInCall"] = "no";
-  if (callBar) hostInCall = isStageOnMobile ? "yes" : "out-of-sight";
+  const callBar = call?.meetingId === meeting.id ? barSlot : null; // on screen on every tab while in the call
+  const hostInCall = callBar !== null;
 
   return (
     <div className="room room-live">

@@ -74,9 +74,24 @@
 .lk-bar .record-toggle { background: #3a3156; border-color: transparent; color: #fff; }
 .lk-bar .record-toggle:hover:not(:disabled) { background: #4b4070; }
 .lk-bar .record-toggle.on { background: #fff; color: var(--red); }
-.host-phone { display: none; }
 @media (max-width: 900px) {
-  .host-phone { display: contents; }
   .lk-bar .lk-host > * { width: 40px; padding: 0; border-radius: 50%; }
   .lk-bar .lk-host > :first-child { margin-left: 4px; }
+}
+
+/* another tab is open: only the buttons of the call are left, in a strip under it */
+.video-pane.docked { order: 1; flex: 0 0 auto; }
+.video-pane.docked :is(.call-slot, .call-docked, .lk-stage) { flex: 0 0 auto; }
+.video-pane.docked :is(.lk-grid, .lk-focus) { display: none; }
+.video-pane.docked .lk-bar { position: static; align-self: center; margin: 8px; transform: none; box-shadow: none; opacity: 1; }
+.video-pane.docked .lk-message { position: static; margin: 8px; }
+.has-dock .live-captions { bottom: 76px; }
+@media (max-width: 900px) {
+  /* a phone showing chat, polls or people: the same strip, below that pane */
+  .room-body > .stage.stage-away { order: 1; flex: 0 0 auto; }
+  .stage.stage-away > :not(.video-pane) { display: none; }
+  .stage-away .video-pane { flex: 0 0 auto; }
+  .stage-away .video-pane :is(.call-slot, .call-docked, .lk-stage) { flex: 0 0 auto; }
+  .stage-away .video-pane :is(.lk-grid, .lk-focus) { display: none; }
+  .stage-away .video-pane .lk-bar { position: static; align-self: center; margin: 8px; transform: none; box-shadow: none; opacity: 1; }
 }

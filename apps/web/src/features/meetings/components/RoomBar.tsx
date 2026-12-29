@@ -30,8 +30,8 @@ export interface Props {
   hasPollPanel: boolean;
   isRecording: boolean;
   onToggleRecording: () => void;
-  /** The host buttons are in the bar over the video: here they are only for a phone that is showing another pane. */
-  hostInCall: "no" | "yes" | "out-of-sight";
+  /** The host buttons are in the bar of the call, not up here. */
+  hostInCall: boolean;
   onToggleCaptions: () => void;
   onToggleSide: (tab: SideTab) => void;
   onStage: (tab: StageTab) => void;
@@ -87,8 +87,7 @@ export function RoomBar(props: Props) {
           <BarButton desktopOnly label="Bỏ phiếu" badge={props.waitingPollCount} active={side === "polls"} onClick={() => props.onToggleSide("polls")} icon={<IconPoll size={20} />} />
         )}
         <BarButton desktopOnly label="Thành viên" count={props.participantCount} active={side === "people"} onClick={() => props.onToggleSide("people")} icon={<IconUsers size={20} />} />
-        {props.hostInCall === "no" && <HostControls {...props} />}
-        {props.hostInCall === "out-of-sight" && <span className="host-phone"><HostControls {...props} /></span>}
+        {!props.hostInCall && <HostControls {...props} />}
       </div>
     </header>
   );

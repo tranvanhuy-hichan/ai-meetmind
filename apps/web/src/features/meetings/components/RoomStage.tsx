@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { useCall } from "@/features/livekit/call/CallProvider";
 import { ZoomEmbed } from "@/features/meetings/components/ZoomEmbed";
 import type { StageTab } from "@/features/meetings/roomView";
 import type { MeetingSummary } from "@/lib/types";
@@ -37,13 +38,17 @@ export function RoomStage(props: Props) {
   const showVideo = tab === "video";
   const classes = ["stage"];
   if (showVideo) classes.push("stage-video");
-  if (props.hiddenOnMobile) classes.push("mobile-room-pane-hide");
+  const { call } = useCall();
+  // In a call, its buttons stay on screen whatever is being looked at: the pane shrinks to them instead of hiding.
+  const isInCall = call?.meetingId === meeting.id;
+  if (isInCall && !showVideo) classes.push("has-dock");
+  if (props.hiddenOnMobile) classes.push(isInCall ? "stage-away" : "mobile-room-pane-hide");
 
   return (
     <div className={classes.join(" ")}>
       {hasVideo && (
         // stays mounted while the documents tab is open, so nobody drops out of the meeting
-        <section className="video-pane" hidden={!showVideo} aria-label="Cuộc họp">
+        <section className={`video-pane ${isInCall && !showVideo ? "docked" : ""}`} hidden={!showVideo && !isInCall} aria-label="Cuộc họp">
           {meeting.platform === "zoom" ? (
             <ZoomEmbed meetingId={meeting.id} url={meeting.meet_url ?? ""} />
           ) : (
