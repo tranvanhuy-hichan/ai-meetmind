@@ -7,9 +7,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from meetmind.infrastructure.audio.ffmpeg import FfmpegEncoder
 from meetmind.infrastructure.auth.google import GoogleIdentityVerifier
 from meetmind.infrastructure.db.collaboration import SqlChatStore, SqlPollStore
 from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
+from meetmind.infrastructure.db.recordings import SqlRecordingStore
 from meetmind.infrastructure.db.sql import SqlRepository
 from meetmind.infrastructure.db.tasks import SqlTaskStore
 from meetmind.infrastructure.docproc.libreoffice import LibreOfficeProcessor
@@ -40,6 +42,7 @@ from meetmind.application.services.polls import PollService
 from meetmind.application.services.post_meeting import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.presenter import PresenterService
+from meetmind.application.services.recordings import RecordingArchive, RecordingControl
 from meetmind.application.services.recovery import RecoveryService
 from meetmind.application.services.reminders import ReminderService
 from meetmind.application.services.tasks import TaskService
@@ -77,6 +80,9 @@ class Container:
     meetings: MeetingService
     directory: MeetingDirectory
     documents: DocumentService
+    recordings: RecordingArchive
+    recorder: RecordingControl
+    recordings_dir: Path
     presenter: PresenterService
     chat: ChatService
     polls: PollService
@@ -110,6 +116,7 @@ class Container:
         self.spawn(self._track_older_minutes())
         self.spawn(self.recovery.run())
         self.spawn(self.reminders.run())
+        self.spawn(self.recordings.resume(self.recordings_dir, self.shared.leases))
         if self.announcer is not None:
             self.spawn(self.announcer.run())
         if self.gateway is not None:
@@ -183,10 +190,16 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     post_meeting = PostMeetingService(
         repo, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
     )
-    pipeline = LivePipeline(bot, repo, bus, presence, translation, shared.leases, on_ended=post_meeting.finalize)
+    store = build_store(config["storage"], data_dir)
+    recording_store = SqlRecordingStore(repo.session)
+    recordings = RecordingArchive(recording_store, access, store, FfmpegEncoder(), bus)
+    recordings_dir = data_dir / "recordings"
+    pipeline = LivePipeline(
+        bot, repo, bus, presence, translation, shared.leases,
+        on_ended=post_meeting.finalize, recordings_dir=recordings_dir, on_recorded=recordings.save,
+    )
     recovery = RecoveryService(repo, shared.leases, post_meeting.finalize, bot.release_orphans)
 
-    store = build_store(config["storage"], data_dir)
     mailer = build_mailer(config["email"])
     invitations = InvitationService(repo, mailer)
     identity = (
@@ -234,6 +247,9 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         translation=translation,
         pipeline=pipeline,
         store=store,
+        recordings=recordings,
+        recorder=RecordingControl(recording_store, access, pipeline, bus),
+        recordings_dir=recordings_dir,
         mailer=mailer,
         auth=AuthService(repo, mailer, invitations, email_code_enabled=email_code),
         identity=identity,

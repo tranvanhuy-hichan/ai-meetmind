@@ -20,6 +20,7 @@ interface Props {
   hiddenOnMobile: boolean;
   documents: ReactNode;
   results: ReactNode;
+  recordings: ReactNode;
   minutes: ReactNode;
   captions: ReactNode;
 }
@@ -46,7 +47,7 @@ export function RoomStage(props: Props) {
           {meeting.platform === "zoom" ? (
             <ZoomEmbed meetingId={meeting.id} url={meeting.meet_url ?? ""} />
           ) : (
-            <LiveKitStage meetingId={meeting.id} userName={props.userName} />
+            <LiveKitStage meetingId={meeting.id} title={meeting.title} userName={props.userName} />
           )}
         </section>
       )}
@@ -54,6 +55,7 @@ export function RoomStage(props: Props) {
       {/* stays mounted too: edits that are not saved must survive a look at another tab */}
       {props.minutes && <div className="stage-minutes" hidden={tab !== "minutes"}>{props.minutes}</div>}
       {tab === "results" && props.results}
+      {tab === "recordings" && props.recordings}
       {props.captions}
     </div>
   );

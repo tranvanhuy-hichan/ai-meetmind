@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  IconArrowLeft, IconBot, IconCaption, IconChat, IconExternal, IconPoll, IconStop, IconTranscript, IconUsers,
+  IconArrowLeft, IconBot, IconCaption, IconChat, IconExternal, IconMic, IconPoll, IconStop, IconTranscript, IconUsers,
 } from "@/components/ui/Icons";
 import { RoomClock } from "@/features/meetings/components/RoomClock";
 import type { SideTab, StageTab } from "@/features/meetings/roomView";
@@ -28,6 +28,8 @@ interface Props {
   /** What the stage can show; with a single choice there is nothing to switch. */
   stageTabs: StageTab[];
   hasPollPanel: boolean;
+  isRecording: boolean;
+  onToggleRecording: () => void;
   onToggleCaptions: () => void;
   onToggleSide: (tab: SideTab) => void;
   onStage: (tab: StageTab) => void;
@@ -35,6 +37,9 @@ interface Props {
   onStart: () => void;
   onEnd: () => void;
 }
+
+/** A LiveKit room has no bot to speak of. */
+const LIVEKIT_STATUS: Partial<Record<MeetingStatus, string>> = { bot_joining: "Đang kết nối", bot_failed: "Phiên âm lỗi" };
 
 /** The only bar of the room: where you are, what is on screen, and the action of the host. */
 export function RoomBar(props: Props) {
@@ -46,6 +51,7 @@ export function RoomBar(props: Props) {
     minutes: "Biên bản",
     docs: "Tài liệu",
     results: "Kết quả phiếu",
+    recordings: "Bản ghi",
   };
   const platformName = PLATFORM_LABEL[meeting.platform ?? "meet"];
 
@@ -55,8 +61,9 @@ export function RoomBar(props: Props) {
       <strong className="bar-title truncate" title={meeting.title}>{meeting.title}</strong>
       <span className={`status ${status}`}>
         {isLive && <span className="live-dot" />}
-        {status === "live" ? "Đang ghi" : STATUS_LABEL[status]}
+        {(meeting.platform === "livekit" && LIVEKIT_STATUS[status]) || STATUS_LABEL[status]}
       </span>
+      {props.isRecording && <span className={`status live recording-badge ${props.canManage ? "has-button" : ""}`} role="status"><IconMic size={13} />Đang ghi âm</span>}
       {meeting.started_at && <RoomClock running={!props.isOver} startedAt={meeting.started_at} endedAt={meeting.ended_at} />}
 
       {props.stageTabs.length > 1 && (
@@ -78,21 +85,27 @@ export function RoomBar(props: Props) {
           <BarButton desktopOnly label="Bỏ phiếu" badge={props.waitingPollCount} active={side === "polls"} onClick={() => props.onToggleSide("polls")} icon={<IconPoll size={20} />} />
         )}
         <BarButton desktopOnly label="Thành viên" count={props.participantCount} active={side === "people"} onClick={() => props.onToggleSide("people")} icon={<IconUsers size={20} />} />
+        {props.canManage && status === "live" && meeting.platform === "livekit" && (
+          <button className={`btn sm record-toggle ${props.isRecording ? "on" : ""}`} aria-label={props.isRecording ? "Dừng ghi âm" : "Ghi âm"} disabled={props.busy} onClick={props.onToggleRecording}>
+            <IconMic size={16} /><span>{props.isRecording ? "Dừng ghi âm" : "Ghi âm"}</span>
+          </button>
+        )}
         <HostAction {...props} />
       </div>
     </header>
   );
 }
 
-/** Start or stop writing down the meeting; only the host and co-hosts see it. */
+/** Start or stop transcribing the meeting; only the host and co-hosts see it. */
 function HostAction({ meeting, status, canManage, busy, onStart, onEnd }: Props) {
   if (!canManage) return null;
 
-  if (status === "created" || status === "bot_failed") {
-    const isLiveKit = meeting.platform === "livekit";
+  const isLiveKit = meeting.platform === "livekit";
+  // a LiveKit room is transcribed as soon as someone enters it; the button is only there to try again after a failure
+  if (status === "bot_failed" || (status === "created" && !isLiveKit)) {
     const isReady = isLiveKit || !!meeting.meet_url;
     let label = status === "bot_failed" ? "Gọi lại bot" : "Gọi bot";
-    if (isLiveKit) label = "Bắt đầu ghi";
+    if (isLiveKit) label = "Phiên âm lại";
     return (
       <button className="btn sm primary" disabled={busy || !isReady} title={isReady ? "" : "Thêm link cuộc họp ở mục Thành viên trước"} onClick={onStart}>
         <IconBot size={16} />{label}
@@ -101,7 +114,7 @@ function HostAction({ meeting, status, canManage, busy, onStart, onEnd }: Props)
   }
 
   if (status === "bot_joining" || status === "live") {
-    const label = status === "live" ? "Kết thúc" : "Hủy bot";
+    const label = status === "live" ? "Kết thúc" : isLiveKit ? "Hủy" : "Hủy bot";
     return (
       <button className="btn sm solid-danger bar-end" aria-label={label} disabled={busy} onClick={onEnd}>
         <IconStop size={14} /><span>{label}</span>

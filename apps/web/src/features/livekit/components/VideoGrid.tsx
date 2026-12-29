@@ -33,7 +33,7 @@ export function VideoGrid() {
   );
 }
 
-function PersonTile({ track }: { track: TrackReferenceOrPlaceholder }) {
+export function PersonTile({ track }: { track: TrackReferenceOrPlaceholder }) {
   const { participant } = track;
   const isSpeaking = useIsSpeaking(participant);
   const isMicrophoneOff = useIsMuted({ participant, source: Track.Source.Microphone });

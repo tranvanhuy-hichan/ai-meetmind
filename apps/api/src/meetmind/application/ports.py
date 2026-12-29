@@ -5,6 +5,7 @@ Adapters live in `adapters/`; the core never imports them.
 from __future__ import annotations
 
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
 from meetmind.domain.models import (
@@ -27,6 +28,7 @@ from meetmind.domain.models import (
     Poll,
     PresenterState,
     ProcessedDocument,
+    Recording,
     Segment,
     Task,
     TextMatch,
@@ -53,6 +55,36 @@ class MeetingBot(Protocol):
     async def get_recording(self, meeting_id: str) -> str | None:
         """Local path of the recording after the meeting, if available."""
         ...
+
+
+class RecordingBot(Protocol):
+    """A bot that hears the sound itself and so can write it down."""
+
+    async def start_recording(self, meeting_id: str, path: str) -> None: ...
+
+    async def stop_recording(self, meeting_id: str) -> None:
+        """A `recorded` event follows, with the path, once the file is complete."""
+        ...
+
+
+class AudioEncoder(Protocol):
+    async def encode(self, pcm_path: Path) -> bytes:
+        """Raw 16 kHz mono 16-bit sound in, an AAC file (.m4a) out."""
+        ...
+
+
+class RecordingStore(Protocol):
+    async def add(self, meeting_id: str) -> Recording: ...
+
+    async def get(self, recording_id: str) -> Recording | None: ...
+
+    async def list_for(self, meeting_id: str) -> list[Recording]:
+        """Oldest first."""
+        ...
+
+    async def update(self, recording_id: str, **fields: Any) -> None: ...
+
+    async def delete(self, recording_id: str) -> None: ...
 
 
 class ASR(Protocol):

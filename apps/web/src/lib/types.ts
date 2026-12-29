@@ -213,3 +213,11 @@ export interface Poll {
   /** Options this reader chose; empty when they have not voted. */
   my_choices: number[];
 }
+
+export interface Recording {
+  id: string;
+  status: "recording" | "saving" | "ready" | "failed";
+  started_at: string;
+  duration_ms: number;
+  size: number;
+}

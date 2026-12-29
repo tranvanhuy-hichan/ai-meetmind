@@ -46,3 +46,19 @@
   .lk-strip { flex-direction: row; flex: 0 0 84px; overflow-x: auto; }
   .lk-strip .lk-tile { flex: 0 0 120px; }
 }
+
+/* the call: in its place on the meeting page, or a small window in the corner anywhere else */
+.call-slot, .call-docked { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.call-mini { position: fixed; z-index: 60; right: 16px; bottom: 16px; width: 340px; height: 244px; display: flex; flex-direction: column; border-radius: 16px; background: #1c1432; box-shadow: 0 18px 44px rgba(20, 12, 46, 0.4); overflow: hidden; }
+.mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; font-size: 13px; }
+.mini-head a { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; color: #fff; }
+.mini-head a:hover { background: #3a3156; }
+.mini-view { position: relative; display: grid; flex: 1 1 0; min-height: 0; padding: 0 6px; }
+.mini-open { position: absolute; inset: 0; z-index: 1; }
+.call-mini .lk-bar { position: static; align-self: center; margin: 6px 0; transform: none; border: 0; background: none; box-shadow: none; padding: 0; }
+.call-mini .lk-bar .lk-button { width: 34px; height: 34px; }
+.call-mini .lk-name { left: 8px; top: 8px; }
+@media (max-width: 900px) {
+  .call-mini { right: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); width: 210px; height: 190px; } /* above the bottom menu */
+  .call-mini .lk-bar { gap: 6px; }
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import AsyncIterator
 
 from meetmind.infrastructure.demo_data import SCRIPT
@@ -15,6 +16,7 @@ class _Run:
     events: asyncio.Queue = field(default_factory=asyncio.Queue)
     task: asyncio.Task | None = None
     finished: bool = False
+    recording: str | None = None
 
 
 class FakeBot:
@@ -44,6 +46,22 @@ class FakeBot:
 
     def events(self, meeting_id: str) -> AsyncIterator[MeetingEvent]:
         return self._drain(self._runs[meeting_id].events)
+
+    async def start_recording(self, meeting_id: str, path: str) -> None:
+        self._runs[meeting_id].recording = path
+
+    async def stop_recording(self, meeting_id: str) -> None:
+        self._finish_recording(self._runs[meeting_id])
+
+    @staticmethod
+    def _finish_recording(run: _Run) -> None:
+        """There is no sound in a demo: the file holds two seconds of silence."""
+        path, run.recording = run.recording, None
+        if path is None:
+            return
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(bytes(64000))
+        run.events.put_nowait(MeetingEvent("recorded", path))
 
     async def get_recording(self, meeting_id: str) -> str | None:
         return None
@@ -81,6 +99,7 @@ class FakeBot:
         if run.finished:
             return
         run.finished = True
+        self._finish_recording(run)
         run.events.put_nowait(MeetingEvent("ended"))
         run.events.put_nowait(None)
         run.segments.put_nowait(None)

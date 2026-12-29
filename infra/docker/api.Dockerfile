@@ -18,7 +18,7 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     XDG_CACHE_HOME=/tmp/cache XDG_CONFIG_HOME=/tmp/config \
     API_HOST=0.0.0.0 API_PORT=8000
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-impress fonts-dejavu fonts-noto-core \
+ && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-impress ffmpeg fonts-dejavu fonts-noto-core \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid ${APP_GID} app && useradd --uid ${APP_UID} --gid ${APP_GID} --create-home app \
  && mkdir -p /data && chown app:app /data

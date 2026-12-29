@@ -21,6 +21,7 @@ export function MobileRoomTabs({ tab, stageTabs, hasPollPanel, unreadCount, onTa
   if (hasPollPanel) tabs.push({ id: "polls", label: "Bỏ phiếu" });
   tabs.push({ id: "people", label: "Thành viên" });
   // poll results are in the poll panel already
+  if (stageTabs.includes("recordings")) tabs.unshift({ id: "recordings", label: "Bản ghi" });
   if (stageTabs.includes("docs")) tabs.unshift({ id: "docs", label: "Tài liệu" });
   if (stageTabs.includes("minutes")) tabs.unshift({ id: "minutes", label: "Biên bản" });
   if (stageTabs.includes("video")) tabs.unshift({ id: "video", label: "Phòng họp" });

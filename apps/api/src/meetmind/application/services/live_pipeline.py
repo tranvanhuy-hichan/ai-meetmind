@@ -5,6 +5,7 @@ import logging
 from collections import deque
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Awaitable, Callable
 
 from meetmind.domain.errors import Invalid
@@ -38,6 +39,8 @@ class LivePipeline:
         leases: MeetingLeases,
         on_ended: FinalizeHook | None = None,
         context_size: int = 4,
+        recordings_dir: Path | None = None,
+        on_recorded: Callable[[str], Awaitable[None]] | None = None,
     ):
         self._bot = bot
         self._repo = repo
@@ -47,6 +50,8 @@ class LivePipeline:
         self._leases = leases
         self._on_ended = on_ended
         self._context_size = context_size
+        self._recordings_dir = recordings_dir
+        self._on_recorded = on_recorded
         self._runs: dict[str, tuple[asyncio.Task, asyncio.Task]] = {}
         self._context: dict[str, deque[Segment]] = {}
         self._background: set[asyncio.Task] = set()
@@ -82,6 +87,23 @@ class LivePipeline:
             raise Invalid("Bot chưa ở trong cuộc họp")
         await self._bus.publish(PIPELINE_COMMANDS, {"type": "stop", "meeting_id": meeting_id})
 
+    async def start_recording(self, meeting_id: str, recording_id: str) -> None:
+        await self._record(meeting_id, recording_id)
+
+    async def stop_recording(self, meeting_id: str) -> None:
+        await self._record(meeting_id, None)
+
+    async def _record(self, meeting_id: str, recording_id: str | None) -> None:
+        """Starts writing the sound down under `recording_id`, or stops when it is None."""
+        if not self.is_running(meeting_id):
+            if not await self._leases.is_held(meeting_id):
+                raise Invalid("Bot chưa ở trong cuộc họp")
+            await self._bus.publish(PIPELINE_COMMANDS, {"type": "record", "meeting_id": meeting_id, "recording_id": recording_id})
+        elif recording_id is None:
+            await self._bot.stop_recording(meeting_id)
+        else:
+            await self._bot.start_recording(meeting_id, str(self._recordings_dir / f"{recording_id}.pcm"))
+
     async def shutdown(self) -> None:
         tasks = [task for run in self._runs.values() for task in run]
         tasks.extend(self._background)
@@ -95,12 +117,15 @@ class LivePipeline:
         while True:
             command = await commands.get()
             meeting_id = command.get("meeting_id", "")
-            if command.get("type") != "stop" or not self.is_running(meeting_id):
+            if not self.is_running(meeting_id):
                 continue
             try:
-                await self._bot.leave(meeting_id)
+                if command.get("type") == "stop":
+                    await self._bot.leave(meeting_id)
+                elif command.get("type") == "record":
+                    await self._record(meeting_id, command.get("recording_id"))
             except Exception:
-                log.exception("could not stop %s for another process", meeting_id)
+                log.exception("could not %s %s for another process", command.get("type"), meeting_id)
 
     async def _keep_leases(self) -> None:
         while True:
@@ -153,6 +178,9 @@ class LivePipeline:
             await self._set_status(meeting_id, MeetingStatus.LIVE)
         elif event.type == "waiting":
             await self._publish(meeting_id, {"type": "bot.waiting", "detail": event.detail})
+        elif event.type == "recorded":
+            if self._on_recorded:
+                self._spawn(self._on_recorded(event.detail))
         elif event.type == "failed":
             await self._set_status(meeting_id, MeetingStatus.BOT_FAILED)
             return True

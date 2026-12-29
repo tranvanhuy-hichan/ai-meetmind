@@ -12,13 +12,14 @@ function canShareScreen(): boolean {
   return typeof navigator !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices;
 }
 
-export function MediaControls({ onError }: { onError: (message: string) => void }) {
+/** `compact` leaves out screen sharing, which has no room in the corner window. */
+export function MediaControls({ onError, compact = false }: { onError: (message: string) => void; compact?: boolean }) {
   const room = useRoomContext();
   return (
     <div className="lk-buttons lk-bar" role="toolbar" aria-label="Micro, camera và màn hình">
       <Toggle source={Track.Source.Microphone} name="micro" on={<IconMic size={20} />} off={<IconMicOff size={20} />} onError={onError} />
       <Toggle source={Track.Source.Camera} name="camera" on={<IconVideo size={20} />} off={<IconVideoOff size={20} />} onError={onError} />
-      {canShareScreen() && (
+      {!compact && canShareScreen() && (
         <Toggle source={Track.Source.ScreenShare} name="chia sẻ màn hình" on={<IconScreenShare size={20} />} off={<IconScreenShare size={20} />} onError={onError} />
       )}
       <button type="button" className="lk-button leave" aria-label="Rời phòng" title="Rời phòng" onClick={() => room.disconnect()}>

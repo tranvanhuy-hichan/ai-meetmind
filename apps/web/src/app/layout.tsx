@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
+import { CallProvider } from "@/features/livekit/call/CallProvider";
 import { AuthProvider } from "@/lib/auth";
 
 const bodyFont = Be_Vietnam_Pro({
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="vi" className={`${bodyFont.variable} ${displayFont.variable}`}>
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <CallProvider>{children}</CallProvider>
+        </AuthProvider>
       </body>
     </html>
   );

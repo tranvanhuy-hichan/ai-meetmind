@@ -5,12 +5,14 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import AsyncIterator
 
 from livekit import rtc
 
 from meetmind.domain.models import MeetingEvent, Segment
 from meetmind.domain.platforms import livekit_room
+from meetmind.infrastructure.audio.mixer import AudioMixer
 from meetmind.infrastructure.meet.livekit import LiveKitRooms
 from meetmind.infrastructure.speech.whisper_stream import SAMPLE_RATE, WhisperClient, WhisperStream
 
@@ -31,6 +33,8 @@ class _Run:
     stopping: bool = False
     empty_since: float | None = None
     watcher: asyncio.Task | None = None
+    mixer: AudioMixer | None = None  # set while the host records the sound
+    recording_since: float = 0.0
 
 
 class LiveKitBot:
@@ -60,6 +64,23 @@ class LiveKitBot:
         run = self._runs.get(meeting_id)
         if run is not None:
             run.stopping = True
+
+    async def start_recording(self, meeting_id: str, path: str) -> None:
+        run = self._runs[meeting_id]
+        self._finish_recording(run)
+        run.recording_since = time.monotonic()
+        run.mixer = AudioMixer(Path(path))
+
+    async def stop_recording(self, meeting_id: str) -> None:
+        self._finish_recording(self._runs[meeting_id])
+
+    @staticmethod
+    def _finish_recording(run: _Run) -> None:
+        mixer, run.mixer = run.mixer, None
+        if mixer is None:
+            return
+        mixer.close(time.monotonic() - run.recording_since)
+        run.events.put_nowait(MeetingEvent("recorded", str(mixer.path)))
 
     def segments(self, meeting_id: str) -> AsyncIterator[Segment]:
         return self._drain(self._runs[meeting_id].segments)
@@ -111,7 +132,10 @@ class LiveKitBot:
             async for event in stream:
                 name = participant.name or "Người nói"
                 now_ms = int(time.time() * 1000)
-                await run.transcript.send(participant.identity, name, bytes(event.frame.data), now_ms)
+                pcm = bytes(event.frame.data)
+                if run.mixer is not None:
+                    run.mixer.add(track.sid, pcm, time.monotonic() - run.recording_since)
+                await run.transcript.send(participant.identity, name, pcm, now_ms)
         finally:
             await stream.aclose()
 
@@ -131,6 +155,7 @@ class LiveKitBot:
             outcome = MeetingEvent("failed", "Phiên âm bị gián đoạn")
         finally:
             await self._stop_listening(run)
+            self._finish_recording(run)  # before the last event: it has to be saved with the meeting
             await run.transcript.close()
             self._runs.pop(meeting_id, None)
             run.segments.put_nowait(None)

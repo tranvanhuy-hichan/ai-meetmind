@@ -4,7 +4,8 @@ from typing import AsyncIterator, Awaitable, Callable
 
 from meetmind.domain.models import MeetingEvent, Segment
 from meetmind.domain.platforms import MEET, detect_platform
-from meetmind.application.ports import MeetingBot
+from meetmind.application.ports import MeetingBot, RecordingBot
+from meetmind.domain.errors import Invalid
 
 
 class PlatformBotRouter:
@@ -25,6 +26,18 @@ class PlatformBotRouter:
 
     async def leave(self, meeting_id: str) -> None:
         await self._by_meeting[meeting_id].leave(meeting_id)
+
+    async def start_recording(self, meeting_id: str, path: str) -> None:
+        await self._recorder(meeting_id).start_recording(meeting_id, path)
+
+    async def stop_recording(self, meeting_id: str) -> None:
+        await self._recorder(meeting_id).stop_recording(meeting_id)
+
+    def _recorder(self, meeting_id: str) -> RecordingBot:
+        bot = self._by_meeting[meeting_id]
+        if not hasattr(bot, "start_recording"):
+            raise Invalid("Nền tảng này chưa ghi âm được")
+        return bot
 
     def segments(self, meeting_id: str) -> AsyncIterator[Segment]:
         return self._by_meeting[meeting_id].segments(meeting_id)

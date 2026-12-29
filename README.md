@@ -4,6 +4,8 @@
 
 Audio theo người nói từ Attendee được gửi tới dịch vụ phiên âm riêng. Whisper `base` tạo chữ tạm khi đang nói, `small` sửa bản cuối. Phụ đề hiện trên vùng Zoom/tài liệu và trong khung transcript, có nút **CC**.
 
+Trong phòng LiveKit, chủ trì bấm **Ghi âm** khi đang họp: tiếng các micro được trộn thành một file `.m4a` lưu trên MinIO, xem ở thẻ **Bản ghi** sau khi họp xong (cần `ffmpeg`, đã có trong image API; chạy API trực tiếp trên máy thì cài riêng). Video và cuộc họp Meet/Zoom chưa ghi được.
+
 ## Chạy hằng ngày
 
 Sau khi đã cấu hình `.env`, từ thư mục gốc chỉ cần:

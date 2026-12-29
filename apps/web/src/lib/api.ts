@@ -16,6 +16,7 @@ import type {
   Segment,
   User,
   DocumentInfo,
+  Recording,
 } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
@@ -216,9 +217,14 @@ export const api = {
     json<MinutesResponse>(`/api/meetings/${id}/minutes`, { method: "PUT", ...body({ minutes, status }) }),
   exportMinutes: async (id: string, format: "docx" | "md", title: string) =>
     saveBlob(await (await raw(`/api/meetings/${id}/minutes/export?format=${format}`)).blob(), `Bien-ban-${title}.${format}`),
+  listRecordings: (id: string) => json<Recording[]>(`/api/meetings/${id}/recordings`),
+  startRecording: (id: string) => json<Recording>(`/api/meetings/${id}/recordings`, { method: "POST" }),
+  stopRecording: (id: string) => raw(`/api/meetings/${id}/recordings/stop`, { method: "POST" }),
+  deleteRecording: (recordingId: string) => raw(`/api/recordings/${recordingId}`, { method: "DELETE" }),
+  fetchRecording: async (recordingId: string): Promise<Blob> => (await raw(`/api/recordings/${recordingId}/file`)).blob(),
 };
 
-function saveBlob(blob: Blob, filename: string): void {
+export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

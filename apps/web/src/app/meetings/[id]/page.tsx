@@ -15,6 +15,8 @@ import { MinutesStage } from "@/features/minutes/components/MinutesStage";
 import { PollPanel } from "@/features/polls/components/PollPanel";
 import { PollPopup } from "@/features/polls/components/PollPopup";
 import { PollStage } from "@/features/polls/components/PollStage";
+import { RecordingStage } from "@/features/recordings/components/RecordingStage";
+import { useRecordings } from "@/features/recordings/hooks/useRecordings";
 import { usePolls } from "@/features/polls/hooks/usePolls";
 import { IconClose } from "@/components/ui/Icons";
 import { RoomSkeleton } from "@/components/ui/Skeleton";
@@ -45,6 +47,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [stageTab, setStageTab] = useState<StageTab>("video");
   const chat = useChat(room.detail ? params.id : "", user?.id ?? "", room, side === "chat");
   const polls = usePolls(room.detail ? params.id : "", room);
+  const { recordings, reload: reloadRecordings } = useRecordings(room.detail ? params.id : "", room);
   const [captionsOn, setCaptionsOn] = useState(true);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -102,6 +105,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const showDocs = room.documents.length > 0 || (manage && !meetingOver);
   const stageTabs: StageTab[] = showDocs ? ["docs"] : [];
   if (shownPolls.length > 0) stageTabs.push("results");
+  if (meetingOver && recordings.length > 0) stageTabs.push("recordings");
+  const isRecording = !meetingOver && recordings.some((recording) => recording.status === "recording");
   if (room.hasMinutes || meetingOver) stageTabs.unshift("minutes"); // first, so it opens by itself once the call is over
   if (hasVideo) stageTabs.unshift("video");
   const shownStage = stageTabs.includes(stageTab) ? stageTab : stageTabs[0] ?? "docs"; // with nothing to show, the documents pane says so
@@ -152,7 +157,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   }
 
   function showMobileTab(tab: MobileTab) {
-    if (tab === "video" || tab === "docs" || tab === "results" || tab === "minutes") {
+    if (tab === "video" || tab === "docs" || tab === "results" || tab === "minutes" || tab === "recordings") {
       showStage(tab);
       setSide(null); // the panel is not on screen now, so new messages count as unread
       return;
@@ -179,6 +184,11 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         unreadCount={chat.unreadCount}
         waitingPollCount={shownPolls.filter((poll) => poll.is_open && poll.my_choices.length === 0).length}
         onToggleCaptions={toggleCaptions}
+        isRecording={isRecording}
+        onToggleRecording={() => run(async () => {
+          await (isRecording ? api.stopRecording(meeting.id) : api.startRecording(meeting.id));
+          reloadRecordings();
+        })}
         onToggleSide={toggleSide}
         onStage={showStage}
         onOpenMeet={openMeet}
@@ -203,6 +213,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           hasVideo={hasVideo}
           tab={shownStage}
           results={<PollStage polls={shownPolls} />}
+          recordings={<RecordingStage title={meeting.title} recordings={recordings} canManage={manage} onDeleted={reloadRecordings} />}
           minutes={
             stageTabs.includes("minutes") && (
               <MinutesStage

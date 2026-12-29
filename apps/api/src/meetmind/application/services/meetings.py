@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -35,6 +36,8 @@ def validate_lang(lang: str | None) -> str | None:
     if lang not in LANGUAGES:
         raise Invalid(f"Ngôn ngữ không được hỗ trợ: {lang}")
     return lang
+
+log = logging.getLogger(__name__)
 
 
 class MeetingService:
@@ -160,6 +163,18 @@ class MeetingService:
         if meeting.status in (MeetingStatus.BOT_JOINING.value, MeetingStatus.LIVE.value):
             raise Invalid("Phiên họp đang diễn ra")
         await self._pipeline.start(meeting_id, link)
+
+    async def start_on_entry(self, meeting_id: str) -> None:
+        """A LiveKit meeting is transcribed from when the first person enters its room; nobody has to press anything.
+
+        One that failed is left to the host to start again, so that entering does not retry over and over."""
+        meeting = await self._access.meeting(meeting_id)
+        if meeting.platform != LIVEKIT or meeting.status != MeetingStatus.CREATED.value:
+            return
+        try:
+            await self._pipeline.start(meeting_id, livekit_link(meeting_id))
+        except Invalid as exc:  # somebody else was first, or it failed: the meeting shows which
+            log.info("transcript of %s not started on entry: %s", meeting_id, exc)
 
     async def end(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)
