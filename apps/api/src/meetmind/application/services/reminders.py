@@ -8,7 +8,7 @@ from meetmind.common.ports import EmailSender
 from meetmind.application.ports import Repository
 from meetmind.modules.task.task_ports import TaskRepository
 from meetmind.common.mail import meeting_reminder_mail, task_reminder_mail
-from meetmind.application.services.orgs import login_link
+from meetmind.modules.organization.organization_service import login_link
 from meetmind.modules.guest.guest_model import is_guest
 from meetmind.common.dates import LOCAL_TIME
 from meetmind.common.models import EmailMessage

@@ -7,7 +7,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import Connection, Invitation, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation
+from meetmind.domain.models import Connection, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation
+from meetmind.modules.organization.organization_model import Invitation, OrgMember, Organization
 from meetmind.domain.workers import Worker, WorkerKind
 from meetmind.modules.auth.auth_model import LoginCode, User
 from meetmind.modules.document.document_model import Document

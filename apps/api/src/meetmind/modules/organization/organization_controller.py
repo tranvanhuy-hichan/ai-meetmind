@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.modules.auth.auth_model import User
-from meetmind.application.services.invitations import InviteResult
+from meetmind.modules.organization.organization_mapper import invite_view
 
 router = APIRouter(prefix="/api/orgs", tags=["organizations"])
 
@@ -26,15 +26,6 @@ class RenameBody(BaseModel):
 
 class RoleBody(BaseModel):
     role: str
-
-
-def invite_view(result: InviteResult) -> dict:
-    return {
-        "added": result.added,
-        "invited": result.invited,
-        "skipped": result.skipped,
-        "email_failed": result.email_failed,
-    }
 
 
 @router.get("")

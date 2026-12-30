@@ -14,7 +14,8 @@ from meetmind.common.database import new_id as _id
 from meetmind.common.database import to_model as _to
 from meetmind.common.database import utc_now as _now
 from meetmind.modules.document.document_model import Document
-from meetmind.domain.models import Invitation, Meeting, MeetingStatus, Minutes, MinutesRecord, OrgMember, Organization, Participant, Segment, Translation
+from meetmind.modules.organization.organization_model import Invitation, OrgMember, Organization
+from meetmind.domain.models import Meeting, MeetingStatus, Minutes, MinutesRecord, Participant, Segment, Translation
 from meetmind.modules.auth.auth_model import LoginCode, User
 from meetmind.application.services.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
 from meetmind.common.text import fold

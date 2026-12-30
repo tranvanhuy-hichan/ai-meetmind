@@ -3,10 +3,11 @@ from __future__ import annotations
 from urllib.parse import quote
 
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
-from meetmind.domain.models import Invitation, OrgMember, OrgRole, Organization
+from meetmind.modules.organization.organization_model import Invitation, OrgMember, OrgRole, Organization
 from meetmind.application.ports import Repository
 from meetmind.modules.auth.auth_service import normalize_email
-from meetmind.application.services.invitations import InvitationService, InviteResult
+from meetmind.modules.organization.invitation_service import InvitationService
+from meetmind.modules.organization.organization_model import InviteResult
 from meetmind.common.mail import org_invite_mail
 
 MAX_INVITES_AT_ONCE = 50

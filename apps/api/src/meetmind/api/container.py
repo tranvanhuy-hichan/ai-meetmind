@@ -34,8 +34,8 @@ from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.application.services.access import AccessService
 from meetmind.modules.auth.auth_service import AuthService
 from meetmind.modules.chat.chat_service import ChatService
-from meetmind.application.services.invitations import InvitationService
-from meetmind.application.services.orgs import OrgService
+from meetmind.modules.organization.invitation_service import InvitationService
+from meetmind.modules.organization.organization_service import OrgService
 from meetmind.application.services.directory import MeetingDirectory
 from meetmind.modules.guest.guest_service import GuestService
 from meetmind.modules.document.document_service import DocumentService

@@ -12,7 +12,8 @@ from meetmind.api import ws
 from meetmind.api.container import build_container
 from meetmind.api.log_filter import hide_tokens_in_logs
 from meetmind.modules.auth import auth_controller as auth
-from meetmind.api.routes import google, meetings, minutes, orgs, transcript, video, workers
+from meetmind.api.routes import google, meetings, minutes, transcript, video, workers
+from meetmind.modules.organization import organization_controller as orgs
 from meetmind.modules.guest import guest_controller as guests
 from meetmind.modules.question import question_controller as questions
 from meetmind.modules.recording import recording_controller as recordings

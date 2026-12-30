@@ -2,23 +2,14 @@ from __future__ import annotations
 
 import logging
 import uuid
-from dataclasses import dataclass, field
 
-from meetmind.common.models import EmailMessage
-from meetmind.domain.models import Invitation
-from meetmind.modules.auth.auth_model import User
-from meetmind.common.ports import EmailSender
 from meetmind.application.ports import Repository
+from meetmind.common.models import EmailMessage
+from meetmind.common.ports import EmailSender
+from meetmind.modules.auth.auth_model import User
+from meetmind.modules.organization.organization_model import Invitation, InviteResult
 
 log = logging.getLogger(__name__)
-
-
-@dataclass
-class InviteResult:
-    added: list[str] = field(default_factory=list)  # already had an account: access granted now
-    invited: list[str] = field(default_factory=list)  # no account yet: access waits for their first sign-in
-    skipped: list[str] = field(default_factory=list)  # already in
-    email_failed: list[str] = field(default_factory=list)
 
 
 class InvitationService:
