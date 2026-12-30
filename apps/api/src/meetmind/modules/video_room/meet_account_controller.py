@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from fastapi.responses import RedirectResponse
 
 from meetmind.app.container import Container
-from meetmind.app.deps import current_user, get_container
+from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.common.errors import DomainError, Invalid
-from meetmind.modules.auth.model import User
 from meetmind.modules.meeting.platform_model import LABEL, MEET, ZOOM
 from meetmind.modules.video_room.meet_room_service import MeetRoomService
 
@@ -22,9 +21,7 @@ def _rooms(c: Container, platform: str) -> MeetRoomService | None:
 
 
 @router.post("/meetings/{meeting_id}/meet-room")
-async def start_meet_room(
-    meeting_id: str, host: bool = Query(False), user: User = Depends(current_user), c: Container = Depends(get_container)
-) -> dict:
+async def start_meet_room(meeting_id: str, user: CurrentUser, c: AppContainer, host: bool = Query(False)) -> dict:
     """Returns the consent URL (Google or Zoom, by the meeting's platform); the browser goes there and the platform
     sends it back to /api/google/callback or /api/zoom/callback."""
     platform = (await c.access.meeting(meeting_id)).platform
@@ -60,18 +57,14 @@ async def _callback(c: Container, platform: str, state: str, code: str, error: s
 
 @router.get("/google/callback")
 async def google_callback(
-    state: str = Query(""), code: str = Query(""), error: str = Query(""), c: Container = Depends(get_container)
+    c: AppContainer, state: str = Query(""), code: str = Query(""), error: str = Query("")
 ) -> RedirectResponse:
     return await _callback(c, MEET, state, code, error)
 
 
 @router.get("/zoom/callback")
 async def zoom_callback(
-    state: str = Query(""),
-    code: str = Query(""),
-    error: str = Query(""),
-    error_description: str = Query(""),
-    c: Container = Depends(get_container),
+    c: AppContainer, state: str = Query(""), code: str = Query(""), error: str = Query(""), error_description: str = Query("")
 ) -> RedirectResponse:
     return await _callback(c, ZOOM, state, code, error, error_description)
 

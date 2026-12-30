@@ -12,8 +12,20 @@ from meetmind.modules.meeting.ports import MeetingLeases
 from meetmind.modules.live.ports import WorkerRegistry
 from meetmind.integrations.bus.memory_bus_client import MemoryBus
 from meetmind.integrations.bus.redis_bus_client import RedisBus
-from meetmind.integrations.state.memory_state_client import MemoryMeetingLeases, MemoryPresenceStore, MemoryHandStore, MemoryPresenterStore, MemoryWorkerRegistry
-from meetmind.integrations.state.redis_state_client import RedisMeetingLeases, RedisPresenceStore, RedisHandStore, RedisPresenterStore, RedisWorkerRegistry
+from meetmind.integrations.state.memory_state_client import (
+    MemoryMeetingLeases,
+    MemoryPresenceStore,
+    MemoryHandStore,
+    MemoryPresenterStore,
+    MemoryWorkerRegistry,
+)
+from meetmind.integrations.state.redis_state_client import (
+    RedisMeetingLeases,
+    RedisPresenceStore,
+    RedisHandStore,
+    RedisPresenterStore,
+    RedisWorkerRegistry,
+)
 
 
 @dataclass

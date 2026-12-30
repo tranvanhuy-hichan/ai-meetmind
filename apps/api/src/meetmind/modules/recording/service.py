@@ -6,15 +6,16 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from meetmind.modules.recording.ports import AudioEncoder, RecordingRepository
-from meetmind.modules.meeting.ports import MeetingLeases
-from meetmind.common.ports import EventBus, ObjectStore
-from meetmind.modules.meeting.access_service import AccessService
-from meetmind.modules.live.pipeline_service import LivePipeline
-from meetmind.common.topics import meeting_topic
+from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, NotFound
+from meetmind.common.ports import EventBus, ObjectStore
+from meetmind.common.topics import meeting_topic
+from meetmind.modules.live.pipeline_service import LivePipeline
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.meeting.model import MeetingStatus
+from meetmind.modules.meeting.ports import MeetingLeases
 from meetmind.modules.recording.model import Recording, RecordingStatus
+from meetmind.modules.recording.ports import AudioEncoder, RecordingRepository
 
 log = logging.getLogger(__name__)
 
@@ -96,9 +97,7 @@ class RecordingArchive:
         await self._changed(recording.meeting_id)
 
     async def _get(self, recording_id: str) -> Recording:
-        recording = await self._recordings.get(recording_id)
-        if recording is None:
-            raise NotFound("Không tìm thấy bản ghi")
+        recording = require_found(await self._recordings.get(recording_id), "Không tìm thấy bản ghi")
         return recording
 
     async def _update(self, recording: Recording, **fields: object) -> None:

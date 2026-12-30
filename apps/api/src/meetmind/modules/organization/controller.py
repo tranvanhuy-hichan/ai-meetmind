@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
-from meetmind.app.container import Container
-from meetmind.app.deps import current_user, get_container
-from meetmind.modules.auth.model import User
+from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.modules.organization.mapper import invite_view
 
 router = APIRouter(prefix="/api/orgs", tags=["organizations"])
@@ -29,7 +27,7 @@ class RoleBody(BaseModel):
 
 
 @router.get("")
-async def list_orgs(user: User = Depends(current_user), c: Container = Depends(get_container)) -> list[dict]:
+async def list_orgs(user: CurrentUser, c: AppContainer) -> list[dict]:
     return [
         {"id": o.id, "name": o.name, "role": role, "created_at": o.created_at, "member_count": await c.orgs.member_count(o.id)}
         for o, role in await c.orgs.list_for_user(user.id)
@@ -37,13 +35,13 @@ async def list_orgs(user: User = Depends(current_user), c: Container = Depends(g
 
 
 @router.post("")
-async def create_org(body: CreateOrg, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def create_org(body: CreateOrg, user: CurrentUser, c: AppContainer) -> dict:
     org = await c.orgs.create(user.id, body.name)
     return {"id": org.id, "name": org.name, "role": "owner", "created_at": org.created_at, "member_count": 1}
 
 
 @router.get("/{org_id}")
-async def get_org(org_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def get_org(org_id: str, user: CurrentUser, c: AppContainer) -> dict:
     org, me = await c.orgs.get(org_id, user.id)
     manage = me.role in ("owner", "admin")
     pending = await c.orgs.pending(org_id, user.id) if manage else []
@@ -61,29 +59,29 @@ async def get_org(org_id: str, user: User = Depends(current_user), c: Container 
 
 
 @router.patch("/{org_id}")
-async def rename_org(org_id: str, body: RenameBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def rename_org(org_id: str, body: RenameBody, user: CurrentUser, c: AppContainer) -> dict:
     org = await c.orgs.rename(org_id, user.id, body.name)
     return {"id": org.id, "name": org.name}
 
 
 @router.post("/{org_id}/invitations")
-async def invite(org_id: str, body: InviteBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def invite(org_id: str, body: InviteBody, user: CurrentUser, c: AppContainer) -> dict:
     return invite_view(await c.orgs.invite(org_id, user.id, user.name, body.emails, body.role))
 
 
 @router.delete("/{org_id}/invitations/{invitation_id}", status_code=204)
-async def revoke(org_id: str, invitation_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> Response:
+async def revoke(org_id: str, invitation_id: str, user: CurrentUser, c: AppContainer) -> Response:
     await c.orgs.revoke_invitation(org_id, user.id, invitation_id)
     return Response(status_code=204)
 
 
 @router.put("/{org_id}/members/{user_id}")
-async def set_role(org_id: str, user_id: str, body: RoleBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def set_role(org_id: str, user_id: str, body: RoleBody, user: CurrentUser, c: AppContainer) -> dict:
     await c.orgs.set_role(org_id, user.id, user_id, body.role)
     return {"ok": True}
 
 
 @router.delete("/{org_id}/members/{user_id}", status_code=204)
-async def remove_member(org_id: str, user_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> Response:
+async def remove_member(org_id: str, user_id: str, user: CurrentUser, c: AppContainer) -> Response:
     await c.orgs.remove_member(org_id, user.id, user_id)
     return Response(status_code=204)

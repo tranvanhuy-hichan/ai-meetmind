@@ -29,7 +29,14 @@ class ReminderService:
     Every API process runs this. What is due is claimed in the database first, so each mail is sent by one of them;
     a process that dies in between loses that mail rather than sending it twice."""
 
-    def __init__(self, organization_repository: OrganizationRepository, meeting_repository: MeetingRepository, tasks: TaskRepository, mailer: EmailSender, app_url: str):
+    def __init__(
+        self,
+        organization_repository: OrganizationRepository,
+        meeting_repository: MeetingRepository,
+        tasks: TaskRepository,
+        mailer: EmailSender,
+        app_url: str,
+    ):
         self._organization_repository = organization_repository
         self._meeting_repository = meeting_repository
         self._tasks = tasks

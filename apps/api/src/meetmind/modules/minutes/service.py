@@ -96,7 +96,16 @@ def identify_items(items: list[ActionItem], known: list[Task]) -> list[ActionIte
 
 
 class MinutesService:
-    def __init__(self, meeting_repository: MeetingRepository, transcript_repository: TranscriptRepository, minutes_repository: MinutesRepository, llm: LLM, tasks: TaskRepository, chunk_chars: int = 6000, output_lang: str = "Vietnamese"):
+    def __init__(
+        self,
+        meeting_repository: MeetingRepository,
+        transcript_repository: TranscriptRepository,
+        minutes_repository: MinutesRepository,
+        llm: LLM,
+        tasks: TaskRepository,
+        chunk_chars: int = 6000,
+        output_lang: str = "Vietnamese",
+    ):
         self._meeting_repository = meeting_repository
         self._transcript_repository = transcript_repository
         self._minutes_repository = minutes_repository

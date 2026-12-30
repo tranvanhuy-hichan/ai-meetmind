@@ -1,4 +1,4 @@
-"""python -m meetmind.api.list_workers: the workers this installation knows at the moment (make workers)."""
+"""python -m meetmind.app.list_workers: the workers this installation knows at the moment (make workers)."""
 from __future__ import annotations
 
 import asyncio

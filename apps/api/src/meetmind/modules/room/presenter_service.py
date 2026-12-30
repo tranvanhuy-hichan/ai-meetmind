@@ -21,7 +21,14 @@ class PresenterService:
     Positions are page + fraction of the page, so they hold on any screen size.
     """
 
-    def __init__(self, meeting_repository: MeetingRepository, document_repository: DocumentRepository, bus: EventBus, store: PresenterStore, presence: PresenceRegistry):
+    def __init__(
+        self,
+        meeting_repository: MeetingRepository,
+        document_repository: DocumentRepository,
+        bus: EventBus,
+        store: PresenterStore,
+        presence: PresenceRegistry,
+    ):
         self._meeting_repository = meeting_repository
         self._document_repository = document_repository
         self._bus = bus

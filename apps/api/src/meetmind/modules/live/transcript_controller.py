@@ -2,23 +2,16 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 
-from meetmind.app.container import Container
-from meetmind.app.deps import current_user, get_container
-from meetmind.modules.auth.model import User
+from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.modules.meeting.service import validate_lang
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/transcript", tags=["transcript"])
 
 
 @router.get("")
-async def get_transcript(
-    meeting_id: str,
-    lang: str | None = Query(None),
-    user: User = Depends(current_user),
-    c: Container = Depends(get_container),
-) -> dict:
+async def get_transcript(meeting_id: str, user: CurrentUser, c: AppContainer, lang: str | None = Query(None)) -> dict:
     await c.access.member(meeting_id, user.id)
     lang = validate_lang(lang)
     segments = await c.transcript_repository.list_segments(meeting_id)
@@ -33,12 +26,7 @@ async def get_transcript(
 
 
 @router.post("/translate", status_code=202)
-async def translate_transcript(
-    meeting_id: str,
-    lang: str = Query(...),
-    user: User = Depends(current_user),
-    c: Container = Depends(get_container),
-) -> dict:
+async def translate_transcript(meeting_id: str, user: CurrentUser, c: AppContainer, lang: str = Query(...)) -> dict:
     """Translate whatever is still missing for `lang`. Runs in the background; results arrive over the socket."""
     await c.access.member(meeting_id, user.id)
     target = validate_lang(lang)

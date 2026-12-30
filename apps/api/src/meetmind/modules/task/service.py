@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from meetmind.modules.meeting.access_service import AccessService
-from meetmind.common.errors import NotFound, PermissionDenied
+from meetmind.common.checks import require_found
+from meetmind.common.errors import PermissionDenied
 from meetmind.common.models import Page
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.task.model import Task, can_update
 from meetmind.modules.task.ports import TaskRepository
 
@@ -21,9 +22,7 @@ class TaskService:
         return await self._tasks.list_for(meeting_id)
 
     async def set_done(self, task_id: str, user_id: str, is_done: bool) -> None:
-        task = await self._tasks.get(task_id)
-        if task is None:
-            raise NotFound("Không tìm thấy công việc")
+        task = require_found(await self._tasks.get(task_id), "Không tìm thấy công việc")
         actor = await self._access.member(task.meeting_id, user_id)
         if not can_update(task, user_id, actor.role.value):
             raise PermissionDenied("Chỉ người phụ trách hoặc chủ trì mới cập nhật được công việc này")

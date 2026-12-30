@@ -29,7 +29,15 @@ _CHECK_SCHEMA = {"type": "object", "required": ["answered"]}
 
 
 class QuestionService:
-    def __init__(self, transcript_repository: TranscriptRepository, minutes_repository: MinutesRepository, access: AccessService, llm: LLM, embedder: Embedder, vectors: VectorRepository):
+    def __init__(
+        self,
+        transcript_repository: TranscriptRepository,
+        minutes_repository: MinutesRepository,
+        access: AccessService,
+        llm: LLM,
+        embedder: Embedder,
+        vectors: VectorRepository,
+    ):
         self._transcript_repository = transcript_repository
         self._minutes_repository = minutes_repository
         self._access = access

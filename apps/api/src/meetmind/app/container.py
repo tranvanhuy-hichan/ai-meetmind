@@ -7,7 +7,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from meetmind.app.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator, transcription_key
+from meetmind.app.adapters import (
+    build_asr,
+    build_bot,
+    build_embedder,
+    build_llm,
+    build_mailer,
+    build_store,
+    build_transcription,
+    build_translator,
+    transcription_key,
+)
 from meetmind.app.settings import Settings
 from meetmind.app.shared_state import SharedState, build_shared_state
 from meetmind.app.database import Database
@@ -223,7 +233,10 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         partials=bool(translator_cfg.get("partial", translator_cfg.get("adapter", "demo") != "demo")),
     )
     task_store = SqlTaskRepository(database.session)
-    minutes = MinutesService(meeting_repository, transcript_repository, minutes_repository, report_llm, task_store, output_lang=config["minutes"].get("output_lang", "Vietnamese"))
+    minutes = MinutesService(
+        meeting_repository, transcript_repository, minutes_repository, report_llm, task_store,
+        output_lang=config["minutes"].get("output_lang", "Vietnamese"),
+    )
     post_meeting = PostMeetingService(
         meeting_repository, transcript_repository, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
     )
@@ -314,7 +327,10 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         hands=HandService(bus, shared.hands, presence),
         guests=GuestService(user_repository, meeting_repository, access, SqlGuestRepository(database.session), bus),
         chat=ChatService(SqlChatRepository(database.session), access, bus),
-        questions=QuestionService(transcript_repository, minutes_repository, access, report_llm, build_embedder(config["llm"]), SqlVectorRepository(database.session)),
+        questions=QuestionService(
+            transcript_repository, minutes_repository, access, report_llm, build_embedder(config["llm"]),
+            SqlVectorRepository(database.session),
+        ),
         polls=PollService(SqlPollRepository(database.session), access, bus),
         minutes=minutes,
         tasks=TaskService(task_store, access),

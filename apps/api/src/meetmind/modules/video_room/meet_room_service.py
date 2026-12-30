@@ -19,7 +19,14 @@ class MeetRoomService:
     The state value that travels through Google's consent screen is signed and short-lived, so the callback
     cannot be forged and cannot be replayed later or for another meeting."""
 
-    def __init__(self, meeting_repository: MeetingRepository, access: AccessService, rooms: MeetRooms, secret: str, ttl_s: int = 600):
+    def __init__(
+        self,
+        meeting_repository: MeetingRepository,
+        access: AccessService,
+        rooms: MeetRooms,
+        secret: str,
+        ttl_s: int = 600,
+    ):
         self._meeting_repository = meeting_repository
         self._access = access
         self._rooms = rooms

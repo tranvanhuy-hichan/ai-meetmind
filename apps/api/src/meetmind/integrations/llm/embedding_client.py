@@ -12,7 +12,14 @@ _DEMO_SIZE = 64
 class OpenAICompatEmbedder:
     """Any server that speaks /v1/embeddings."""
 
-    def __init__(self, base_url: str, model: str, api_key: str = "", timeout_s: float = 120.0, client: httpx.AsyncClient | None = None):
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        api_key: str = "",
+        timeout_s: float = 120.0,
+        client: httpx.AsyncClient | None = None,
+    ):
         self.model = model
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = client or httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s)

@@ -8,7 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from meetmind.common.database import to_model as _to
 from meetmind.modules.live.transcript_repository import SegmentRow
-from meetmind.modules.meeting.model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.model import (
+    ListedMeeting,
+    Meeting,
+    MeetingFilter,
+    MeetingPage,
+    MeetingQuery,
+    MeetingStatus,
+    TextMatch,
+)
 from meetmind.modules.meeting.repository import MeetingRow, ParticipantRow
 from meetmind.modules.meeting.platform_model import LIVEKIT
 from meetmind.modules.minutes.repository import MinutesRow

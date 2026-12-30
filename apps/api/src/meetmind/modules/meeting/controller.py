@@ -2,15 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from meetmind.app.container import Container
-from meetmind.app.deps import current_user, get_container
+from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import LANGUAGES
 from meetmind.integrations.meet.zoom_client import sdk_signature
-from meetmind.modules.auth.model import User
 from meetmind.modules.document.mapper import document_view
 from meetmind.modules.guest.model import is_guest
 from meetmind.modules.meeting.mapper import listed_view, meeting_view, participant_view
@@ -60,13 +58,13 @@ class InviteBody(BaseModel):
 
 @router.get("")
 async def list_meetings(
+    user: CurrentUser,
+    c: AppContainer,
     state: MeetingFilter = MeetingFilter.ALL,
     org_id: str | None = None,
     q: str = Query("", max_length=100),
     page: int = Query(1, ge=1),
     page_size: int = Query(12, ge=1, le=100),
-    user: User = Depends(current_user),
-    c: Container = Depends(get_container),
 ) -> dict:
     found = await c.directory.page(user.id, state, org_id, q, page, page_size)
     items = [listed_view(listed) for listed in found.items]
@@ -74,13 +72,13 @@ async def list_meetings(
 
 
 @router.get("/overview")
-async def overview(user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def overview(user: CurrentUser, c: AppContainer) -> dict:
     lists = await c.directory.overview(user.id)
     return {name: [listed_view(listed) for listed in items] for name, items in lists.items()}
 
 
 @router.post("")
-async def create_meeting(body: CreateBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def create_meeting(body: CreateBody, user: CurrentUser, c: AppContainer) -> dict:
     meeting = await c.meetings.create(
         user.id, body.org_id, body.title, body.meet_url, body.scheduled_at, body.platform, body.invite_only,
         audio_only=body.audio_only, push_to_talk=body.push_to_talk, same_room=body.same_room,
@@ -89,21 +87,21 @@ async def create_meeting(body: CreateBody, user: User = Depends(current_user), c
 
 
 @router.post("/join")
-async def join_meeting(body: JoinBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def join_meeting(body: JoinBody, user: CurrentUser, c: AppContainer) -> dict:
     meeting = await c.meetings.join_by_code(user.id, body.invite_code)
     actor = await c.access.member(meeting.id, user.id)
     return meeting_view(meeting, actor.role.value)
 
 
 @router.post("/{meeting_id}/join")
-async def join_from_org(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def join_from_org(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
     meeting = await c.meetings.join_from_org(user.id, meeting_id)
     actor = await c.access.member(meeting_id, user.id)
     return meeting_view(meeting, actor.role.value)
 
 
 @router.get("/{meeting_id}")
-async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def get_meeting(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
     actor = await c.access.member(meeting_id, user.id)
     meeting = await c.access.meeting(meeting_id)
     participants = await c.meetings.participants(meeting_id)
@@ -120,7 +118,7 @@ async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Co
 
 
 @router.patch("/{meeting_id}")
-async def update_meeting(meeting_id: str, body: UpdateBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def update_meeting(meeting_id: str, body: UpdateBody, user: CurrentUser, c: AppContainer) -> dict:
     if "meet_url" in body.model_fields_set:
         await c.meetings.set_meet_url(meeting_id, user.id, body.meet_url)
     if body.invite_only is not None:
@@ -132,7 +130,7 @@ async def update_meeting(meeting_id: str, body: UpdateBody, user: User = Depends
 
 
 @router.get("/{meeting_id}/zoom-sdk")
-async def zoom_sdk(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def zoom_sdk(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
     """What the browser needs to put a Zoom meeting inside the room page."""
     await c.access.member(meeting_id, user.id)
     meeting = await c.access.meeting(meeting_id)
@@ -163,31 +161,31 @@ async def zoom_sdk(meeting_id: str, user: User = Depends(current_user), c: Conta
 
 
 @router.post("/{meeting_id}/start", status_code=202)
-async def start_meeting(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def start_meeting(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
     await c.meetings.start(meeting_id, user.id)
     return {"ok": True}
 
 
 @router.post("/{meeting_id}/end", status_code=202)
-async def end_meeting(meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def end_meeting(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
     await c.meetings.end(meeting_id, user.id)
     return {"ok": True}
 
 
 @router.put("/{meeting_id}/me")
-async def set_my_language(meeting_id: str, body: LangBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def set_my_language(meeting_id: str, body: LangBody, user: CurrentUser, c: AppContainer) -> dict:
     await c.meetings.set_display_lang(meeting_id, user.id, body.display_lang)
     return {"ok": True}
 
 
 @router.post("/{meeting_id}/invitations")
-async def invite_by_email(meeting_id: str, body: InviteBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def invite_by_email(meeting_id: str, body: InviteBody, user: CurrentUser, c: AppContainer) -> dict:
     result = await c.meetings.invite_by_email(meeting_id, user.id, body.emails)
     return {"added": result.added, "invited": result.invited, "skipped": result.skipped, "email_failed": result.email_failed}
 
 
 @router.put("/{meeting_id}/participants/{user_id}")
-async def set_role(meeting_id: str, user_id: str, body: RoleBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
+async def set_role(meeting_id: str, user_id: str, body: RoleBody, user: CurrentUser, c: AppContainer) -> dict:
     await c.meetings.set_role(meeting_id, user.id, user_id, body.role)
     return {"ok": True}
 
@@ -205,7 +203,7 @@ async def languages() -> list[dict]:
 
 
 @languages_router.get("/config")
-async def public_config(c: Container = Depends(get_container)) -> dict:
+async def public_config(c: AppContainer) -> dict:
     return {
         "demo": c.config["bot"].get("adapter") == "fake",
         "google_client_id": c.settings.google_client_id or None,

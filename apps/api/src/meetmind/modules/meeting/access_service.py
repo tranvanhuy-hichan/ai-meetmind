@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from meetmind.common.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.checks import require_found
+from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.modules.meeting.model import Meeting, MeetingStatus, Participant, Role
 from meetmind.modules.meeting.ports import MeetingRepository
 
@@ -25,9 +26,7 @@ class AccessService:
         self._meeting_repository = meeting_repository
 
     async def meeting(self, meeting_id: str) -> Meeting:
-        meeting = await self._meeting_repository.get_meeting(meeting_id)
-        if meeting is None:
-            raise NotFound("Không tìm thấy phiên họp")
+        meeting = require_found(await self._meeting_repository.get_meeting(meeting_id), "Không tìm thấy phiên họp")
         return meeting
 
     async def open_meeting(self, meeting_id: str) -> Meeting:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.mail import org_invite_mail
 from meetmind.modules.auth.service import normalize_email
@@ -105,18 +106,14 @@ class OrgService:
             raise PermissionDenied("Chỉ chủ sở hữu mới đổi được vai trò")
         if role not in {r.value for r in OrgRole}:
             raise Invalid("Vai trò không hợp lệ")
-        target = await self._organization_repository.get_org_member(org_id, target_id)
-        if target is None:
-            raise NotFound("Không tìm thấy thành viên")
+        target = require_found(await self._organization_repository.get_org_member(org_id, target_id), "Không tìm thấy thành viên")
         if target.role == OrgRole.OWNER.value and role != OrgRole.OWNER.value:
             await self._require_other_owner(org_id, target_id)
         await self._organization_repository.update_org_member(org_id, target_id, role)
 
     async def remove_member(self, org_id: str, actor_id: str, target_id: str) -> None:
         _, actor = await self.get(org_id, actor_id)
-        target = await self._organization_repository.get_org_member(org_id, target_id)
-        if target is None:
-            raise NotFound("Không tìm thấy thành viên")
+        target = require_found(await self._organization_repository.get_org_member(org_id, target_id), "Không tìm thấy thành viên")
         leaving = actor_id == target_id
         if not leaving:
             if not OrgRole(actor.role).can_manage:

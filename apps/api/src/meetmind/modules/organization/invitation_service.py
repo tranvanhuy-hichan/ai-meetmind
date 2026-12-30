@@ -16,7 +16,12 @@ log = logging.getLogger(__name__)
 class InvitationService:
     """Shared by organizations and meetings: grant access now, or remember it for the first sign-in."""
 
-    def __init__(self, organization_repository: OrganizationRepository, meeting_repository: MeetingRepository, mailer: EmailSender):
+    def __init__(
+        self,
+        organization_repository: OrganizationRepository,
+        meeting_repository: MeetingRepository,
+        mailer: EmailSender,
+    ):
         self._organization_repository = organization_repository
         self._meeting_repository = meeting_repository
         self._mailer = mailer

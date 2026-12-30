@@ -1,19 +1,15 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from meetmind.app.container import Container
-from meetmind.app.deps import current_user, get_container
+from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.common.errors import Invalid
-from meetmind.modules.auth.model import User
 
 router = APIRouter(prefix="/api/meetings", tags=["video"])
 
 
 @router.post("/{meeting_id}/video-token")
-async def create_video_token(
-    meeting_id: str, user: User = Depends(current_user), c: Container = Depends(get_container)
-) -> dict:
+async def create_video_token(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
     """What the browser needs to enter the LiveKit room of this meeting."""
     if c.video_rooms is None:
         raise Invalid("Chưa cấu hình LiveKit (cần LIVEKIT_URL, LIVEKIT_API_KEY và LIVEKIT_API_SECRET)")

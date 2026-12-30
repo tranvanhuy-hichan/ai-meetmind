@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from meetmind.app.container import Container
-from meetmind.app.deps import get_container
+from meetmind.app.deps import AppContainer, get_container
 from meetmind.modules.live.worker_model import WorkerKind, parse_worker
 
 _bearer = HTTPBearer(auto_error=False)
@@ -31,7 +31,7 @@ class WorkerBody(BaseModel):
 
 
 @router.post("")
-async def announce(body: WorkerBody, c: Container = Depends(get_container)) -> dict:
+async def announce(body: WorkerBody, c: AppContainer) -> dict:
     """`reachable: false` tells the worker that this machine cannot connect to it, so it gets no work."""
     worker = parse_worker(body.name, body.address)
     if not await c.transcription.is_reachable(worker):
@@ -41,5 +41,5 @@ async def announce(body: WorkerBody, c: Container = Depends(get_container)) -> d
 
 
 @router.post("/leave", status_code=204)
-async def leave(body: WorkerBody, c: Container = Depends(get_container)) -> None:
+async def leave(body: WorkerBody, c: AppContainer) -> None:
     await c.shared.workers.withdraw(WorkerKind.TRANSCRIPTION, parse_worker(body.name, body.address))

@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import secrets
 
+from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
@@ -13,8 +14,8 @@ from meetmind.modules.guest.model import GUEST_DOMAIN, GuestRequest, GuestStatus
 from meetmind.modules.guest.ports import GuestRepository
 from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.meeting.model import Meeting, Role
-from meetmind.modules.meeting.ports import MeetingRepository
 from meetmind.modules.meeting.platform_model import LIVEKIT
+from meetmind.modules.meeting.ports import MeetingRepository
 
 
 # the link is on a public address: whoever holds it can only fill a short queue
@@ -29,7 +30,14 @@ def _hash(secret: str) -> str:
 
 
 class GuestService:
-    def __init__(self, user_repository: UserRepository, meeting_repository: MeetingRepository, access: AccessService, guests: GuestRepository, bus: EventBus):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        meeting_repository: MeetingRepository,
+        access: AccessService,
+        guests: GuestRepository,
+        bus: EventBus,
+    ):
         self._user_repository = user_repository
         self._meeting_repository = meeting_repository
         self._access = access
@@ -82,9 +90,7 @@ class GuestService:
     # --- the guest ---------------------------------------------------------------------------------------------
 
     async def meeting_behind(self, code: str) -> Meeting:
-        meeting_id = await self._guests.meeting_of(code)
-        if meeting_id is None:
-            raise NotFound("Mã không còn dùng được. Hãy xin chủ trì mã mới")
+        meeting_id = require_found(await self._guests.meeting_of(code), "Mã không còn dùng được. Hãy xin chủ trì mã mới")
         return await self._access.open_meeting(meeting_id)
 
     async def knock(self, code: str, name: str) -> tuple[str, str]:

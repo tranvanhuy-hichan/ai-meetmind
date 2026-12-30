@@ -1,7 +1,15 @@
 from __future__ import annotations
 
 from meetmind.common.text import fold
-from meetmind.modules.meeting.model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.model import (
+    ListedMeeting,
+    Meeting,
+    MeetingFilter,
+    MeetingPage,
+    MeetingQuery,
+    MeetingStatus,
+    TextMatch,
+)
 from meetmind.modules.meeting.ports import MeetingIndex
 from meetmind.modules.meeting.platform_model import LIVEKIT
 from meetmind.modules.room.presence_service import PresenceRegistry
@@ -16,7 +24,13 @@ OVERVIEW_SIZES = {MeetingFilter.LIVE: 12, MeetingFilter.UPCOMING: 4, MeetingFilt
 class MeetingDirectory:
     """Every list of meetings. A LiveKit room with people inside counts as live, even when nobody started recording."""
 
-    def __init__(self, index: MeetingIndex, organization_repository: OrganizationRepository, minutes_repository: MinutesRepository, presence: PresenceRegistry):
+    def __init__(
+        self,
+        index: MeetingIndex,
+        organization_repository: OrganizationRepository,
+        minutes_repository: MinutesRepository,
+        presence: PresenceRegistry,
+    ):
         self._index = index
         self._organization_repository = organization_repository
         self._minutes_repository = minutes_repository

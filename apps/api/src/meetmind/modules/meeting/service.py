@@ -3,8 +3,9 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
+from meetmind.common.checks import require_found
 from meetmind.common.dates import as_utc
-from meetmind.common.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.common.languages import LANGUAGES
 from meetmind.common.mail import meeting_invite_mail
 from meetmind.common.ports import EventBus
@@ -14,8 +15,8 @@ from meetmind.modules.guest.model import is_guest
 from meetmind.modules.live.pipeline_service import LivePipeline
 from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.meeting.model import Meeting, MeetingStatus, Participant, Role
-from meetmind.modules.meeting.ports import MeetingRepository
 from meetmind.modules.meeting.platform_model import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
+from meetmind.modules.meeting.ports import MeetingRepository
 from meetmind.modules.organization.invitation_service import InvitationService
 from meetmind.modules.organization.model import InviteResult
 from meetmind.modules.organization.ports import OrganizationRepository
@@ -121,9 +122,7 @@ class MeetingService:
         return result
 
     async def join_by_code(self, user_id: str, code: str) -> Meeting:
-        meeting = await self._meeting_repository.get_meeting_by_code(code.strip())
-        if meeting is None:
-            raise NotFound("Mã tham gia không đúng")
+        meeting = require_found(await self._meeting_repository.get_meeting_by_code(code.strip()), "Mã tham gia không đúng")
         await self._add_member(meeting.id, user_id)
         return meeting
 
@@ -194,9 +193,7 @@ class MeetingService:
         await self._access.host(meeting_id, actor_id)
         if role not in (Role.COHOST.value, Role.MEMBER.value):
             raise Invalid("Vai trò không hợp lệ")
-        target = await self._meeting_repository.get_participant(meeting_id, target_id)
-        if target is None:
-            raise NotFound("Không tìm thấy người tham gia")
+        target = require_found(await self._meeting_repository.get_participant(meeting_id, target_id), "Không tìm thấy người tham gia")
         if target.role == Role.HOST.value:
             raise Invalid("Không thể đổi vai trò của chủ trì")
         if is_guest(target.email):

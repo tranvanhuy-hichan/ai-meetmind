@@ -3,7 +3,8 @@ from __future__ import annotations
 import uuid
 from pathlib import PurePath
 
-from meetmind.common.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.checks import require_found
+from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.document.mapper import document_view
@@ -101,9 +102,7 @@ class DocumentService:
         await self._publish(doc.meeting_id, {"type": "doc.removed", "doc_id": doc_id})
 
     async def _get(self, doc_id: str) -> Document:
-        doc = await self._document_repository.get_document(doc_id)
-        if doc is None:
-            raise NotFound("Không tìm thấy tài liệu")
+        doc = require_found(await self._document_repository.get_document(doc_id), "Không tìm thấy tài liệu")
         return doc
 
     async def _publish(self, meeting_id: str, payload: dict) -> None:
