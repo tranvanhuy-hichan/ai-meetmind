@@ -6,7 +6,7 @@ from dataclasses import fields
 from datetime import datetime, timezone
 from typing import Any, TypeVar
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, false, inspect, select, text, true, update
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, false, inspect, select, text, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -84,6 +84,7 @@ class MeetingRow(Base):
     invite_only: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     audio_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     push_to_talk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    same_room: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     zoom_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
     zoom_zak: Mapped[str | None] = mapped_column(Text, nullable=True)
     zoom_zak_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -132,6 +133,7 @@ class SegmentRow(Base):
     text: Mapped[str] = mapped_column(Text)
     search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # the text, folded
     source: Mapped[str] = mapped_column(String(24), default="")
+    spoken_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class TranslationRow(Base):
@@ -169,7 +171,7 @@ def _add_missing_columns(conn) -> None:
     if "invite_only" not in have:
         # meetings made before the choice existed stay closed to the rest of the organization
         conn.execute(text("ALTER TABLE meetings ADD COLUMN invite_only BOOLEAN NOT NULL DEFAULT TRUE"))
-    for column in ("audio_only", "push_to_talk"):
+    for column in ("audio_only", "push_to_talk", "same_room"):
         if column not in have:
             conn.execute(text(f"ALTER TABLE meetings ADD COLUMN {column} BOOLEAN NOT NULL DEFAULT FALSE"))
     if "zoom_password" not in have:
@@ -180,6 +182,8 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN zoom_host_id VARCHAR(32)"))
     if "reminded_at" not in have:
         conn.execute(text("ALTER TABLE meetings ADD COLUMN reminded_at TIMESTAMP WITH TIME ZONE"))
+    if "spoken_at_ms" not in {c["name"] for c in inspect(conn).get_columns("segments")}:
+        conn.execute(text("ALTER TABLE segments ADD COLUMN spoken_at_ms BIGINT"))
     for table in ("meetings", "segments", "minutes"):
         if "search_text" not in {c["name"] for c in inspect(conn).get_columns(table)}:
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN search_text TEXT"))
@@ -370,6 +374,7 @@ class SqlRepository:
         invite_only: bool = True,
         audio_only: bool = False,
         push_to_talk: bool = False,
+        same_room: bool = False,
     ) -> m.Meeting:
         row = await self._add(
             MeetingRow(
@@ -382,6 +387,7 @@ class SqlRepository:
                 invite_only=invite_only,
                 audio_only=audio_only,
                 push_to_talk=push_to_talk,
+                same_room=same_room,
                 scheduled_at=scheduled_at,
                 invite_code=secrets.token_hex(4).upper(),
             )

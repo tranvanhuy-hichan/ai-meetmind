@@ -112,6 +112,7 @@ class Meeting:
     invite_only: bool = True  # False: members of the organization see it while it is live and may join without a code
     audio_only: bool = False  # LiveKit only: nobody sends a camera
     push_to_talk: bool = False  # LiveKit only: microphones are closed except while their button is held
+    same_room: bool = False  # LiveKit only: a device each in one physical room; only the loudest microphone counts
     zoom_password: str | None = None
     zoom_zak: str | None = None  # secret: never put it in a response for anyone but the host it belongs to
     zoom_zak_at: datetime | None = None
@@ -162,6 +163,33 @@ class Segment:
     participant_id: str | None = None
     is_final: bool = True
     source: str = ""
+    spoken_at_ms: int | None = None  # wall clock, to find the sentence in a recording
+
+
+@dataclass
+class Answer:
+    """An answer about a meeting, with the sentences it was taken from."""
+
+    text: str
+    sources: list[Segment] = field(default_factory=list)
+
+
+class GuestStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+@dataclass
+class GuestRequest:
+    """Somebody at the door: they scanned the code and wait for the host."""
+
+    id: str
+    meeting_id: str
+    name: str
+    secret_hash: str
+    status: str = GuestStatus.PENDING.value
+    user_id: str | None = None
 
 
 @dataclass

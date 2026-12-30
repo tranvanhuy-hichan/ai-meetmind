@@ -19,9 +19,22 @@ class DemoLLM:
         return str(variables.get("text", ""))
 
     async def complete_json(self, prompt_id: str, variables: dict[str, Any], schema: dict) -> dict:
+        if prompt_id == "answer_check":
+            return {"answered": True}
+        if prompt_id == "answer":
+            return self._answer(variables["question"], variables["transcript"])
         if prompt_id == "minutes_reduce":
             return self._merge(variables["partials"])
         return self._minutes(variables["transcript"])
+
+    def _answer(self, question: str, transcript: str) -> dict:
+        """The line that shares the most words with the question."""
+        lines = [m.groupdict() for raw in transcript.splitlines() if (m := _LINE.match(raw))]
+        wanted = set(re.findall(r"\w+", question.lower()))
+        best = max(lines, key=lambda line: len(wanted & set(re.findall(r"\w+", line["text"].lower()))), default=None)
+        if best is None or not wanted & set(re.findall(r"\w+", best["text"].lower())):
+            return {"answer": "", "evidence": []}
+        return {"answer": f"(Bản demo) {best['speaker']}: {best['text']}", "evidence": [best["id"]]}
 
     def _minutes(self, transcript: str) -> dict:
         lines = [m.groupdict() for raw in transcript.splitlines() if (m := _LINE.match(raw))]

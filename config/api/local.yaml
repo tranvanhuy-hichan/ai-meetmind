@@ -17,6 +17,7 @@ llm:
   base_url: ${LLM_BASE_URL:-http://localhost:11434/v1} # Ollama
   realtime_model: qwen2.5:3b          # dịch trực tiếp: đo thực tế trên RTX 3050 4 GB cho trung vị 0,4 giây một câu
   report_model: qwen2.5:3b            # biên bản (chạy một lần sau họp)
+  embed_model: bge-m3                  # tìm câu theo nghĩa khi hỏi đáp về cuộc họp
   timeout_s: 180
 
 translator:

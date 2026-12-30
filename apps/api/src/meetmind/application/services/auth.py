@@ -7,6 +7,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from meetmind.domain.errors import Invalid
+from meetmind.domain.guests import is_guest
 from meetmind.domain.models import LoginCode, User, VerifiedIdentity
 from meetmind.application.ports import EmailSender, Repository
 from meetmind.application.services.invitations import InvitationService
@@ -17,7 +18,7 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 def normalize_email(email: str) -> str:
     email = (email or "").strip().lower()
-    if not _EMAIL.match(email) or len(email) > 255:
+    if not _EMAIL.match(email) or len(email) > 255 or is_guest(email):
         raise Invalid("Địa chỉ email không hợp lệ")
     return email
 

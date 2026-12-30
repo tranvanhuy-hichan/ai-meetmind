@@ -10,6 +10,7 @@ from meetmind.api.deps import current_user, get_container
 from meetmind.infrastructure.meet.zoom import sdk_signature
 from meetmind.domain.errors import Invalid
 from meetmind.domain.languages import LANGUAGES
+from meetmind.domain.guests import is_guest
 from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant, User
 from meetmind.domain.platforms import zoom_meeting_number
 from meetmind.application.services.documents import document_view
@@ -28,6 +29,7 @@ class CreateBody(BaseModel):
     invite_only: bool = True
     audio_only: bool = False
     push_to_talk: bool = False
+    same_room: bool = False
 
 
 class JoinBody(BaseModel):
@@ -68,6 +70,7 @@ def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None
         "invite_only": meeting.invite_only,
         "audio_only": meeting.audio_only,
         "push_to_talk": meeting.push_to_talk,
+        "same_room": meeting.same_room,
         "invite_code": meeting.invite_code if can_manage else None,
         "scheduled_at": meeting.scheduled_at,
         "started_at": meeting.started_at,
@@ -85,8 +88,9 @@ def listed_view(listed: ListedMeeting) -> dict:
     }
 
 
-def participant_view(p: Participant) -> dict:
-    return {"user_id": p.user_id, "name": p.name, "email": p.email, "role": p.role, "display_lang": p.display_lang}
+def participant_view(p: Participant, hide_email: bool = False) -> dict:
+    email = "" if hide_email or is_guest(p.email) else p.email
+    return {"user_id": p.user_id, "name": p.name, "email": email, "is_guest": is_guest(p.email), "role": p.role, "display_lang": p.display_lang}
 
 
 @router.get("")
@@ -114,7 +118,7 @@ async def overview(user: User = Depends(current_user), c: Container = Depends(ge
 async def create_meeting(body: CreateBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
     meeting = await c.meetings.create(
         user.id, body.org_id, body.title, body.meet_url, body.scheduled_at, body.platform, body.invite_only,
-        audio_only=body.audio_only, push_to_talk=body.push_to_talk,
+        audio_only=body.audio_only, push_to_talk=body.push_to_talk, same_room=body.same_room,
     )
     return meeting_view(meeting, "host")
 
@@ -142,7 +146,7 @@ async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Co
     return {
         "meeting": meeting_view(meeting, actor.role.value, await c.directory.is_live(meeting)),
         "me": {"user_id": user.id, "name": user.name, "role": actor.role.value, "display_lang": mine.display_lang if mine else None},
-        "participants": [participant_view(p) for p in participants],
+        "participants": [participant_view(p, hide_email=is_guest(user.email)) for p in participants],
         "documents": [document_view(d) for d in await c.repo.list_documents(meeting_id)],
         "presenter": await c.presenter.state(meeting_id),
         "online": await c.presence.online(meeting_id),

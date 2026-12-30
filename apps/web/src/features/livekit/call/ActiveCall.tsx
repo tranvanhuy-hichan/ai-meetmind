@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { DisconnectReason } from "livekit-client";
 import type { Call } from "@/features/livekit/call/CallProvider";
-import { MiniCall } from "@/features/livekit/call/MiniCall";
+import { MiniCall, MiniView } from "@/features/livekit/call/MiniCall";
+import { FloatingWindowContext, useFloatingWindow } from "@/features/livekit/call/pictureInPicture";
 import { MediaControls } from "@/features/livekit/components/MediaControls";
 import { VideoGrid } from "@/features/livekit/components/VideoGrid";
 
@@ -31,6 +33,7 @@ interface Props {
 /** The connection to the room, shown in full on the meeting page and small anywhere else. */
 export function ActiveCall({ call, isMini, onEnded }: Props) {
   const [message, setMessage] = useState("");
+  const floating = useFloatingWindow();
 
   return (
     <LiveKitRoom
@@ -40,21 +43,35 @@ export function ActiveCall({ call, isMini, onEnded }: Props) {
       connect
       audio={call.media.microphone}
       video={call.media.camera}
-      options={{ adaptiveStream: true, dynacast: true }}
+      options={{
+        adaptiveStream: true,
+        dynacast: true,
+        // automatic gain would turn up a far voice until it is as loud as a near one
+        audioCaptureDefaults: call.sameRoom ? { autoGainControl: false } : undefined,
+      }}
       onDisconnected={(reason) => onEnded(call.meetingId, explainDisconnect(reason))}
       onError={(e) => setMessage(e.message)}
       onMediaDeviceFailure={() => setMessage("Không dùng được micro hoặc camera. Kiểm tra quyền của trình duyệt.")}
     >
-      {message && <div className="notice warn lk-message" role="alert">{message}</div>}
-      <RoomAudioRenderer />
-      {isMini ? (
-        <MiniCall meetingId={call.meetingId} title={call.title} onError={setMessage} />
-      ) : (
-        <>
-          <VideoGrid />
-          <MediaControls onError={setMessage} />
-        </>
-      )}
+      <FloatingWindowContext.Provider value={floating}>
+        {message && <div className="notice warn lk-message" role="alert">{message}</div>}
+        <RoomAudioRenderer />
+        {isMini ? (
+          <MiniCall meetingId={call.meetingId} title={call.title} onError={setMessage} />
+        ) : (
+          <>
+            <VideoGrid />
+            <MediaControls onError={setMessage} />
+          </>
+        )}
+        {floating.view && createPortal(
+          <div className="pip-call">
+            <div className="mini-view"><MiniView /></div>
+            <MediaControls onError={setMessage} compact />
+          </div>,
+          floating.view.document.body,
+        )}
+      </FloatingWindowContext.Provider>
     </LiveKitRoom>
   );
 }

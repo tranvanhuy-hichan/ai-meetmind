@@ -8,6 +8,7 @@ from meetmind.domain.dates import as_utc
 from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.languages import LANGUAGES
 from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
+from meetmind.domain.guests import is_guest
 from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.application.ports import EventBus, Repository
 from meetmind.application.services.access import AccessService
@@ -68,6 +69,7 @@ class MeetingService:
         invite_only: bool = True,
         audio_only: bool = False,
         push_to_talk: bool = False,
+        same_room: bool = False,
     ) -> Meeting:
         title = title.strip()
         if not title:
@@ -79,8 +81,9 @@ class MeetingService:
         platform = validate_platform(platform or detect_platform(meet_url))
         meeting = await self._repo.create_meeting(
             org_id, owner_id, title, check_url(meet_url, platform), validate_schedule(scheduled_at), platform, invite_only,
-            # the two room modes mean nothing to Meet and Zoom, whose clients we do not control
+            # the room modes mean nothing to Meet and Zoom, whose clients we do not control
             audio_only=audio_only and platform == LIVEKIT, push_to_talk=push_to_talk and platform == LIVEKIT,
+            same_room=same_room and platform == LIVEKIT,
         )
         await self._repo.add_participant(meeting.id, owner_id, Role.HOST.value, None)
         return meeting
@@ -193,6 +196,8 @@ class MeetingService:
             raise NotFound("Không tìm thấy người tham gia")
         if target.role == Role.HOST.value:
             raise Invalid("Không thể đổi vai trò của chủ trì")
+        if is_guest(target.email):
+            raise Invalid("Khách không làm đồng chủ trì được")
         await self._repo.update_participant(meeting_id, target_id, role=role)
         await self._publish_participants(meeting_id)
 

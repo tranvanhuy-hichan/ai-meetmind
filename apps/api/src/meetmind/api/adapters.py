@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Awaitable, Callable
 
-from meetmind.application.ports import ASR, LLM, EmailSender, MeetingBot, ObjectStore, Translator, WorkerRegistry
+from meetmind.application.ports import ASR, LLM, Embedder, EmailSender, MeetingBot, ObjectStore, Translator, WorkerRegistry
 from meetmind.domain.platforms import LIVEKIT, MEET, ZOOM
 from meetmind.infrastructure.asr.faster_whisper import FasterWhisperASR
 from meetmind.infrastructure.bot.attendee import AttendeeBot
@@ -15,6 +15,7 @@ from meetmind.infrastructure.bot.router import PlatformBotRouter
 from meetmind.infrastructure.email.console import ConsoleEmailSender
 from meetmind.infrastructure.email.smtp import SmtpEmailSender
 from meetmind.infrastructure.llm.demo import DemoLLM
+from meetmind.infrastructure.llm.embeddings import DemoEmbedder, OpenAICompatEmbedder
 from meetmind.infrastructure.llm.openai_compat import OpenAICompatLLM
 from meetmind.infrastructure.llm.prompts import PromptLibrary
 from meetmind.infrastructure.meet.livekit import LiveKitRooms
@@ -51,7 +52,10 @@ def build_transcription(cfg: dict[str, Any], workers: WorkerRegistry | None = No
 
 
 def build_bot(
-    cfg: dict[str, Any], livekit: LiveKitRooms | None = None, transcription: TranscriptionPool | None = None
+    cfg: dict[str, Any],
+    livekit: LiveKitRooms | None = None,
+    transcription: TranscriptionPool | None = None,
+    is_same_room: Callable[[str], Awaitable[bool]] | None = None,
 ) -> MeetingBot:
     """Share the audio provider across Meet/Zoom. Caption mode keeps the legacy Zoom caption defaults."""
     zoom_defaults = (
@@ -64,14 +68,19 @@ def build_bot(
     zoom = _bot_adapter({k: v for k, v in {**cfg, **zoom_cfg}.items() if k != "zoom"}, transcription)
     bots = {MEET: meet, ZOOM: zoom}
     if livekit is not None:
-        bots[LIVEKIT] = _livekit_bot(cfg, livekit, transcription)
+        bots[LIVEKIT] = _livekit_bot(cfg, livekit, transcription, is_same_room)
     return PlatformBotRouter(bots)
 
 
-def _livekit_bot(cfg: dict[str, Any], rooms: LiveKitRooms, transcription: TranscriptionPool) -> MeetingBot:
+def _livekit_bot(
+    cfg: dict[str, Any],
+    rooms: LiveKitRooms,
+    transcription: TranscriptionPool,
+    is_same_room: Callable[[str], Awaitable[bool]] | None,
+) -> MeetingBot:
     if cfg.get("adapter", "fake") == "fake":
         return _bot_adapter(cfg, transcription)
-    return LiveKitBot(rooms, WhisperClient(transcription, cfg.get("whisper_language")))
+    return LiveKitBot(rooms, WhisperClient(transcription, cfg.get("whisper_language")), is_same_room=is_same_room)
 
 
 def _bot_adapter(cfg: dict[str, Any], pool: TranscriptionPool) -> MeetingBot:
@@ -132,6 +141,17 @@ def build_llm(cfg: dict[str, Any], prompts: PromptLibrary, model_key: str) -> LL
             max_tokens=cfg.get("max_tokens"),
         )
     raise ValueError(f"unknown llm adapter: {kind}")
+
+
+def build_embedder(cfg: dict[str, Any]) -> Embedder:
+    if cfg.get("adapter", "demo") == "demo":
+        return DemoEmbedder()
+    return OpenAICompatEmbedder(
+        base_url=cfg["base_url"],
+        model=cfg.get("embed_model", "bge-m3"),
+        api_key=cfg.get("api_key", ""),
+        timeout_s=float(cfg.get("timeout_s", 120)),
+    )
 
 
 def build_translator(cfg: dict[str, Any], realtime_llm: LLM) -> Translator:

@@ -6,12 +6,13 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import AsyncIterator
+from typing import AsyncIterator, Awaitable, Callable
 
 from livekit import rtc
 
 from meetmind.domain.models import MeetingEvent, Segment
 from meetmind.domain.platforms import livekit_room
+from meetmind.infrastructure.audio.gate import LoudestMicrophone
 from meetmind.infrastructure.audio.mixer import AudioMixer
 from meetmind.infrastructure.meet.livekit import LiveKitRooms
 from meetmind.infrastructure.speech.whisper_stream import SAMPLE_RATE, WhisperClient, WhisperStream
@@ -35,10 +36,18 @@ class _Run:
     watcher: asyncio.Task | None = None
     mixer: AudioMixer | None = None  # set while the host records the sound
     recording_since: float = 0.0
+    gate: LoudestMicrophone | None = None  # set when everybody sits in one room
 
 
 class LiveKitBot:
-    def __init__(self, rooms: LiveKitRooms, whisper: WhisperClient, empty_timeout_s: float = 300):
+    def __init__(
+        self,
+        rooms: LiveKitRooms,
+        whisper: WhisperClient,
+        empty_timeout_s: float = 300,
+        is_same_room: Callable[[str], Awaitable[bool]] | None = None,
+    ):
+        self._is_same_room = is_same_room
         self._rooms = rooms
         self._whisper = whisper
         self._empty_timeout = empty_timeout_s
@@ -46,6 +55,8 @@ class LiveKitBot:
 
     async def join(self, meeting_id: str, meet_url: str) -> None:
         run = _Run(room=rtc.Room(), transcript=await self._whisper.open())
+        if self._is_same_room is not None and await self._is_same_room(meeting_id):
+            run.gate = LoudestMicrophone()
         self._listen(run)
         token = self._rooms.issue_bot_token(livekit_room(meeting_id))
         try:
@@ -133,6 +144,8 @@ class LiveKitBot:
                 name = participant.name or "Người nói"
                 now_ms = int(time.time() * 1000)
                 pcm = bytes(event.frame.data)
+                if run.gate is not None and not run.gate.keeps(track.sid, pcm, time.monotonic()):
+                    pcm = bytes(len(pcm))  # silence, not nothing: the sentences of this microphone still end on time
                 if run.mixer is not None:
                     run.mixer.add(track.sid, pcm, time.monotonic() - run.recording_since)
                 await run.transcript.send(participant.identity, name, pcm, now_ms)

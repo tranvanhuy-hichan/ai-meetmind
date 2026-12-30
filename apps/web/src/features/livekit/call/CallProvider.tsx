@@ -17,6 +17,7 @@ export interface Call {
   media: MediaChoice;
   audioOnly: boolean;
   pushToTalk: boolean;
+  sameRoom: boolean;
 }
 
 interface CallState {

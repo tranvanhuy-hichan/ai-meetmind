@@ -25,6 +25,7 @@ llm:
   base_url: ${LLM_BASE_URL:-http://localhost:11434/v1}    # Ollama
   realtime_model: qwen2.5:3b             # small and fast: translation while people talk
   report_model: qwen2.5:3b               # can be larger: runs once after the meeting
+  embed_model: bge-m3                  # tìm câu theo nghĩa khi hỏi đáp về cuộc họp
   timeout_s: 120
 
 translator:

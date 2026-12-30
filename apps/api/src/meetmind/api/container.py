@@ -10,9 +10,11 @@ from typing import Any, Awaitable, Callable
 from meetmind.infrastructure.audio.ffmpeg import FfmpegEncoder
 from meetmind.infrastructure.auth.google import GoogleIdentityVerifier
 from meetmind.infrastructure.db.collaboration import SqlChatStore, SqlPollStore
+from meetmind.infrastructure.db.guests import SqlGuestStore
 from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
 from meetmind.infrastructure.db.recordings import SqlRecordingStore
 from meetmind.infrastructure.db.sql import SqlRepository
+from meetmind.infrastructure.db.vectors import SqlVectorStore
 from meetmind.infrastructure.db.tasks import SqlTaskStore
 from meetmind.infrastructure.docproc.libreoffice import LibreOfficeProcessor
 from meetmind.infrastructure.email.console import ConsoleEmailSender
@@ -21,7 +23,7 @@ from meetmind.infrastructure.export.markdown import MarkdownExporter
 from meetmind.infrastructure.meet.google import GoogleMeetRooms
 from meetmind.infrastructure.meet.livekit import LiveKitRooms
 from meetmind.infrastructure.meet.zoom import ZoomMeetRooms
-from meetmind.api.adapters import build_asr, build_bot, build_llm, build_mailer, build_store, build_transcription, build_translator
+from meetmind.api.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator
 from meetmind.api.adapters import transcription_key
 from meetmind.api.settings import Settings
 from meetmind.api.shared_state import SharedState, build_shared_state
@@ -33,12 +35,14 @@ from meetmind.application.services.chat import ChatService
 from meetmind.application.services.invitations import InvitationService
 from meetmind.application.services.orgs import OrgService
 from meetmind.application.services.directory import MeetingDirectory
+from meetmind.application.services.guests import GuestService
 from meetmind.application.services.documents import DocumentService
 from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.application.services.meetings import MeetingService
 from meetmind.application.services.meet_rooms import MeetRoomService
 from meetmind.application.services.minutes import MinutesService
 from meetmind.application.services.polls import PollService
+from meetmind.application.services.questions import QuestionService
 from meetmind.application.services.post_meeting import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.hands import HandService
@@ -86,9 +90,11 @@ class Container:
     recordings_dir: Path
     presenter: PresenterService
     hands: HandService
+    guests: GuestService
     chat: ChatService
     polls: PollService
     minutes: MinutesService
+    questions: QuestionService
     tasks: TaskService
     reminders: ReminderService
     exporters: dict[str, MinutesExporter]
@@ -176,7 +182,12 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
 
     livekit = _livekit_rooms(settings)
     transcription = build_transcription(config["bot"], shared.workers)
-    bot = build_bot(config["bot"], livekit, transcription)
+
+    async def is_same_room(meeting_id: str) -> bool:
+        meeting = await repo.get_meeting(meeting_id)
+        return meeting is not None and meeting.same_room
+
+    bot = build_bot(config["bot"], livekit, transcription, is_same_room)
     realtime_llm = build_llm(config["llm"], prompts, "realtime_model")
     report_llm = build_llm(config["llm"], prompts, "report_model")
 
@@ -271,7 +282,9 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         ),
         presenter=PresenterService(repo, bus, shared.presenters, presence),
         hands=HandService(bus, shared.hands, presence),
+        guests=GuestService(repo, access, SqlGuestStore(repo.session), bus),
         chat=ChatService(SqlChatStore(repo.session), access, bus),
+        questions=QuestionService(repo, access, report_llm, build_embedder(config["llm"]), SqlVectorStore(repo.session)),
         polls=PollService(SqlPollStore(repo.session), access, bus),
         minutes=minutes,
         tasks=TaskService(task_store, access),

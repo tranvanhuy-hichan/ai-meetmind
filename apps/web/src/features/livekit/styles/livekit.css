@@ -141,3 +141,8 @@
   .room-body:has(> .stage-away) .side-pane .chat-composer { padding-right: 126px; }
 }
 
+
+/* the call in the window that floats above other applications */
+.pip-call { display: flex; flex-direction: column; height: 100vh; background: #1c1432; color: #f4f1ff; }
+.pip-call .mini-view { padding: 6px 6px 0; }
+.pip-call .lk-bar { position: static; align-self: center; margin: 6px 0; transform: none; border: 0; background: none; box-shadow: none; padding: 0; }

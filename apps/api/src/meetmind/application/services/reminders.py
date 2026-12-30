@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from meetmind.application.ports import EmailSender, Repository, TaskStore
 from meetmind.application.services.mail import meeting_reminder_mail, task_reminder_mail
 from meetmind.application.services.orgs import login_link
+from meetmind.domain.guests import is_guest
 from meetmind.domain.dates import LOCAL_TIME
 from meetmind.domain.models import EmailMessage, Meeting, Task
 
@@ -62,6 +63,8 @@ class ReminderService:
         await self._send(task_reminder_mail(owner.email, task.task, meeting.title, task.due_on, link))
 
     async def _send(self, message: EmailMessage) -> None:
+        if is_guest(message.to):
+            return
         try:
             await self._mailer.send(message)
         except Exception:

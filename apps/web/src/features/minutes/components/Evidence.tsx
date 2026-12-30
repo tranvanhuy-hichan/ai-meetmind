@@ -1,4 +1,5 @@
 import { IconChevronRight } from "@/components/ui/Icons";
+import { ClipButton } from "@/features/recordings/clips";
 import { clock } from "@/lib/format";
 import type { Segment } from "@/lib/types";
 
@@ -10,6 +11,7 @@ export function Evidence({ segmentId, segments }: { segmentId: string | null; se
     <details className="mn-evidence">
       <summary><IconChevronRight size={14} />{source.speaker} nói lúc <span className="num">{clock(source.start_ms)}</span></summary>
       <blockquote>“{source.text}”</blockquote>
+      <ClipButton segment={source} />
     </details>
   );
 }

@@ -3,8 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  IconArrowLeft, IconBot, IconCaption, IconChat, IconExternal, IconMic, IconRecord, IconPoll, IconStop, IconTranscript, IconUsers,
-} from "@/components/ui/Icons";
+  IconArrowLeft, IconBot, IconCaption, IconChat, IconExternal, IconMic, IconRecord, IconPoll, IconStop, IconTranscript, IconUsers, IconSparkles } from "@/components/ui/Icons";
 import { RoomClock } from "@/features/meetings/components/RoomClock";
 import type { SideTab, StageTab } from "@/features/meetings/roomView";
 import { PLATFORM_LABEL, STATUS_LABEL } from "@/lib/format";
@@ -28,6 +27,8 @@ export interface Props {
   /** What the stage can show; with a single choice there is nothing to switch. */
   stageTabs: StageTab[];
   hasPollPanel: boolean;
+  /** There is something said to ask about. */
+  canAsk: boolean;
   isRecording: boolean;
   onToggleRecording: () => void;
   /** The host buttons are in the bar of the call, not up here. */
@@ -85,6 +86,9 @@ export function RoomBar(props: Props) {
         <BarButton desktopOnly label="Chat" badge={props.unreadCount} active={side === "chat"} onClick={() => props.onToggleSide("chat")} icon={<IconChat size={20} />} />
         {props.hasPollPanel && (
           <BarButton desktopOnly label="Bỏ phiếu" badge={props.waitingPollCount} active={side === "polls"} onClick={() => props.onToggleSide("polls")} icon={<IconPoll size={20} />} />
+        )}
+        {props.canAsk && (
+          <BarButton desktopOnly label="Hỏi đáp" active={side === "ask"} onClick={() => props.onToggleSide("ask")} icon={<IconSparkles size={20} />} />
         )}
         <BarButton desktopOnly label="Thành viên" count={props.participantCount} active={side === "people"} onClick={() => props.onToggleSide("people")} icon={<IconUsers size={20} />} />
         {!props.hostInCall && <HostControls {...props} />}

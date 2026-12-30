@@ -14,8 +14,9 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 
 from meetmind.api.container import Container
-from meetmind.api.security import decode_token
-from meetmind.domain.errors import DomainError
+from meetmind.api.guest_access import is_meeting_open
+from meetmind.api.security import decode_access
+from meetmind.domain.errors import DomainError, PermissionDenied
 from meetmind.domain.models import Connection
 from meetmind.application.services.access import Actor
 from meetmind.application.services.meetings import validate_lang
@@ -100,7 +101,9 @@ def _get_token(ws: WebSocket) -> str:
 async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
     c: Container = ws.app.state.container
     try:
-        user_id = decode_token(_get_token(ws), c.settings.jwt_secret)
+        user_id, guest_of = decode_access(_get_token(ws), c.settings.jwt_secret)
+        if guest_of is not None and (guest_of != meeting_id or not await is_meeting_open(c, meeting_id)):
+            raise PermissionDenied("Khách không vào được phiên này")
         actor = await c.access.member(meeting_id, user_id)
     except (jwt.PyJWTError, DomainError):
         await ws.close(code=4401)

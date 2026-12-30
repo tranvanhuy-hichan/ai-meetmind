@@ -30,6 +30,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
   const [isInviteOnly, setIsInviteOnly] = useState(false);
   const [isAudioOnly, setIsAudioOnly] = useState(false);
   const [isPushToTalk, setIsPushToTalk] = useState(false);
+  const [isSameRoom, setIsSameRoom] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const platforms: Platform[] = meetRooms.livekit ? ["meet", "zoom", "livekit"] : ["meet", "zoom"];
@@ -41,7 +42,7 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
     setBusy(true);
     setError("");
     try {
-      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly, audio_only: isAudioOnly, push_to_talk: isPushToTalk, scheduled_at: fromLocalInput(time) });
+      const meeting = await api.createMeeting({ org_id: org, title, meet_url: url.trim() || null, platform, invite_only: isInviteOnly, audio_only: isAudioOnly, push_to_talk: isPushToTalk, same_room: isSameRoom, scheduled_at: fromLocalInput(time) });
       if (wantRoom) {
         try {
           window.location.href = (await api.createMeetRoom(meeting.id)).authorize_url; // Google or Zoom asks once, then sends the user back to the room
@@ -102,6 +103,11 @@ export function CreateDialog({ orgs, initialOrg, initialTitle = "", initialPlatf
             <label>Micro</label>
             <ChoicePills label="Micro" value={isPushToTalk} onChange={setIsPushToTalk} choices={[{ value: false, label: "Nói tự do" }, { value: true, label: "Nhấn để nói" }]} />
             {isPushToTalk && <span className="muted small">Micro chỉ mở khi giữ nút nói, hợp với nhiều người ngồi chung một phòng.</span>}
+          </div>
+          <div className="field inline">
+            <label>Địa điểm</label>
+            <ChoicePills label="Địa điểm" value={isSameRoom} onChange={setIsSameRoom} choices={[{ value: false, label: "Mỗi người một nơi" }, { value: true, label: "Cùng một phòng" }]} />
+            {isSameRoom && <span className="muted small">Mỗi người một máy: chỉ lấy tiếng từ micro gần người nói nhất.</span>}
           </div>
         </>
       )}
