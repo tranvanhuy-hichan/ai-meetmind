@@ -11,9 +11,10 @@ from fastapi.responses import JSONResponse
 from meetmind.api import ws
 from meetmind.api.container import build_container
 from meetmind.api.log_filter import hide_tokens_in_logs
-from meetmind.api.routes import auth, chat, documents, google, guests, meetings, minutes, orgs, polls, questions, recordings, tasks, transcript, video, workers
+from meetmind.api.routes import auth, chat, documents, google, guests, meetings, minutes, orgs, questions, recordings, tasks, transcript, video, workers
 from meetmind.api.settings import DEV_SECRET, Settings, load_config
 from meetmind.domain.errors import DomainError, Invalid, NotFound, PermissionDenied
+from meetmind.modules.poll import poll_controller
 
 log = logging.getLogger("meetmind")
 
@@ -47,7 +48,7 @@ def create_app(settings: Settings | None = None, config: dict[str, Any] | None =
     async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=_STATUS.get(type(exc), 400))
 
-    for module in (auth, guests, orgs, meetings, documents, transcript, minutes, questions, google, video, chat, polls, recordings, tasks, workers):
+    for module in (auth, guests, orgs, meetings, documents, transcript, minutes, questions, google, video, chat, poll_controller, recordings, tasks, workers):
         app.include_router(module.router)
     app.include_router(meetings.languages_router)
     app.include_router(ws.router)

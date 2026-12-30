@@ -1,32 +1,21 @@
 from __future__ import annotations
 
 import secrets
-import uuid
 from dataclasses import fields
-from datetime import datetime, timezone
-from typing import Any, TypeVar
+from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, delete, false, inspect, select, text, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
+from meetmind.common.database import Base
+from meetmind.common.database import new_id as _id
+from meetmind.common.database import to_model as _to
+from meetmind.common.database import utc_now as _now
 from meetmind.domain import models as m
 from meetmind.application.services.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
 from meetmind.domain.text import fold
-
-T = TypeVar("T")
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def _id() -> str:
-    return uuid.uuid4().hex[:12]
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 class UserRow(Base):
@@ -151,13 +140,6 @@ class MinutesRow(Base):
     search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # every line, folded; NULL = not tracked yet
     status: Mapped[str] = mapped_column(String(8), default="draft")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-
-def _to(cls: type[T], row: Any, **extra: Any) -> T:
-    """Row -> dataclass by matching field names."""
-    values = {f.name: getattr(row, f.name) for f in fields(cls) if hasattr(row, f.name)}  # type: ignore[arg-type]
-    values.update(extra)
-    return cls(**values)
 
 
 _SCHEMA_LOCK = 7_304_991  # any number that nothing else in this database uses

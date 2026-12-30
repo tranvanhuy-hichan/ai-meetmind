@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Annotated
+
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -33,3 +35,8 @@ async def current_user(
     if user is None:
         raise HTTPException(status_code=401, detail="Tài khoản không tồn tại")
     return user
+
+
+# short names for what nearly every route asks for
+CurrentUser = Annotated[User, Depends(current_user)]
+AppContainer = Annotated[Container, Depends(get_container)]
