@@ -6,13 +6,15 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from meetmind.application.ports import AudioEncoder, MeetingLeases, RecordingStore
+from meetmind.modules.recording.recording_ports import AudioEncoder, RecordingRepository
+from meetmind.application.ports import MeetingLeases
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.application.services.access import AccessService
 from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid, NotFound
-from meetmind.domain.models import MeetingStatus, Recording, RecordingStatus
+from meetmind.domain.models import MeetingStatus
+from meetmind.modules.recording.recording_model import Recording, RecordingStatus
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +31,7 @@ class RecordingArchive:
 
     def __init__(
         self,
-        recordings: RecordingStore,
+        recordings: RecordingRepository,
         access: AccessService,
         store: ObjectStore,
         encoder: AudioEncoder,
@@ -110,7 +112,7 @@ class RecordingArchive:
 class RecordingControl:
     """The record button."""
 
-    def __init__(self, recordings: RecordingStore, access: AccessService, pipeline: LivePipeline, bus: EventBus):
+    def __init__(self, recordings: RecordingRepository, access: AccessService, pipeline: LivePipeline, bus: EventBus):
         self._recordings = recordings
         self._access = access
         self._pipeline = pipeline

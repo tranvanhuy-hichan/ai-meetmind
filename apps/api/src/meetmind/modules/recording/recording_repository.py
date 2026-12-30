@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, delete, select, up
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.domain.models import Recording, RecordingStatus
+from meetmind.modules.recording.recording_model import Recording, RecordingStatus
 from meetmind.infrastructure.db.sql import Base, _id, _now, _to
 
 
@@ -20,7 +20,7 @@ class RecordingRow(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
 
 
-class SqlRecordingStore:
+class SqlRecordingRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 

@@ -12,7 +12,7 @@ from meetmind.integrations.auth.google_identity_client import GoogleIdentityVeri
 from meetmind.modules.chat.chat_repository import SqlChatRepository
 from meetmind.infrastructure.db.guests import SqlGuestStore
 from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
-from meetmind.infrastructure.db.recordings import SqlRecordingStore
+from meetmind.modules.recording.recording_repository import SqlRecordingRepository
 from meetmind.infrastructure.db.sql import SqlRepository
 from meetmind.infrastructure.db.vectors import SqlVectorStore
 from meetmind.modules.task.task_repository import SqlTaskRepository
@@ -49,7 +49,7 @@ from meetmind.application.services.post_meeting import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.hands import HandService
 from meetmind.application.services.presenter import PresenterService
-from meetmind.application.services.recordings import RecordingArchive, RecordingControl
+from meetmind.modules.recording.recording_service import RecordingArchive, RecordingControl
 from meetmind.application.services.recovery import RecoveryService
 from meetmind.application.services.reminders import ReminderService
 from meetmind.modules.task.task_service import TaskService
@@ -206,7 +206,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         repo, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
     )
     store = build_store(config["storage"], data_dir)
-    recording_store = SqlRecordingStore(repo.session)
+    recording_store = SqlRecordingRepository(repo.session)
     recordings = RecordingArchive(recording_store, access, store, FfmpegEncoder(), bus)
     recordings_dir = data_dir / "recordings"
     pipeline = LivePipeline(

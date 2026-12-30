@@ -4,19 +4,10 @@ from fastapi import APIRouter, Depends, Response
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
-from meetmind.domain.models import Recording, User
+from meetmind.domain.models import User
+from meetmind.modules.recording.recording_mapper import recording_view
 
 router = APIRouter(prefix="/api", tags=["recordings"])
-
-
-def recording_view(recording: Recording) -> dict:
-    return {
-        "id": recording.id,
-        "status": recording.status,
-        "started_at": recording.started_at,
-        "duration_ms": recording.duration_ms,
-        "size": recording.size,
-    }
 
 
 @router.get("/meetings/{meeting_id}/recordings")

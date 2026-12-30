@@ -5,10 +5,9 @@ Adapters live in `adapters/`; the core never imports them.
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import Connection, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Recording, Segment, TextMatch, Translation, User, VerifiedIdentity
+from meetmind.domain.models import Connection, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation, User, VerifiedIdentity
 from meetmind.domain.workers import Worker, WorkerKind
 from meetmind.modules.document.document_model import Document
 
@@ -39,26 +38,6 @@ class RecordingBot(Protocol):
     async def stop_recording(self, meeting_id: str) -> None:
         """A `recorded` event follows, with the path, once the file is complete."""
         ...
-
-
-class AudioEncoder(Protocol):
-    async def encode(self, pcm_path: Path) -> bytes:
-        """Raw 16 kHz mono 16-bit sound in, an AAC file (.m4a) out."""
-        ...
-
-
-class RecordingStore(Protocol):
-    async def add(self, meeting_id: str) -> Recording: ...
-
-    async def get(self, recording_id: str) -> Recording | None: ...
-
-    async def list_for(self, meeting_id: str) -> list[Recording]:
-        """Oldest first."""
-        ...
-
-    async def update(self, recording_id: str, **fields: Any) -> None: ...
-
-    async def delete(self, recording_id: str) -> None: ...
 
 
 class ASR(Protocol):
