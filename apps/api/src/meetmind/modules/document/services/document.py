@@ -89,7 +89,7 @@ class DocumentService:
     async def set_allow_download(self, doc_id: str, user_id: str, allow: bool) -> Document:
         doc = await self._get(doc_id)
         await self._access.manager(doc.meeting_id, user_id)
-        await self._document_repository.update_document(doc_id, allow_download=allow)
+        await self._document_repository.set_allow_download(doc_id, allow)
         doc.allow_download = allow
         await self._publish(doc.meeting_id, {"type": "doc.updated", "document": document_view(doc)})
         return doc

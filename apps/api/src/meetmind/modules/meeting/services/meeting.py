@@ -152,12 +152,12 @@ class MeetingService:
     async def set_meet_url(self, meeting_id: str, user_id: str, meet_url: str | None) -> None:
         await self._access.manager(meeting_id, user_id)
         meeting = await self._access.meeting(meeting_id)
-        await self._meeting_repository.update_meeting(meeting_id, meet_url=check_url(meet_url, meeting.platform))
+        await self._meeting_repository.set_meet_url(meeting_id, check_url(meet_url, meeting.platform))
 
     async def set_invite_only(self, meeting_id: str, user_id: str, invite_only: bool) -> None:
         await self._access.manager(meeting_id, user_id)
         await self._access.open_meeting(meeting_id)
-        await self._meeting_repository.update_meeting(meeting_id, invite_only=invite_only)
+        await self._meeting_repository.set_invite_only(meeting_id, invite_only)
 
     async def set_schedule(self, meeting_id: str, user_id: str, scheduled_at: datetime | None) -> None:
         await self._access.manager(meeting_id, user_id)
@@ -165,7 +165,7 @@ class MeetingService:
         if meeting.status != MeetingStatus.CREATED.value:
             raise Invalid("Phiên họp đã bắt đầu nên không đổi giờ được nữa")
         planned = validate_schedule(scheduled_at)
-        await self._meeting_repository.update_meeting(meeting_id, scheduled_at=planned, reminded_at=None)
+        await self._meeting_repository.reschedule(meeting_id, planned)
 
     async def start(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)
@@ -199,12 +199,12 @@ class MeetingService:
             raise Invalid("Không thể đổi vai trò của chủ trì")
         if is_guest(target.email):
             raise Invalid("Khách không làm đồng chủ trì được")
-        await self._meeting_repository.update_participant(meeting_id, target_id, role=role)
+        await self._meeting_repository.set_participant_role(meeting_id, target_id, role)
         await self._publish_participants(meeting_id)
 
     async def set_display_lang(self, meeting_id: str, user_id: str, lang: str | None) -> None:
         await self._access.member(meeting_id, user_id)
-        await self._meeting_repository.update_participant(meeting_id, user_id, display_lang=validate_lang(lang))
+        await self._meeting_repository.set_participant_language(meeting_id, user_id, validate_lang(lang))
 
     async def participants(self, meeting_id: str) -> list[Participant]:
         return await self._meeting_repository.list_participants(meeting_id)

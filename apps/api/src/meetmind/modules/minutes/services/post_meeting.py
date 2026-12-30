@@ -53,5 +53,5 @@ class PostMeetingService:
             await self._transcript_repository.add_segment(replace(seg, meeting_id=meeting_id))
 
     async def _set_status(self, meeting_id: str, status: MeetingStatus) -> None:
-        await self._meeting_repository.update_meeting(meeting_id, status=status.value)
+        await self._meeting_repository.set_status(meeting_id, status.value)
         await self._bus.publish(meeting_topic(meeting_id), {"type": "status", "status": status.value})

@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import fields
-
 from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, to_model as _to
+from meetmind.common.database import Base
 from meetmind.common.text import fold
 from meetmind.modules.live.models.transcript import Segment, Translation
 
@@ -34,22 +32,45 @@ class TranslationRow(Base):
     model: Mapped[str] = mapped_column(String(64), default="")
 
 
+def segment_from_row(row: SegmentRow) -> Segment:
+    return Segment(
+        id=row.id,
+        meeting_id=row.meeting_id,
+        speaker=row.speaker,
+        start_ms=row.start_ms,
+        end_ms=row.end_ms,
+        text=row.text,
+        lang=row.lang,
+        participant_id=row.participant_id,
+        source=row.source,
+        spoken_at_ms=row.spoken_at_ms,
+    )
+
+
+def translation_from_row(row: TranslationRow) -> Translation:
+    return Translation(
+        segment_id=row.segment_id,
+        target_lang=row.target_lang,
+        text=row.text,
+        model=row.model,
+    )
+
+
 class TranscriptRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
     # transcript
     async def add_segment(self, seg: Segment) -> None:
-        values = {f.name: getattr(seg, f.name) for f in fields(Segment) if f.name != "is_final"}
         async with self._session() as s:
-            await s.merge(SegmentRow(**values, search_text=fold(seg.text)))
+            await s.merge(SegmentRow(id=seg.id, meeting_id=seg.meeting_id, speaker=seg.speaker, start_ms=seg.start_ms, end_ms=seg.end_ms, text=seg.text, lang=seg.lang, participant_id=seg.participant_id, source=seg.source, spoken_at_ms=seg.spoken_at_ms, search_text=fold(seg.text)))
             await s.commit()
 
     async def list_segments(self, meeting_id: str) -> list[Segment]:
         stmt = select(SegmentRow).where(SegmentRow.meeting_id == meeting_id).order_by(SegmentRow.start_ms)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(Segment, r) for r in rows]
+        return [segment_from_row(r) for r in rows]
 
     async def save_translation(self, tr: Translation) -> None:
         async with self._session() as s:
@@ -64,4 +85,4 @@ class TranscriptRepository:
         )
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return {r.segment_id: _to(Translation, r) for r in rows}
+        return {r.segment_id: translation_from_row(r) for r in rows}

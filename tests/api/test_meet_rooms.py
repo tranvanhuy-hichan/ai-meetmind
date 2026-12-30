@@ -72,8 +72,8 @@ class _Repo:
     def __init__(self):
         self.updated = {}
 
-    async def update_meeting(self, meeting_id, **fields):
-        self.updated[meeting_id] = fields
+    async def set_meet_url(self, meeting_id, meet_url):
+        self.updated[meeting_id] = {"meet_url": meet_url}
 
 
 class _Rooms:

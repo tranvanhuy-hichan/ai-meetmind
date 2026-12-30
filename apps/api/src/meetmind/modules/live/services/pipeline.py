@@ -171,7 +171,7 @@ class LivePipeline:
 
     async def _on_event(self, meeting_id: str, event: MeetingEvent, seg_task: asyncio.Task) -> bool:
         if event.type == "joined":
-            await self._meeting_repository.update_meeting(meeting_id, started_at=datetime.now(timezone.utc))
+            await self._meeting_repository.set_started_at(meeting_id, datetime.now(timezone.utc))
             await self._set_status(meeting_id, MeetingStatus.LIVE)
         elif event.type == "waiting":
             await self._publish(meeting_id, {"type": "bot.waiting", "detail": event.detail})
@@ -183,7 +183,7 @@ class LivePipeline:
             return True
         elif event.type == "ended":
             await asyncio.wait({seg_task}, timeout=30)    # let the last segments drain
-            await self._meeting_repository.update_meeting(meeting_id, ended_at=datetime.now(timezone.utc))
+            await self._meeting_repository.set_ended_at(meeting_id, datetime.now(timezone.utc))
             await self._set_status(meeting_id, MeetingStatus.ENDED)
             if self._on_ended:
                 self._spawn(self._on_ended(meeting_id))
@@ -209,7 +209,7 @@ class LivePipeline:
             self._spawn(self._translation.translate_and_publish(seg, lang, context))
 
     async def _set_status(self, meeting_id: str, status: MeetingStatus) -> None:
-        await self._meeting_repository.update_meeting(meeting_id, status=status.value)
+        await self._meeting_repository.set_status(meeting_id, status.value)
         await self._publish(meeting_id, {"type": "status", "status": status.value})
 
     async def _publish(self, meeting_id: str, payload: dict) -> None:

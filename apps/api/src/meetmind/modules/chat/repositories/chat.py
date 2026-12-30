@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, new_id as _id, to_model as _to, utc_now as _now
+from meetmind.common.database import Base, new_id as _id, utc_now as _now
 from meetmind.modules.chat.models.chat import ChatMessage
 
 
@@ -20,6 +20,17 @@ class ChatMessageRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+def chat_message_from_row(row: ChatMessageRow) -> ChatMessage:
+    return ChatMessage(
+        id=row.id,
+        meeting_id=row.meeting_id,
+        user_id=row.user_id,
+        name=row.name,
+        text=row.text,
+        created_at=row.created_at,
+    )
+
+
 class ChatRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
@@ -29,7 +40,7 @@ class ChatRepository:
         async with self._session() as s:
             s.add(row)
             await s.commit()
-        return _to(ChatMessage, row)
+        return chat_message_from_row(row)
 
     async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
         stmt = (
@@ -40,4 +51,4 @@ class ChatRepository:
         )
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(ChatMessage, row) for row in reversed(rows)]
+        return [chat_message_from_row(row) for row in reversed(rows)]

@@ -33,7 +33,7 @@ def create(client, owner, org: str, **choices) -> str:
 
 
 def set_status(client, meeting_id: str, status: str) -> None:
-    client.portal.call(lambda: client.app.state.container.meeting_repository.update_meeting(meeting_id, status=status))
+    client.portal.call(lambda: client.app.state.container.meeting_repository.set_status(meeting_id, status))
 
 
 def listed(client, user) -> dict[str, dict]:

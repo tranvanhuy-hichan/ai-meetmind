@@ -52,14 +52,17 @@ class RecordingArchive:
                 await self._recordings.delete(recording.id)
                 pcm.unlink()
                 return
-            await self._update(recording, status=RecordingStatus.SAVING, duration_ms=duration_ms)
+            await self._recordings.mark_saving(recording.id, duration_ms)
+            await self._changed(recording.meeting_id)
             data = await self._encoder.encode(pcm)
             await self._store.put(recording_key(recording), data)
-            await self._update(recording, status=RecordingStatus.READY, size=len(data))
+            await self._recordings.mark_ready(recording.id, len(data))
+            await self._changed(recording.meeting_id)
             pcm.unlink()
         except Exception:
             log.exception("could not save the recording %s", recording.id)
-            await self._update(recording, status=RecordingStatus.FAILED)
+            await self._recordings.mark_failed(recording.id)
+            await self._changed(recording.meeting_id)
         finally:
             await self._changed(recording.meeting_id)
 
@@ -93,10 +96,6 @@ class RecordingArchive:
     async def _get(self, recording_id: str) -> Recording:
         recording = require_found(await self._recordings.get(recording_id), "Không tìm thấy bản ghi")
         return recording
-
-    async def _update(self, recording: Recording, **fields: object) -> None:
-        await self._recordings.update(recording.id, **fields)
-        await self._changed(recording.meeting_id)
 
     async def _changed(self, meeting_id: str) -> None:
         await self._bus.publish(meeting_topic(meeting_id), {"type": "recordings.changed"})

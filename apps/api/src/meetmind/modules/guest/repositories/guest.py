@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, ForeignKey, String, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, new_id as _id, to_model as _to, utc_now as _now
+from meetmind.common.database import Base, new_id as _id, utc_now as _now
 from meetmind.modules.guest.models.guest import GuestRequest, GuestStatus
 
 
@@ -25,6 +25,17 @@ class GuestRequestRow(Base):
     status: Mapped[str] = mapped_column(String(12))
     user_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+def guest_request_from_row(row: GuestRequestRow) -> GuestRequest:
+    return GuestRequest(
+        id=row.id,
+        meeting_id=row.meeting_id,
+        name=row.name,
+        secret_hash=row.secret_hash,
+        status=row.status,
+        user_id=row.user_id,
+    )
 
 
 class GuestRepository:
@@ -62,18 +73,18 @@ class GuestRepository:
         async with self._session() as s:
             s.add(row)
             await s.commit()
-        return _to(GuestRequest, row)
+        return guest_request_from_row(row)
 
     async def get_request(self, request_id: str) -> GuestRequest | None:
         async with self._session() as s:
             row = await s.get(GuestRequestRow, request_id)
-        return _to(GuestRequest, row) if row else None
+        return guest_request_from_row(row) if row else None
 
     async def requests(self, meeting_id: str) -> list[GuestRequest]:
         stmt = select(GuestRequestRow).where(GuestRequestRow.meeting_id == meeting_id).order_by(GuestRequestRow.created_at)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(GuestRequest, row) for row in rows]
+        return [guest_request_from_row(row) for row in rows]
 
     async def decide(self, request_id: str, status: str, user_id: str | None) -> None:
         async with self._session() as s:

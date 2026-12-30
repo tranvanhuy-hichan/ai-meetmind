@@ -60,9 +60,7 @@ class RecoveryService:
             current = await self._meeting_repository.get_meeting(meeting_id)
             if current is None or current.status not in _RUNNING:
                 return False    # it ended normally between the listing and the lease
-            await self._meeting_repository.update_meeting(
-                meeting_id, status=MeetingStatus.ENDED.value, ended_at=datetime.now(timezone.utc)
-            )
+            await self._meeting_repository.end_meeting(meeting_id, datetime.now(timezone.utc))
             return True
         finally:
             await self._leases.release(meeting_id)

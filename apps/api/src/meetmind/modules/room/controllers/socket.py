@@ -63,7 +63,7 @@ async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> No
         lang = validate_lang(msg.get("lang"))
         conn.lang = lang
         await c.presence.save(conn)
-        await c.meeting_repository.update_participant(meeting_id, actor.user_id, display_lang=lang)
+        await c.meeting_repository.set_participant_language(meeting_id, actor.user_id, lang)
         if lang:
             c.spawn(c.translation.backfill(meeting_id, lang))
     elif kind == "presenter.claim":

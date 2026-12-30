@@ -31,8 +31,17 @@ class Repo:
     def __init__(self, status: str = "created"):
         self.status = status
 
-    async def update_meeting(self, meeting_id, **fields):
-        self.status = fields.get("status", self.status)
+    async def set_status(self, meeting_id, status):
+        self.status = status
+
+    async def set_started_at(self, meeting_id, started_at):
+        pass
+
+    async def set_ended_at(self, meeting_id, ended_at):
+        pass
+
+    async def end_meeting(self, meeting_id, ended_at):
+        self.status = "ended"
 
     async def get_meeting(self, meeting_id):
         return Meeting(id=meeting_id, org_id="o", title="t", owner_id="u", invite_code="X", status=self.status)

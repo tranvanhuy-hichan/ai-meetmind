@@ -44,7 +44,7 @@ class OrgService:
         name = name.strip()
         if not name:
             raise Invalid("Tên tổ chức không được để trống")
-        await self._organization_repository.update_org(org_id, name=name[:120])
+        await self._organization_repository.update_org_name(org_id, name[:120])
         org.name = name[:120]
         return org
 

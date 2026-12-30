@@ -42,15 +42,14 @@ class MeetRoomService:
         now = datetime.now(timezone.utc)
         if payload.get("h"):
             zak = await self._rooms.host_token(code)
-            await self._meeting_repository.update_meeting(meeting_id, zoom_zak=zak, zoom_zak_at=now, zoom_host_id=payload["u"])
+            await self._meeting_repository.set_zoom_token(meeting_id, zak, now, payload["u"])
             return meeting_id
         url = await self._rooms.create_room(code)
-        fields = {"meet_url": str(url)}
+        await self._meeting_repository.set_meet_url(meeting_id, str(url))
         if getattr(url, "password", None):
-            fields["zoom_password"] = url.password
+            await self._meeting_repository.set_zoom_password(meeting_id, url.password)
         if getattr(url, "zak", None):
-            fields.update(zoom_zak=url.zak, zoom_zak_at=now, zoom_host_id=payload["u"])
-        await self._meeting_repository.update_meeting(meeting_id, **fields)
+            await self._meeting_repository.set_zoom_token(meeting_id, url.zak, now, payload["u"])
         return meeting_id
 
     def _sign(self, payload: dict) -> str:

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, case, exists, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from meetmind.common.database import to_model as _to
+from meetmind.modules.meeting.repositories.meeting import meeting_from_row
 from meetmind.modules.live.repositories.transcript import SegmentRow
 from meetmind.modules.meeting.models.meeting import (
     ListedMeeting,
@@ -68,7 +68,7 @@ class MeetingIndexRepository:
         async with self._session() as s:
             counts = dict((await s.execute(counting)).mappings().one())
             rows = (await s.execute(listing)).all()
-        return MeetingPage([ListedMeeting(_to(Meeting, row), role, bool(live)) for row, role, live in rows], counts)
+        return MeetingPage([ListedMeeting(meeting_from_row(row), role, bool(live)) for row, role, live in rows], counts)
 
     async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
         is_mine = exists().where(ParticipantRow.meeting_id == MeetingRow.id, ParticipantRow.user_id == user_id)

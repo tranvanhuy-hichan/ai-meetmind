@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import fields
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String, delete, select
+from sqlalchemy import DateTime, ForeignKey, String, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, new_id as _id, save, to_model as _to, update_where, utc_now as _now
+from meetmind.modules.auth.repositories.auth import user_from_row
+from meetmind.common.database import Base, new_id as _id, utc_now as _now
 from meetmind.modules.auth.models.auth import User
 from meetmind.modules.auth.repositories.auth import UserRow
 from meetmind.modules.organization.models.organization import Invitation, OrgMember, Organization
@@ -40,6 +40,37 @@ class InvitationRow(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+def organization_from_row(row: OrgRow) -> Organization:
+    return Organization(
+        id=row.id,
+        name=row.name,
+        created_at=row.created_at,
+    )
+
+
+def invitation_from_row(row: InvitationRow) -> Invitation:
+    return Invitation(
+        id=row.id,
+        email=row.email,
+        org_id=row.org_id,
+        invited_by=row.invited_by,
+        role=row.role,
+        meeting_id=row.meeting_id,
+        created_at=row.created_at,
+        accepted_at=row.accepted_at,
+    )
+
+
+def org_member_from_row(row: OrgMemberRow, name: str, email: str) -> OrgMember:
+    return OrgMember(
+        org_id=row.org_id,
+        user_id=row.user_id,
+        role=row.role,
+        name=name,
+        email=email,
+    )
+
+
 class OrganizationRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
@@ -52,15 +83,18 @@ class OrganizationRepository:
             await s.flush()
             s.add(OrgMemberRow(org_id=row.id, user_id=owner_id, role="owner"))
             await s.commit()
-        return _to(Organization, row)
+        return organization_from_row(row)
 
     async def get_org(self, org_id: str) -> Organization | None:
         async with self._session() as s:
             row = await s.get(OrgRow, org_id)
-        return _to(Organization, row) if row else None
+        return organization_from_row(row) if row else None
 
-    async def update_org(self, org_id: str, **fields_: Any) -> None:
-        await update_where(self._session, OrgRow, [OrgRow.id == org_id], fields_)
+    async def update_org_name(self, org_id: str, name: str) -> None:
+        statement = update(OrgRow).where(OrgRow.id == org_id).values(name=name)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
 
     async def list_orgs_for_user(self, user_id: str) -> list[tuple[Organization, str]]:
         stmt = (
@@ -71,10 +105,13 @@ class OrganizationRepository:
         )
         async with self._session() as s:
             rows = (await s.execute(stmt)).all()
-        return [(_to(Organization, o), role) for o, role in rows]
+        return [(organization_from_row(o), role) for o, role in rows]
 
     async def add_org_member(self, org_id: str, user_id: str, role: str) -> None:
-        await save(self._session, OrgMemberRow(org_id=org_id, user_id=user_id, role=role))
+        row = OrgMemberRow(org_id=org_id, user_id=user_id, role=role)
+        async with self._session() as session:
+            session.add(row)
+            await session.commit()
 
     async def get_org_member(self, org_id: str, user_id: str) -> OrgMember | None:
         stmt = (
@@ -84,16 +121,22 @@ class OrganizationRepository:
         )
         async with self._session() as s:
             result = (await s.execute(stmt)).first()
-        return _to(OrgMember, result[0], name=result[1].name, email=result[1].email) if result else None
+        return org_member_from_row(result[0], result[1].name, result[1].email) if result else None
 
     async def list_org_members(self, org_id: str) -> list[OrgMember]:
         stmt = select(OrgMemberRow, UserRow).join(UserRow, UserRow.id == OrgMemberRow.user_id).where(OrgMemberRow.org_id == org_id)
         async with self._session() as s:
             rows = (await s.execute(stmt)).all()
-        return [_to(OrgMember, mem, name=u.name, email=u.email) for mem, u in rows]
+        return [org_member_from_row(mem, u.name, u.email) for mem, u in rows]
 
     async def update_org_member(self, org_id: str, user_id: str, role: str) -> None:
-        await update_where(self._session, OrgMemberRow, [OrgMemberRow.org_id == org_id, OrgMemberRow.user_id == user_id], {"role": role})
+        statement = update(OrgMemberRow).where(
+            OrgMemberRow.org_id == org_id,
+            OrgMemberRow.user_id == user_id,
+        ).values(role=role)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
 
     async def remove_org_member(self, org_id: str, user_id: str) -> None:
         async with self._session() as s:
@@ -102,29 +145,41 @@ class OrganizationRepository:
 
     # invitations (only the ones still waiting are listed or found)
     async def add_invitation(self, inv: Invitation) -> Invitation:
-        values = {f.name: getattr(inv, f.name) for f in fields(Invitation) if f.name not in ("created_at", "accepted_at")}
-        row = await save(self._session, InvitationRow(**values))
-        return _to(Invitation, row)
+        row = InvitationRow(
+            id=inv.id,
+            email=inv.email,
+            org_id=inv.org_id,
+            invited_by=inv.invited_by,
+            role=inv.role,
+            meeting_id=inv.meeting_id,
+        )
+        async with self._session() as session:
+            session.add(row)
+            await session.commit()
+        return invitation_from_row(row)
 
     async def get_invitation(self, inv_id: str) -> Invitation | None:
         async with self._session() as s:
             row = await s.get(InvitationRow, inv_id)
-        return _to(Invitation, row) if row else None
+        return invitation_from_row(row) if row else None
 
     async def list_invitations(self, org_id: str) -> list[Invitation]:
         stmt = select(InvitationRow).where(InvitationRow.org_id == org_id, InvitationRow.accepted_at.is_(None)).order_by(InvitationRow.created_at)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(Invitation, r) for r in rows]
+        return [invitation_from_row(r) for r in rows]
 
     async def find_invitations(self, email: str) -> list[Invitation]:
         stmt = select(InvitationRow).where(InvitationRow.email == email.lower(), InvitationRow.accepted_at.is_(None))
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(Invitation, r) for r in rows]
+        return [invitation_from_row(r) for r in rows]
 
     async def mark_invitation_accepted(self, inv_id: str) -> None:
-        await update_where(self._session, InvitationRow, [InvitationRow.id == inv_id], {"accepted_at": _now()})
+        statement = update(InvitationRow).where(InvitationRow.id == inv_id).values(accepted_at=_now())
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
 
     async def delete_invitation(self, inv_id: str) -> None:
         async with self._session() as s:
@@ -134,9 +189,9 @@ class OrganizationRepository:
     async def get_user(self, user_id: str) -> User | None:
         async with self._session() as s:
             row = await s.get(UserRow, user_id)
-        return _to(User, row) if row else None
+        return user_from_row(row) if row else None
 
     async def get_user_by_email(self, email: str) -> User | None:
         async with self._session() as s:
             row = (await s.execute(select(UserRow).where(UserRow.email == email.lower()))).scalar_one_or_none()
-        return _to(User, row) if row else None
+        return user_from_row(row) if row else None

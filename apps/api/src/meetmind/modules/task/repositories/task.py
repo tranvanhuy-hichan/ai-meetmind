@@ -6,7 +6,7 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Tex
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, to_model as _to, utc_now as _now
+from meetmind.common.database import Base, utc_now as _now
 from meetmind.common.models import Page
 from meetmind.modules.meeting.repositories.meeting import MeetingRow, ParticipantRow
 from meetmind.modules.task.models.task import ListedTask, Task
@@ -27,6 +27,20 @@ class TaskRow(Base):
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+def task_from_row(row: TaskRow) -> Task:
+    return Task(
+        id=row.id,
+        meeting_id=row.meeting_id,
+        task=row.task,
+        owner=row.owner,
+        owner_id=row.owner_id,
+        due_date=row.due_date,
+        due_on=row.due_on,
+        position=row.position,
+        is_done=row.is_done,
+    )
+
+
 class TaskRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
@@ -35,7 +49,7 @@ class TaskRepository:
         stmt = select(TaskRow).where(TaskRow.meeting_id == meeting_id).order_by(TaskRow.position)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(Task, row) for row in rows]
+        return [task_from_row(row) for row in rows]
 
     async def replace(self, meeting_id: str, tasks: list[Task]) -> None:
         async with self._session() as s:
@@ -54,12 +68,13 @@ class TaskRepository:
     async def get(self, task_id: str) -> Task | None:
         async with self._session() as s:
             row = await s.get(TaskRow, task_id)
-        return _to(Task, row) if row else None
+        return task_from_row(row) if row else None
 
     async def set_done(self, task_id: str, is_done: bool) -> None:
-        values = {"is_done": is_done, "done_at": _now() if is_done else None}
+        done_at = _now() if is_done else None
+        statement = update(TaskRow).where(TaskRow.id == task_id).values(is_done=is_done, done_at=done_at)
         async with self._session() as s:
-            await s.execute(update(TaskRow).where(TaskRow.id == task_id).values(**values))
+            await s.execute(statement)
             await s.commit()
 
     async def find(self, user_id: str, only_mine: bool, is_done: bool, page: int, page_size: int) -> Page:
@@ -81,7 +96,7 @@ class TaskRepository:
         async with self._session() as s:
             total = (await s.execute(select(func.count()).select_from(found.subquery()))).scalar_one()
             rows = (await s.execute(listing)).all()
-        return Page([ListedTask(_to(Task, row), title, role) for row, title, role in rows], total)
+        return Page([ListedTask(task_from_row(row), title, role) for row, title, role in rows], total)
 
     async def claim_due(self, first: date, last: date) -> list[Task]:
         is_waiting = [TaskRow.is_done.is_(False), TaskRow.reminded_at.is_(None), TaskRow.owner_id.is_not(None)]
@@ -92,7 +107,7 @@ class TaskRepository:
                 # the condition is checked again by the update, so only one process wins each task
                 won = await s.execute(update(TaskRow).where(TaskRow.id == row.id, *is_waiting).values(reminded_at=_now()))
                 if won.rowcount == 1:
-                    claimed.append(_to(Task, row))
+                    claimed.append(task_from_row(row))
             await s.commit()
         return claimed
 
