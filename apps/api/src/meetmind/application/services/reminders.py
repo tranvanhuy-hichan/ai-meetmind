@@ -5,13 +5,15 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from meetmind.common.ports import EmailSender
-from meetmind.application.ports import Repository, TaskStore
+from meetmind.application.ports import Repository
+from meetmind.modules.task.task_ports import TaskRepository
 from meetmind.common.mail import meeting_reminder_mail, task_reminder_mail
 from meetmind.application.services.orgs import login_link
 from meetmind.domain.guests import is_guest
 from meetmind.common.dates import LOCAL_TIME
 from meetmind.common.models import EmailMessage
-from meetmind.domain.models import Meeting, Task
+from meetmind.domain.models import Meeting
+from meetmind.modules.task.task_model import Task
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +28,7 @@ class ReminderService:
     Every API process runs this. What is due is claimed in the database first, so each mail is sent by one of them;
     a process that dies in between loses that mail rather than sending it twice."""
 
-    def __init__(self, repo: Repository, tasks: TaskStore, mailer: EmailSender, app_url: str):
+    def __init__(self, repo: Repository, tasks: TaskRepository, mailer: EmailSender, app_url: str):
         self._repo = repo
         self._tasks = tasks
         self._mailer = mailer

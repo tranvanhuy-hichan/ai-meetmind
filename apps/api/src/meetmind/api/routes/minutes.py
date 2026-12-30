@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
-from meetmind.api.routes.tasks import task_view
+from meetmind.modules.task.task_mapper import task_view
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.domain.models import MinutesRecord, User
 from meetmind.application.services.minutes import minutes_to_dict

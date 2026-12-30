@@ -15,7 +15,7 @@ from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
 from meetmind.infrastructure.db.recordings import SqlRecordingStore
 from meetmind.infrastructure.db.sql import SqlRepository
 from meetmind.infrastructure.db.vectors import SqlVectorStore
-from meetmind.infrastructure.db.tasks import SqlTaskStore
+from meetmind.modules.task.task_repository import SqlTaskRepository
 from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
 from meetmind.integrations.email.console_email_client import ConsoleEmailSender
 from meetmind.integrations.export.docx_exporter import DocxExporter
@@ -52,7 +52,7 @@ from meetmind.application.services.presenter import PresenterService
 from meetmind.application.services.recordings import RecordingArchive, RecordingControl
 from meetmind.application.services.recovery import RecoveryService
 from meetmind.application.services.reminders import ReminderService
-from meetmind.application.services.tasks import TaskService
+from meetmind.modules.task.task_service import TaskService
 from meetmind.application.services.translation import TranslationService
 from meetmind.application.services.video_rooms import VideoRoomService
 from meetmind.application.services.workers import WorkerAnnouncer
@@ -200,7 +200,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         bus,
         partials=bool(translator_cfg.get("partial", translator_cfg.get("adapter", "demo") != "demo")),
     )
-    task_store = SqlTaskStore(repo.session)
+    task_store = SqlTaskRepository(repo.session)
     minutes = MinutesService(repo, report_llm, task_store, output_lang=config["minutes"].get("output_lang", "Vietnamese"))
     post_meeting = PostMeetingService(
         repo, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))

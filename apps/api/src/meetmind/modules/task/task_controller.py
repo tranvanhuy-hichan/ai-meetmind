@@ -3,36 +3,14 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
-from meetmind.application.services.tasks import can_update
-from meetmind.domain.models import ListedTask, Task, User
+from meetmind.domain.models import User
+from meetmind.modules.task.task_mapper import _listed_view
+from meetmind.modules.task.task_schema import DoneBody
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
-
-
-class DoneBody(BaseModel):
-    is_done: bool
-
-
-def task_view(task: Task, user_id: str, role: str) -> dict:
-    return {
-        "id": task.id,
-        "meeting_id": task.meeting_id,
-        "task": task.task,
-        "owner": task.owner,
-        "is_mine": task.owner_id == user_id,
-        "due_date": task.due_date,
-        "due_on": task.due_on,
-        "is_done": task.is_done,
-        "can_update": can_update(task, user_id, role),
-    }
-
-
-def _listed_view(listed: ListedTask, user_id: str) -> dict:
-    return {**task_view(listed.task, user_id, listed.role), "meeting_title": listed.meeting_title}
 
 
 @router.get("")

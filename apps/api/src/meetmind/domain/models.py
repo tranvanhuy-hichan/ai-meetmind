@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import datetime
 from enum import Enum
 
 
@@ -287,28 +287,6 @@ class PresenterState:
     name: str
     position: dict | None = None
     seq: int = 0
-
-
-@dataclass
-class Task:
-    """An action item of some minutes, followed until it is done."""
-
-    id: str
-    meeting_id: str
-    task: str
-    owner: str = ""  # as written in the minutes
-    owner_id: str | None = None  # the participant it names, when that is clear
-    due_date: str = ""  # as said in the meeting
-    due_on: date | None = None  # the day it stands for, when that is clear
-    position: int = 0
-    is_done: bool = False
-
-
-@dataclass
-class ListedTask:
-    task: Task
-    meeting_title: str
-    role: str  # of the reader, in that meeting
 
 
 class MeetingFilter(str, Enum):

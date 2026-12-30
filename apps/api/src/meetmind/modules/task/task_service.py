@@ -1,20 +1,16 @@
 from __future__ import annotations
 
-from meetmind.application.ports import TaskStore
 from meetmind.application.services.access import AccessService
 from meetmind.common.errors import NotFound, PermissionDenied
 from meetmind.common.models import Page
-from meetmind.domain.models import Role, Task
-
-
-def can_update(task: Task, user_id: str, role: str) -> bool:
-    return task.owner_id == user_id or Role(role).can_manage
+from meetmind.modules.task.task_model import Task, can_update
+from meetmind.modules.task.task_ports import TaskRepository
 
 
 class TaskService:
     """The action items of all the meetings a person was in."""
 
-    def __init__(self, tasks: TaskStore, access: AccessService):
+    def __init__(self, tasks: TaskRepository, access: AccessService):
         self._tasks = tasks
         self._access = access
 

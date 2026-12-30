@@ -9,10 +9,12 @@ from typing import Any
 
 from meetmind.common.errors import Invalid
 from meetmind.common.dates import local_date, parse_due_date
-from meetmind.domain.models import ActionItem, Decision, Minutes, MinutesRecord, Participant, Segment, Task
+from meetmind.domain.models import ActionItem, Decision, Minutes, MinutesRecord, Participant, Segment
+from meetmind.modules.task.task_model import Task
 from meetmind.common.text import fold
 from meetmind.common.ports import LLM
-from meetmind.application.ports import Repository, TaskStore
+from meetmind.application.ports import Repository
+from meetmind.modules.task.task_ports import TaskRepository
 
 log = logging.getLogger(__name__)
 
@@ -131,7 +133,7 @@ def identify_items(items: list[ActionItem], known: list[Task]) -> list[ActionIte
 
 
 class MinutesService:
-    def __init__(self, repo: Repository, llm: LLM, tasks: TaskStore, chunk_chars: int = 6000, output_lang: str = "Vietnamese"):
+    def __init__(self, repo: Repository, llm: LLM, tasks: TaskRepository, chunk_chars: int = 6000, output_lang: str = "Vietnamese"):
         self._repo = repo
         self._llm = llm
         self._tasks = tasks

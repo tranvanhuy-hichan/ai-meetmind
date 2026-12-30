@@ -4,12 +4,11 @@ Adapters live in `adapters/`; the core never imports them.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.common.models import Page
-from meetmind.domain.models import Connection, Document, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, ProcessedDocument, RaisedHand, Recording, Segment, Task, TextMatch, Translation, User, VerifiedIdentity
+from meetmind.domain.models import Connection, Document, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, ProcessedDocument, RaisedHand, Recording, Segment, TextMatch, Translation, User, VerifiedIdentity
 from meetmind.domain.workers import Worker, WorkerKind
 
 
@@ -234,26 +233,6 @@ class MeetingIndex(Protocol):
 
     async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
         """The first line of each meeting that contains the folded text."""
-        ...
-
-
-class TaskStore(Protocol):
-    async def list_for(self, meeting_id: str) -> list[Task]: ...
-
-    async def replace(self, meeting_id: str, tasks: list[Task]) -> None:
-        """Makes these the tasks of the meeting. Those already known keep whether they are done."""
-        ...
-
-    async def get(self, task_id: str) -> Task | None: ...
-
-    async def set_done(self, task_id: str, is_done: bool) -> None: ...
-
-    async def find(self, user_id: str, only_mine: bool, is_done: bool, page: int, page_size: int) -> Page:
-        """ListedTask items of the meetings the user is in: their own first, then by due date."""
-        ...
-
-    async def claim_due(self, first: date, last: date) -> list[Task]:
-        """Open tasks with an owner, due in that range, that nobody was reminded of. Each is returned only once."""
         ...
 
 
