@@ -70,7 +70,7 @@ async def make_process(server, name: str, repo: Repo):
     await bus.start()
     leases = RedisMeetingLeases(redis, name)
     bot = Bot()
-    pipeline = LivePipeline(bot, repo, bus, PresenceRegistry(RedisPresenceStore(redis)), None, leases)
+    pipeline = LivePipeline(bot, repo, repo, bus, PresenceRegistry(RedisPresenceStore(redis)), None, leases)
     pipeline.open()
     return pipeline, bot, bus, leases
 

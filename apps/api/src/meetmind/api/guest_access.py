@@ -39,5 +39,5 @@ async def is_open_to_guest(container: Container, meeting_id: str, method: str, p
 
 
 async def is_meeting_open(container: Container, meeting_id: str) -> bool:
-    meeting = await container.repo.get_meeting(meeting_id)
+    meeting = await container.meeting_repository.get_meeting(meeting_id)
     return meeting is not None and not MeetingStatus(meeting.status).is_over

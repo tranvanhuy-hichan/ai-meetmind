@@ -1,25 +1,25 @@
 from __future__ import annotations
 
 import logging
-import secrets
 from datetime import datetime, timedelta, timezone
 
 from meetmind.common.dates import as_utc
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.languages import LANGUAGES
-from meetmind.modules.meeting.platform_model import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
-from meetmind.modules.guest.guest_model import is_guest
-from meetmind.modules.meeting.meeting_model import Meeting, MeetingStatus, Participant, Role
+from meetmind.common.mail import meeting_invite_mail
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import Repository
-from meetmind.modules.meeting.access_service import AccessService
+from meetmind.common.topics import meeting_topic
 from meetmind.modules.auth.auth_service import normalize_email
+from meetmind.modules.guest.guest_model import is_guest
+from meetmind.modules.live.live_pipeline_service import LivePipeline
+from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.meeting.meeting_model import Meeting, MeetingStatus, Participant, Role
+from meetmind.modules.meeting.meeting_ports import MeetingRepository
+from meetmind.modules.meeting.platform_model import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
 from meetmind.modules.organization.invitation_service import InvitationService
 from meetmind.modules.organization.organization_model import InviteResult
-from meetmind.modules.live.live_pipeline_service import LivePipeline
-from meetmind.common.mail import meeting_invite_mail
+from meetmind.modules.organization.organization_ports import OrganizationRepository
 from meetmind.modules.organization.organization_service import MAX_INVITES_AT_ONCE, login_link
-from meetmind.common.topics import meeting_topic
 
 MAX_TITLE_LENGTH = 200  # the column holds 255
 
@@ -46,14 +46,15 @@ log = logging.getLogger(__name__)
 class MeetingService:
     def __init__(
         self,
-        repo: Repository,
+        organization_repository: OrganizationRepository, meeting_repository: MeetingRepository,
         access: AccessService,
         pipeline: LivePipeline,
         bus: EventBus,
         invitations: InvitationService,
         app_url: str,
     ):
-        self._repo = repo
+        self._organization_repository = organization_repository
+        self._meeting_repository = meeting_repository
         self._access = access
         self._pipeline = pipeline
         self._bus = bus
@@ -78,16 +79,16 @@ class MeetingService:
             raise Invalid("Tên phiên họp không được để trống")
         if len(title) > MAX_TITLE_LENGTH:
             raise Invalid(f"Tên phiên họp dài tối đa {MAX_TITLE_LENGTH} ký tự")
-        if await self._repo.get_org_member(org_id, owner_id) is None:
+        if await self._organization_repository.get_org_member(org_id, owner_id) is None:
             raise PermissionDenied("Bạn không thuộc tổ chức này")
         platform = validate_platform(platform or detect_platform(meet_url))
-        meeting = await self._repo.create_meeting(
+        meeting = await self._meeting_repository.create_meeting(
             org_id, owner_id, title, check_url(meet_url, platform), validate_schedule(scheduled_at), platform, invite_only,
             # the room modes mean nothing to Meet and Zoom, whose clients we do not control
             audio_only=audio_only and platform == LIVEKIT, push_to_talk=push_to_talk and platform == LIVEKIT,
             same_room=same_room and platform == LIVEKIT,
         )
-        await self._repo.add_participant(meeting.id, owner_id, Role.HOST.value, None)
+        await self._meeting_repository.add_participant(meeting.id, owner_id, Role.HOST.value, None)
         return meeting
 
     async def invite_by_email(self, meeting_id: str, actor_id: str, emails: list[str]) -> InviteResult:
@@ -101,12 +102,12 @@ class MeetingService:
             raise Invalid(f"Chỉ mời tối đa {MAX_INVITES_AT_ONCE} email mỗi lần")
         result = InviteResult()
         for email in cleaned:
-            user = await self._repo.get_user_by_email(email)
-            if user and await self._repo.get_participant(meeting_id, user.id):
+            user = await self._organization_repository.get_user_by_email(email)
+            if user and await self._meeting_repository.get_participant(meeting_id, user.id):
                 result.skipped.append(email)
                 continue
             if user:
-                await self._repo.add_participant(meeting_id, user.id, Role.MEMBER.value, None)
+                await self._meeting_repository.add_participant(meeting_id, user.id, Role.MEMBER.value, None)
                 result.added.append(email)
             elif await self._invitations.remember(email, meeting.org_id, actor_id, Role.MEMBER.value, meeting_id):
                 result.invited.append(email)
@@ -120,7 +121,7 @@ class MeetingService:
         return result
 
     async def join_by_code(self, user_id: str, code: str) -> Meeting:
-        meeting = await self._repo.get_meeting_by_code(code.strip())
+        meeting = await self._meeting_repository.get_meeting_by_code(code.strip())
         if meeting is None:
             raise NotFound("Mã tham gia không đúng")
         await self._add_member(meeting.id, user_id)
@@ -129,31 +130,31 @@ class MeetingService:
     async def join_from_org(self, user_id: str, meeting_id: str) -> Meeting:
         """A member of the organization walks in without a code, unless the meeting is for invited people only."""
         meeting = await self._access.meeting(meeting_id)
-        if await self._repo.get_participant(meeting_id, user_id) is not None:
+        if await self._meeting_repository.get_participant(meeting_id, user_id) is not None:
             return meeting
-        is_org_member = await self._repo.get_org_member(meeting.org_id, user_id) is not None
+        is_org_member = await self._organization_repository.get_org_member(meeting.org_id, user_id) is not None
         if meeting.invite_only or not is_org_member:
             raise PermissionDenied("Phiên họp này chỉ dành cho người được mời")
         await self._add_member(meeting_id, user_id)
         return meeting
 
     async def _add_member(self, meeting_id: str, user_id: str) -> None:
-        if await self._repo.get_participant(meeting_id, user_id) is not None:
+        if await self._meeting_repository.get_participant(meeting_id, user_id) is not None:
             return  # those already in may still come back to a finished meeting
         await self._access.open_meeting(meeting_id)
-        await self._repo.add_participant(meeting_id, user_id, Role.MEMBER.value, None)
+        await self._meeting_repository.add_participant(meeting_id, user_id, Role.MEMBER.value, None)
         await self._publish_participants(meeting_id)
 
     async def set_meet_url(self, meeting_id: str, user_id: str, meet_url: str | None) -> None:
         await self._access.manager(meeting_id, user_id)
         meeting = await self._access.meeting(meeting_id)
-        await self._repo.update_meeting(meeting_id, meet_url=check_url(meet_url, meeting.platform))
+        await self._meeting_repository.update_meeting(meeting_id, meet_url=check_url(meet_url, meeting.platform))
 
     async def set_invite_only(self, meeting_id: str, user_id: str, invite_only: bool) -> None:
         """Closing the meeting keeps those already in it."""
         await self._access.manager(meeting_id, user_id)
         await self._access.open_meeting(meeting_id)
-        await self._repo.update_meeting(meeting_id, invite_only=invite_only)
+        await self._meeting_repository.update_meeting(meeting_id, invite_only=invite_only)
 
     async def set_schedule(self, meeting_id: str, user_id: str, scheduled_at: datetime | None) -> None:
         await self._access.manager(meeting_id, user_id)
@@ -161,7 +162,7 @@ class MeetingService:
         if meeting.status != MeetingStatus.CREATED.value:
             raise Invalid("Phiên họp đã bắt đầu nên không đổi giờ được nữa")
         planned = validate_schedule(scheduled_at)
-        await self._repo.update_meeting(meeting_id, scheduled_at=planned, reminded_at=None)
+        await self._meeting_repository.update_meeting(meeting_id, scheduled_at=planned, reminded_at=None)
 
     async def start(self, meeting_id: str, user_id: str) -> None:
         await self._access.manager(meeting_id, user_id)
@@ -193,22 +194,22 @@ class MeetingService:
         await self._access.host(meeting_id, actor_id)
         if role not in (Role.COHOST.value, Role.MEMBER.value):
             raise Invalid("Vai trò không hợp lệ")
-        target = await self._repo.get_participant(meeting_id, target_id)
+        target = await self._meeting_repository.get_participant(meeting_id, target_id)
         if target is None:
             raise NotFound("Không tìm thấy người tham gia")
         if target.role == Role.HOST.value:
             raise Invalid("Không thể đổi vai trò của chủ trì")
         if is_guest(target.email):
             raise Invalid("Khách không làm đồng chủ trì được")
-        await self._repo.update_participant(meeting_id, target_id, role=role)
+        await self._meeting_repository.update_participant(meeting_id, target_id, role=role)
         await self._publish_participants(meeting_id)
 
     async def set_display_lang(self, meeting_id: str, user_id: str, lang: str | None) -> None:
         await self._access.member(meeting_id, user_id)
-        await self._repo.update_participant(meeting_id, user_id, display_lang=validate_lang(lang))
+        await self._meeting_repository.update_participant(meeting_id, user_id, display_lang=validate_lang(lang))
 
     async def participants(self, meeting_id: str) -> list[Participant]:
-        return await self._repo.list_participants(meeting_id)
+        return await self._meeting_repository.list_participants(meeting_id)
 
     async def _publish_participants(self, meeting_id: str) -> None:
         await self._bus.publish(meeting_topic(meeting_id), {"type": "participants.changed"})

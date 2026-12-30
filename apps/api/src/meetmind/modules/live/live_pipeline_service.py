@@ -10,15 +10,14 @@ from typing import Awaitable, Callable
 
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import guess_lang
-from meetmind.modules.live.transcript_model import MeetingEvent, Segment
-from meetmind.modules.meeting.meeting_model import MeetingStatus
 from meetmind.common.ports import EventBus
-from meetmind.modules.live.live_ports import MeetingBot
-from meetmind.modules.meeting.meeting_ports import MeetingLeases
-from meetmind.application.ports import Repository
-from meetmind.modules.meeting.presence_service import PresenceRegistry
 from meetmind.common.topics import PIPELINE_COMMANDS, meeting_topic
+from meetmind.modules.live.live_ports import MeetingBot, TranscriptRepository
+from meetmind.modules.live.transcript_model import MeetingEvent, Segment
 from meetmind.modules.live.translation_service import TranslationService
+from meetmind.modules.meeting.meeting_model import MeetingStatus
+from meetmind.modules.meeting.meeting_ports import MeetingLeases, MeetingRepository
+from meetmind.modules.meeting.presence_service import PresenceRegistry
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +35,7 @@ class LivePipeline:
     def __init__(
         self,
         bot: MeetingBot,
-        repo: Repository,
+        meeting_repository: MeetingRepository, transcript_repository: TranscriptRepository,
         bus: EventBus,
         presence: PresenceRegistry,
         translation: TranslationService,
@@ -47,7 +46,8 @@ class LivePipeline:
         on_recorded: Callable[[str], Awaitable[None]] | None = None,
     ):
         self._bot = bot
-        self._repo = repo
+        self._meeting_repository = meeting_repository
+        self._transcript_repository = transcript_repository
         self._bus = bus
         self._presence = presence
         self._translation = translation
@@ -178,7 +178,7 @@ class LivePipeline:
     async def _on_event(self, meeting_id: str, event: MeetingEvent, seg_task: asyncio.Task) -> bool:
         """Returns True when the meeting is over and the event loop should stop."""
         if event.type == "joined":
-            await self._repo.update_meeting(meeting_id, started_at=datetime.now(timezone.utc))
+            await self._meeting_repository.update_meeting(meeting_id, started_at=datetime.now(timezone.utc))
             await self._set_status(meeting_id, MeetingStatus.LIVE)
         elif event.type == "waiting":
             await self._publish(meeting_id, {"type": "bot.waiting", "detail": event.detail})
@@ -190,7 +190,7 @@ class LivePipeline:
             return True
         elif event.type == "ended":
             await asyncio.wait({seg_task}, timeout=30)  # let the last segments drain
-            await self._repo.update_meeting(meeting_id, ended_at=datetime.now(timezone.utc))
+            await self._meeting_repository.update_meeting(meeting_id, ended_at=datetime.now(timezone.utc))
             await self._set_status(meeting_id, MeetingStatus.ENDED)
             if self._on_ended:
                 self._spawn(self._on_ended(meeting_id))
@@ -202,7 +202,7 @@ class LivePipeline:
             seg = replace(seg, lang=guess_lang(seg.text))
         kind = "segment.final" if seg.is_final else "segment.partial"
         if seg.is_final and seg.text.strip():
-            await self._repo.add_segment(seg)
+            await self._transcript_repository.add_segment(seg)
         await self._publish(meeting_id, {"type": kind, "segment": asdict(seg)})
         if not seg.text.strip():
             return
@@ -216,7 +216,7 @@ class LivePipeline:
             self._spawn(self._translation.translate_and_publish(seg, lang, context))
 
     async def _set_status(self, meeting_id: str, status: MeetingStatus) -> None:
-        await self._repo.update_meeting(meeting_id, status=status.value)
+        await self._meeting_repository.update_meeting(meeting_id, status=status.value)
         await self._publish(meeting_id, {"type": "status", "status": status.value})
 
     async def _publish(self, meeting_id: str, payload: dict) -> None:

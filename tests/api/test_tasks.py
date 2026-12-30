@@ -75,7 +75,7 @@ def test_minutes_from_before_tasks_are_tracked_once(client, meeting):
     c = client.app.state.container
 
     async def forget() -> None:
-        async with c.repo.session() as s:
+        async with c.database.session() as s:
             await s.execute(text("DELETE FROM tasks"))
             await s.execute(text("UPDATE minutes SET search_text = NULL"))
             await s.commit()

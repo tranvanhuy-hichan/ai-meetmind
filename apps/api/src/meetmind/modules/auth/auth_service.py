@@ -7,12 +7,13 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from meetmind.common.errors import Invalid
-from meetmind.modules.guest.guest_model import is_guest
-from meetmind.modules.auth.auth_model import LoginCode, User, VerifiedIdentity
-from meetmind.common.ports import EmailSender
-from meetmind.application.ports import Repository
-from meetmind.modules.organization.invitation_service import InvitationService
 from meetmind.common.mail import login_code_mail
+from meetmind.common.ports import EmailSender
+from meetmind.modules.auth.auth_model import LoginCode, User, VerifiedIdentity
+from meetmind.modules.auth.auth_ports import UserRepository
+from meetmind.modules.guest.guest_model import is_guest
+from meetmind.modules.organization.invitation_service import InvitationService
+from meetmind.modules.organization.organization_ports import OrganizationRepository
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -35,7 +36,7 @@ class AuthService:
 
     def __init__(
         self,
-        repo: Repository,
+        user_repository: UserRepository, organization_repository: OrganizationRepository,
         mailer: EmailSender,
         invitations: InvitationService,
         ttl_minutes: int = 10,
@@ -43,7 +44,8 @@ class AuthService:
         max_attempts: int = 5,
         email_code_enabled: bool = True,
     ):
-        self._repo = repo
+        self._user_repository = user_repository
+        self._organization_repository = organization_repository
         self._mailer = mailer
         self._invitations = invitations
         self._ttl = ttl_minutes
@@ -56,12 +58,12 @@ class AuthService:
         self._require_email_code()
         email = normalize_email(email)
         now = datetime.now(timezone.utc)
-        existing = await self._repo.get_login_code(email)
+        existing = await self._user_repository.get_login_code(email)
         if existing and (now - _utc(existing.created_at)).total_seconds() < self._resend_after:
             raise Invalid("Vừa gửi mã xong, vui lòng đợi ít giây rồi thử lại")
         code = f"{secrets.randbelow(10**6):06d}"
         salt = secrets.token_hex(8)
-        await self._repo.save_login_code(
+        await self._user_repository.save_login_code(
             LoginCode(
                 email=email,
                 code_hash=f"{salt}${_hash(code, salt)}",
@@ -75,17 +77,17 @@ class AuthService:
     async def verify(self, email: str, code: str, name: str | None) -> User:
         self._require_email_code()
         email = normalize_email(email)
-        stored = await self._repo.get_login_code(email)
+        stored = await self._user_repository.get_login_code(email)
         if stored is None or _utc(stored.expires_at) < datetime.now(timezone.utc):
             raise Invalid("Mã không đúng hoặc đã hết hạn. Hãy yêu cầu mã mới")
         salt, digest = stored.code_hash.split("$")
         if not hmac.compare_digest(_hash((code or "").strip(), salt), digest):
-            await self._repo.bump_login_attempts(email)
+            await self._user_repository.bump_login_attempts(email)
             if stored.attempts + 1 >= self._max_attempts:
-                await self._repo.delete_login_code(email)
+                await self._user_repository.delete_login_code(email)
                 raise Invalid("Nhập sai quá nhiều lần. Hãy yêu cầu mã mới")
             raise Invalid("Mã không đúng hoặc đã hết hạn. Hãy yêu cầu mã mới")
-        await self._repo.delete_login_code(email)
+        await self._user_repository.delete_login_code(email)
         return await self._sign_in(email, name)
 
     async def sign_in_with_identity(self, identity: VerifiedIdentity) -> User:
@@ -93,10 +95,10 @@ class AuthService:
         return await self._sign_in(normalize_email(identity.email), identity.name)
 
     async def _sign_in(self, email: str, name: str | None) -> User:
-        user = await self._repo.get_user_by_email(email)
+        user = await self._organization_repository.get_user_by_email(email)
         if user is None:
             display = (name or "").strip() or email.split("@")[0]
-            user = await self._repo.create_user(email, display[:120])
+            user = await self._user_repository.create_user(email, display[:120])
         await self._invitations.accept_pending(user)
         return user
 

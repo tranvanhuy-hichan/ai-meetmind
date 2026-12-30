@@ -21,8 +21,8 @@ async def get_transcript(
 ) -> dict:
     await c.access.member(meeting_id, user.id)
     lang = validate_lang(lang)
-    segments = await c.repo.list_segments(meeting_id)
-    translations = await c.repo.list_translations(meeting_id, lang) if lang else {}
+    segments = await c.transcript_repository.list_segments(meeting_id)
+    translations = await c.transcript_repository.list_translations(meeting_id, lang) if lang else {}
     return {
         "lang": lang,
         "segments": [

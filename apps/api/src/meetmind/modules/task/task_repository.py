@@ -7,9 +7,10 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Tex
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.modules.task.task_model import ListedTask, Task
+from meetmind.common.database import Base, to_model as _to, utc_now as _now
 from meetmind.common.models import Page
-from meetmind.infrastructure.db.sql import Base, MeetingRow, ParticipantRow, _now, _to
+from meetmind.modules.meeting.meeting_repository import MeetingRow, ParticipantRow
+from meetmind.modules.task.task_model import ListedTask, Task
 
 
 class TaskRow(Base):

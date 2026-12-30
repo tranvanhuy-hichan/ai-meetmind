@@ -3,14 +3,13 @@ from __future__ import annotations
 import uuid
 from pathlib import PurePath
 
-from meetmind.application.ports import Repository
-from meetmind.modules.meeting.access_service import AccessService
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.document.document_mapper import document_view
 from meetmind.modules.document.document_model import Document
-from meetmind.modules.document.document_ports import DocumentProcessor
+from meetmind.modules.document.document_ports import DocumentProcessor, DocumentRepository
+from meetmind.modules.meeting.access_service import AccessService
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".odt", ".odp"}
 
@@ -18,14 +17,14 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".odt", ".odp"}
 class DocumentService:
     def __init__(
         self,
-        repo: Repository,
+        document_repository: DocumentRepository,
         store: ObjectStore,
         processor: DocumentProcessor,
         access: AccessService,
         bus: EventBus,
         max_bytes: int = 50 * 1024 * 1024,
     ):
-        self._repo = repo
+        self._document_repository = document_repository
         self._store = store
         self._processor = processor
         self._access = access
@@ -51,8 +50,8 @@ class DocumentService:
         await self._store.put(original_key, data)
         await self._store.put(pdf_key, processed.pdf)
 
-        existing = await self._repo.list_documents(meeting_id)
-        doc = await self._repo.add_document(
+        existing = await self._document_repository.list_documents(meeting_id)
+        doc = await self._document_repository.add_document(
             Document(
                 id=doc_id,
                 meeting_id=meeting_id,
@@ -71,7 +70,7 @@ class DocumentService:
 
     async def list(self, meeting_id: str, user_id: str) -> list[Document]:
         await self._access.member(meeting_id, user_id)
-        return await self._repo.list_documents(meeting_id)
+        return await self._document_repository.list_documents(meeting_id)
 
     async def read_pdf(self, doc_id: str, user_id: str) -> tuple[Document, bytes]:
         doc = await self._get(doc_id)
@@ -88,7 +87,7 @@ class DocumentService:
     async def set_allow_download(self, doc_id: str, user_id: str, allow: bool) -> Document:
         doc = await self._get(doc_id)
         await self._access.manager(doc.meeting_id, user_id)
-        await self._repo.update_document(doc_id, allow_download=allow)
+        await self._document_repository.update_document(doc_id, allow_download=allow)
         doc.allow_download = allow
         await self._publish(doc.meeting_id, {"type": "doc.updated", "document": document_view(doc)})
         return doc
@@ -96,13 +95,13 @@ class DocumentService:
     async def delete(self, doc_id: str, user_id: str) -> None:
         doc = await self._get(doc_id)
         await self._access.manager(doc.meeting_id, user_id)
-        await self._repo.delete_document(doc_id)
+        await self._document_repository.delete_document(doc_id)
         await self._store.delete(doc.original_key)
         await self._store.delete(doc.pdf_key)
         await self._publish(doc.meeting_id, {"type": "doc.removed", "doc_id": doc_id})
 
     async def _get(self, doc_id: str) -> Document:
-        doc = await self._repo.get_document(doc_id)
+        doc = await self._document_repository.get_document(doc_id)
         if doc is None:
             raise NotFound("Không tìm thấy tài liệu")
         return doc

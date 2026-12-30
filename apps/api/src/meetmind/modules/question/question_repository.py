@@ -1,11 +1,11 @@
 """The vectors of transcript sentences."""
 from __future__ import annotations
 
-from sqlalchemy import JSON, ForeignKey, String, select
+from sqlalchemy import ForeignKey, JSON, String, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.infrastructure.db.sql import Base
+from meetmind.common.database import Base
 
 
 class SegmentVectorRow(Base):

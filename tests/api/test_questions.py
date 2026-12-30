@@ -23,7 +23,7 @@ def test_a_member_asks_and_gets_the_sentence_back(client, make_user, make_org):
     host = make_user("host@example.com", "Chủ trì")
     other = make_user("other@example.com", "Người ngoài")
     meeting = client.post("/api/meetings", json={"org_id": make_org(host), "title": "Họp"}, headers=host.headers).json()["id"]
-    repo = client.app.state.container.repo
+    repo = client.app.state.container.transcript_repository
     for number, text in enumerate(["xin chào mọi người", "chốt giá hai mươi triệu"]):
         line = Segment(id=f"s{number}", meeting_id=meeting, speaker="Lan", start_ms=number, end_ms=number + 1, text=text)
         client.portal.call(repo.add_segment, line)

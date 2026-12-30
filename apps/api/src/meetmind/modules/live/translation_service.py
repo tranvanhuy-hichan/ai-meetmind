@@ -4,11 +4,10 @@ import asyncio
 import logging
 from collections import deque
 
-from meetmind.modules.live.transcript_model import Segment
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import Repository
-from meetmind.modules.live.live_ports import Translator
 from meetmind.common.topics import meeting_topic
+from meetmind.modules.live.live_ports import TranscriptRepository, Translator
+from meetmind.modules.live.transcript_model import Segment
 
 log = logging.getLogger(__name__)
 
@@ -23,14 +22,14 @@ class TranslationService:
     def __init__(
         self,
         translator: Translator,
-        repo: Repository,
+        transcript_repository: TranscriptRepository,
         bus: EventBus,
         max_concurrency: int = 4,
         partials: bool = True,
         min_partial_chars: int = 4,
     ):
         self._translator = translator
-        self._repo = repo
+        self._transcript_repository = transcript_repository
         self._bus = bus
         self._sem = asyncio.Semaphore(max_concurrency)
         self._partials = partials
@@ -71,15 +70,15 @@ class TranslationService:
         try:
             async with self._sem:
                 result = (await self._translator.translate([seg], lang, context))[0]
-            await self._repo.save_translation(result)
+            await self._transcript_repository.save_translation(result)
             await self._publish(seg, lang, result.text, partial=False)
         except Exception:
             log.exception("translation failed for %s -> %s", seg.id, lang)
 
     async def backfill(self, meeting_id: str, lang: str, limit: int = 50) -> None:
         """Translate the most recent segments a reader who just switched language is missing."""
-        segments = await self._repo.list_segments(meeting_id)
-        have = await self._repo.list_translations(meeting_id, lang)
+        segments = await self._transcript_repository.list_segments(meeting_id)
+        have = await self._transcript_repository.list_translations(meeting_id, lang)
         missing = [s for s in segments if s.lang != lang and s.id not in have][-limit:]
         for i, seg in enumerate(missing):
             await self.translate_and_publish(seg, lang, missing[max(0, i - 3) : i])

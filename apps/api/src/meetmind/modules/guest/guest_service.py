@@ -5,16 +5,17 @@ import hashlib
 import hmac
 import secrets
 
-from meetmind.common.ports import EventBus
-from meetmind.modules.guest.guest_ports import GuestRepository
-from meetmind.application.ports import Repository
-from meetmind.modules.meeting.access_service import AccessService
-from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid, NotFound
-from meetmind.modules.guest.guest_model import GUEST_DOMAIN
-from meetmind.modules.guest.guest_model import GuestRequest, GuestStatus
+from meetmind.common.ports import EventBus
+from meetmind.common.topics import meeting_topic
+from meetmind.modules.auth.auth_ports import UserRepository
+from meetmind.modules.guest.guest_model import GUEST_DOMAIN, GuestRequest, GuestStatus
+from meetmind.modules.guest.guest_ports import GuestRepository
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.meeting.meeting_model import Meeting, Role
+from meetmind.modules.meeting.meeting_ports import MeetingRepository
 from meetmind.modules.meeting.platform_model import LIVEKIT
+
 
 # the link is on a public address: whoever holds it can only fill a short queue
 _MAX_WAITING = 20
@@ -28,8 +29,9 @@ def _hash(secret: str) -> str:
 
 
 class GuestService:
-    def __init__(self, repo: Repository, access: AccessService, guests: GuestRepository, bus: EventBus):
-        self._repo = repo
+    def __init__(self, user_repository: UserRepository, meeting_repository: MeetingRepository, access: AccessService, guests: GuestRepository, bus: EventBus):
+        self._user_repository = user_repository
+        self._meeting_repository = meeting_repository
         self._access = access
         self._guests = guests
         self._bus = bus
@@ -71,8 +73,8 @@ class GuestService:
         admitted = [r for r in await self._guests.requests(meeting_id) if r.status == GuestStatus.APPROVED]
         if len(admitted) >= _MAX_ADMITTED:
             raise Invalid(f"Mỗi phiên tối đa {_MAX_ADMITTED} khách")
-        guest = await self._repo.create_user(f"guest-{secrets.token_hex(12)}{GUEST_DOMAIN}", request.name)
-        await self._repo.add_participant(meeting_id, guest.id, Role.MEMBER.value, None)
+        guest = await self._user_repository.create_user(f"guest-{secrets.token_hex(12)}{GUEST_DOMAIN}", request.name)
+        await self._meeting_repository.add_participant(meeting_id, guest.id, Role.MEMBER.value, None)
         await self._guests.decide(request.id, GuestStatus.APPROVED.value, guest.id)
         await self._bus.publish(meeting_topic(meeting_id), {"type": "participants.changed"})
         await self._changed(meeting_id)

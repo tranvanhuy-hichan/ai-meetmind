@@ -6,8 +6,7 @@ from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
 from meetmind.modules.meeting.meeting_model import MeetingStatus
-from meetmind.modules.meeting.meeting_ports import MeetingLeases
-from meetmind.application.ports import Repository
+from meetmind.modules.meeting.meeting_ports import MeetingLeases, MeetingRepository
 
 log = logging.getLogger(__name__)
 
@@ -26,12 +25,12 @@ class RecoveryService:
 
     def __init__(
         self,
-        repo: Repository,
+        meeting_repository: MeetingRepository,
         leases: MeetingLeases,
         finalize: Callable[[str], Awaitable[None]],
         release_bots: Callable[[IsActive], Awaitable[int]] | None = None,
     ):
-        self._repo = repo
+        self._meeting_repository = meeting_repository
         self._leases = leases
         self._finalize = finalize
         self._release_bots = release_bots
@@ -50,7 +49,7 @@ class RecoveryService:
     async def close_abandoned_meetings(self) -> list[str]:
         """Returns the ids of the meetings this process closed."""
         closed = []
-        for meeting in await self._repo.list_meetings_by_status(_RUNNING):
+        for meeting in await self._meeting_repository.list_meetings_by_status(_RUNNING):
             if await self._close(meeting.id):
                 closed.append(meeting.id)
         for meeting_id in closed:
@@ -65,10 +64,10 @@ class RecoveryService:
         if not await self._leases.acquire(meeting_id):
             return False  # somebody is looking after it, or is closing it right now
         try:
-            current = await self._repo.get_meeting(meeting_id)
+            current = await self._meeting_repository.get_meeting(meeting_id)
             if current is None or current.status not in _RUNNING:
                 return False  # it ended normally between the listing and the lease
-            await self._repo.update_meeting(
+            await self._meeting_repository.update_meeting(
                 meeting_id, status=MeetingStatus.ENDED.value, ended_at=datetime.now(timezone.utc)
             )
             return True

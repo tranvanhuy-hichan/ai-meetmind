@@ -7,8 +7,8 @@ from sqlalchemy import DateTime, ForeignKey, String, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
+from meetmind.common.database import Base, new_id as _id, to_model as _to, utc_now as _now
 from meetmind.modules.guest.guest_model import GuestRequest, GuestStatus
-from meetmind.infrastructure.db.sql import Base, _id, _now, _to
 
 
 class GuestLinkRow(Base):

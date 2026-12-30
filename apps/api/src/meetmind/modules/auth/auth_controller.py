@@ -61,6 +61,6 @@ async def me(user: User = Depends(current_user)) -> dict:
 
 @router.patch("/me")
 async def update_me(body: ProfileBody, user: User = Depends(current_user), c: Container = Depends(get_container)) -> dict:
-    await c.repo.update_user(user.id, name=body.name.strip())
+    await c.user_repository.update_user(user.id, name=body.name.strip())
     user.name = body.name.strip()
     return user_view(user)

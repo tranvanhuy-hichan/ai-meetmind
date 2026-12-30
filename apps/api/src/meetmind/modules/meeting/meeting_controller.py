@@ -112,7 +112,7 @@ async def get_meeting(meeting_id: str, user: User = Depends(current_user), c: Co
         "meeting": meeting_view(meeting, actor.role.value, await c.directory.is_live(meeting)),
         "me": {"user_id": user.id, "name": user.name, "role": actor.role.value, "display_lang": mine.display_lang if mine else None},
         "participants": [participant_view(p, hide_email=is_guest(user.email)) for p in participants],
-        "documents": [document_view(d) for d in await c.repo.list_documents(meeting_id)],
+        "documents": [document_view(d) for d in await c.document_repository.list_documents(meeting_id)],
         "presenter": await c.presenter.state(meeting_id),
         "online": await c.presence.online(meeting_id),
         "has_minutes": await c.minutes.get(meeting_id) is not None,

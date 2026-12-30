@@ -7,15 +7,17 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
 
-from meetmind.application.ports import Repository
 from meetmind.common.dates import local_date, parse_due_date
 from meetmind.common.errors import Invalid
 from meetmind.common.ports import LLM
 from meetmind.common.text import fold
-from meetmind.modules.meeting.meeting_model import Participant
+from meetmind.modules.live.live_ports import TranscriptRepository
 from meetmind.modules.live.transcript_model import Segment
+from meetmind.modules.meeting.meeting_model import Participant
+from meetmind.modules.meeting.meeting_ports import MeetingRepository
 from meetmind.modules.minutes.minutes_mapper import minutes_from_dict
 from meetmind.modules.minutes.minutes_model import ActionItem, Minutes, MinutesRecord
+from meetmind.modules.minutes.minutes_ports import MinutesRepository
 from meetmind.modules.task.task_model import Task
 from meetmind.modules.task.task_ports import TaskRepository
 
@@ -94,15 +96,17 @@ def identify_items(items: list[ActionItem], known: list[Task]) -> list[ActionIte
 
 
 class MinutesService:
-    def __init__(self, repo: Repository, llm: LLM, tasks: TaskRepository, chunk_chars: int = 6000, output_lang: str = "Vietnamese"):
-        self._repo = repo
+    def __init__(self, meeting_repository: MeetingRepository, transcript_repository: TranscriptRepository, minutes_repository: MinutesRepository, llm: LLM, tasks: TaskRepository, chunk_chars: int = 6000, output_lang: str = "Vietnamese"):
+        self._meeting_repository = meeting_repository
+        self._transcript_repository = transcript_repository
+        self._minutes_repository = minutes_repository
         self._llm = llm
         self._tasks = tasks
         self._chunk_chars = chunk_chars
         self._output_lang = output_lang
 
     async def generate(self, meeting_id: str) -> MinutesRecord:
-        segments = await self._repo.list_segments(meeting_id)
+        segments = await self._transcript_repository.list_segments(meeting_id)
         if not segments:
             raise Invalid("Chưa có transcript để tạo biên bản")
         labelled = label_segments(segments)
@@ -126,18 +130,18 @@ class MinutesService:
         return await self._save(meeting_id, minutes, "draft")
 
     async def get(self, meeting_id: str) -> MinutesRecord | None:
-        return await self._repo.get_minutes(meeting_id)
+        return await self._minutes_repository.get_minutes(meeting_id)
 
     async def update(self, meeting_id: str, data: dict[str, Any], status: str) -> MinutesRecord:
         if status not in ("draft", "final"):
             raise Invalid("Trạng thái không hợp lệ")
-        segments = await self._repo.list_segments(meeting_id)
+        segments = await self._transcript_repository.list_segments(meeting_id)
         minutes = minutes_from_dict(data, {s.id for s in segments})
         return await self._save(meeting_id, minutes, status)
 
     async def track_older_minutes(self) -> None:
         """Once per database: makes tasks out of the minutes written before tasks existed."""
-        for record in await self._repo.list_untracked_minutes():
+        for record in await self._minutes_repository.list_untracked_minutes():
             try:
                 await self._save(record.meeting_id, record.minutes, record.status, record.updated_at)
             except Exception:
@@ -146,11 +150,11 @@ class MinutesService:
     async def _save(self, meeting_id: str, minutes: Minutes, status: str, updated_at: datetime | None = None) -> MinutesRecord:
         minutes.action_items = identify_items(minutes.action_items, await self._tasks.list_for(meeting_id))
         await self._tasks.replace(meeting_id, await self._to_tasks(meeting_id, minutes.action_items))
-        return await self._repo.save_minutes(meeting_id, minutes, status, updated_at)
+        return await self._minutes_repository.save_minutes(meeting_id, minutes, status, updated_at)
 
     async def _to_tasks(self, meeting_id: str, items: list[ActionItem]) -> list[Task]:
-        meeting = await self._repo.get_meeting(meeting_id)
-        participants = await self._repo.list_participants(meeting_id)
+        meeting = await self._meeting_repository.get_meeting(meeting_id)
+        participants = await self._meeting_repository.list_participants(meeting_id)
         held_at = (meeting and (meeting.started_at or meeting.created_at)) or datetime.now(timezone.utc)
         said_on = local_date(held_at)
         return [

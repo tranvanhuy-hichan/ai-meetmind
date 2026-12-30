@@ -4,16 +4,17 @@ from __future__ import annotations
 import logging
 import math
 
-from meetmind.common.ports import LLM
-from meetmind.modules.question.question_ports import Embedder, VectorRepository
-from meetmind.application.ports import Repository
-from meetmind.modules.meeting.access_service import AccessService
-from meetmind.modules.minutes.minutes_service import format_transcript, label_segments
-from meetmind.modules.minutes.minutes_mapper import minutes_lines
 from meetmind.common.errors import Invalid
-from meetmind.modules.question.question_model import Answer
-from meetmind.modules.live.transcript_model import Segment
+from meetmind.common.ports import LLM
 from meetmind.common.text import fold
+from meetmind.modules.live.live_ports import TranscriptRepository
+from meetmind.modules.live.transcript_model import Segment
+from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.minutes.minutes_mapper import minutes_lines
+from meetmind.modules.minutes.minutes_ports import MinutesRepository
+from meetmind.modules.minutes.minutes_service import format_transcript, label_segments
+from meetmind.modules.question.question_model import Answer
+from meetmind.modules.question.question_ports import Embedder, VectorRepository
 
 log = logging.getLogger(__name__)
 
@@ -28,8 +29,9 @@ _CHECK_SCHEMA = {"type": "object", "required": ["answered"]}
 
 
 class QuestionService:
-    def __init__(self, repo: Repository, access: AccessService, llm: LLM, embedder: Embedder, vectors: VectorRepository):
-        self._repo = repo
+    def __init__(self, transcript_repository: TranscriptRepository, minutes_repository: MinutesRepository, access: AccessService, llm: LLM, embedder: Embedder, vectors: VectorRepository):
+        self._transcript_repository = transcript_repository
+        self._minutes_repository = minutes_repository
         self._access = access
         self._llm = llm
         self._embedder = embedder
@@ -42,11 +44,11 @@ class QuestionService:
             raise Invalid("Hãy nhập câu hỏi")
         if len(question) > _MAX_QUESTION:
             raise Invalid(f"Câu hỏi dài quá {_MAX_QUESTION} ký tự")
-        segments = [s for s in await self._repo.list_segments(meeting_id) if s.text.strip()]
+        segments = [s for s in await self._transcript_repository.list_segments(meeting_id) if s.text.strip()]
         if not segments:
             raise Invalid("Cuộc họp chưa có lời nói nào để hỏi")
         labelled = label_segments(await self._relevant(meeting_id, question, segments))
-        record = await self._repo.get_minutes(meeting_id)
+        record = await self._minutes_repository.get_minutes(meeting_id)
         minutes = "\n".join(line for line in minutes_lines(record.minutes) if line) if record else ""
         raw = await self._llm.complete_json(
             "answer",

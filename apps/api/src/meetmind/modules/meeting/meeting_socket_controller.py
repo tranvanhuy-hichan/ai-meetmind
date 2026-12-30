@@ -69,7 +69,7 @@ async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> No
         lang = validate_lang(msg.get("lang"))
         conn.lang = lang
         await c.presence.save(conn)
-        await c.repo.update_participant(meeting_id, actor.user_id, display_lang=lang)
+        await c.meeting_repository.update_participant(meeting_id, actor.user_id, display_lang=lang)
         if lang:
             c.spawn(c.translation.backfill(meeting_id, lang))
     elif kind == "presenter.claim":
@@ -110,7 +110,7 @@ async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
         return
     await ws.accept(subprotocol=_PROTOCOL)
 
-    mine = await c.repo.get_participant(meeting_id, user_id)
+    mine = await c.meeting_repository.get_participant(meeting_id, user_id)
     conn = Connection(uuid.uuid4().hex, meeting_id, user_id, actor.name, mine.display_lang if mine else None)
     await c.presence.save(conn)
     sub = c.bus.subscribe(meeting_topic(meeting_id))

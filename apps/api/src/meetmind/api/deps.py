@@ -31,7 +31,7 @@ async def current_user(
         raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ hoặc đã hết hạn") from None
     if guest_of is not None and not await is_open_to_guest(container, guest_of, request.method, request.url.path):
         raise HTTPException(status_code=403, detail="Khách không dùng được phần này")
-    user = await container.repo.get_user(user_id)
+    user = await container.organization_repository.get_user(user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="Tài khoản không tồn tại")
     return user

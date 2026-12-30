@@ -8,7 +8,7 @@ import pytest
 from pypdf import PdfWriter
 from starlette.testclient import TestClient
 
-from meetmind.infrastructure.db.sql import SqlRepository
+from meetmind.app.database import Database
 from meetmind.api.main import create_app
 from meetmind.api.settings import Settings, load_config
 
@@ -29,7 +29,7 @@ def _fresh_database(tmp_path) -> str:
         return f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
 
     async def reset() -> None:
-        repo = SqlRepository(url)
+        repo = Database(url)
         await repo.drop_schema()
         await repo.dispose()
 

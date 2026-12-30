@@ -181,7 +181,7 @@ async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
         async def replace(self, meeting_id, tasks):
             saved["tasks"] = tasks
 
-    await MinutesService(Repo(), ModelThatCitesLabels(), Tasks()).generate("m")
+    await MinutesService((fake := Repo()), fake, fake, ModelThatCitesLabels(), Tasks()).generate("m")
     m = saved["minutes"]
     assert m.decisions[0].evidence_segment_id == segs[1].id
     assert [a.evidence_segment_id for a in m.action_items] == [segs[2].id, None]

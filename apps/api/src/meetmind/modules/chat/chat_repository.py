@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.infrastructure.db.sql import Base, _id, _now, _to
+from meetmind.common.database import Base, new_id as _id, to_model as _to, utc_now as _now
 from meetmind.modules.chat.chat_model import ChatMessage
 
 

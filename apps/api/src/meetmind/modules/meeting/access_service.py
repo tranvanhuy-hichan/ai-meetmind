@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.modules.meeting.meeting_model import Meeting, MeetingStatus, Participant, Role
-from meetmind.application.ports import Repository
+from meetmind.modules.meeting.meeting_ports import MeetingRepository
 
 
 @dataclass
@@ -21,11 +21,11 @@ class Actor:
 class AccessService:
     """Single place that answers 'is this user in this meeting, and as what?'"""
 
-    def __init__(self, repo: Repository):
-        self._repo = repo
+    def __init__(self, meeting_repository: MeetingRepository):
+        self._meeting_repository = meeting_repository
 
     async def meeting(self, meeting_id: str) -> Meeting:
-        meeting = await self._repo.get_meeting(meeting_id)
+        meeting = await self._meeting_repository.get_meeting(meeting_id)
         if meeting is None:
             raise NotFound("Không tìm thấy phiên họp")
         return meeting
@@ -38,7 +38,7 @@ class AccessService:
         return meeting
 
     async def member(self, meeting_id: str, user_id: str) -> Actor:
-        part = await self._repo.get_participant(meeting_id, user_id)
+        part = await self._meeting_repository.get_participant(meeting_id, user_id)
         if part is None:
             raise PermissionDenied("Bạn không thuộc phiên họp này")
         return self._actor(part)

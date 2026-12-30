@@ -7,59 +7,68 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from meetmind.api.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator, transcription_key
+from meetmind.api.settings import Settings
+from meetmind.api.shared_state import SharedState, build_shared_state
+from meetmind.app.database import Database
+from meetmind.common.ports import EmailSender, EventBus, ObjectStore
 from meetmind.integrations.audio.ffmpeg_encoder import FfmpegEncoder
 from meetmind.integrations.auth.google_identity_client import GoogleIdentityVerifier
-from meetmind.modules.chat.chat_repository import SqlChatRepository
-from meetmind.modules.guest.guest_repository import SqlGuestRepository
-from meetmind.modules.meeting.meeting_index_repository import SqlMeetingIndex
-from meetmind.modules.recording.recording_repository import SqlRecordingRepository
-from meetmind.infrastructure.db.sql import SqlRepository
-from meetmind.modules.question.question_repository import SqlVectorRepository
-from meetmind.modules.task.task_repository import SqlTaskRepository
 from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
 from meetmind.integrations.email.console_email_client import ConsoleEmailSender
 from meetmind.integrations.export.docx_exporter import DocxExporter
 from meetmind.integrations.export.markdown_exporter import MarkdownExporter
+from meetmind.integrations.gateway_client import GatewayWorkers
+from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
 from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
 from meetmind.integrations.meet.zoom_client import ZoomMeetRooms
-from meetmind.api.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator
-from meetmind.api.adapters import transcription_key
-from meetmind.api.settings import Settings
-from meetmind.api.shared_state import SharedState, build_shared_state
-from meetmind.common.ports import EmailSender, EventBus, ObjectStore
-from meetmind.modules.auth.auth_ports import IdentityVerifier
-from meetmind.modules.minutes.minutes_ports import MinutesExporter
-from meetmind.integrations.llm.prompt_library import PromptLibrary
-from meetmind.modules.meeting.access_service import AccessService
+from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
+from meetmind.modules.auth.auth_ports import IdentityVerifier, UserRepository
 from meetmind.modules.auth.auth_service import AuthService
+from meetmind.modules.auth.user_repository import SqlUserRepository
+from meetmind.modules.chat.chat_repository import SqlChatRepository
 from meetmind.modules.chat.chat_service import ChatService
-from meetmind.modules.organization.invitation_service import InvitationService
-from meetmind.modules.organization.organization_service import OrgService
-from meetmind.modules.meeting.directory_service import MeetingDirectory
-from meetmind.modules.guest.guest_service import GuestService
+from meetmind.modules.document.document_ports import DocumentRepository
+from meetmind.modules.document.document_repository import SqlDocumentRepository
 from meetmind.modules.document.document_service import DocumentService
+from meetmind.modules.guest.guest_repository import SqlGuestRepository
+from meetmind.modules.guest.guest_service import GuestService
 from meetmind.modules.live.live_pipeline_service import LivePipeline
-from meetmind.modules.meeting.meeting_service import MeetingService
-from meetmind.modules.meeting.meet_room_service import MeetRoomService
-from meetmind.modules.minutes.minutes_service import MinutesService
-from meetmind.modules.poll.poll_repository import SqlPollRepository
-from meetmind.modules.poll.poll_service import PollService
-from meetmind.modules.question.question_service import QuestionService
-from meetmind.modules.minutes.post_meeting_service import PostMeetingService
-from meetmind.modules.meeting.presence_service import PresenceRegistry
+from meetmind.modules.live.live_ports import TranscriptRepository
+from meetmind.modules.live.transcript_repository import SqlTranscriptRepository
+from meetmind.modules.live.translation_service import TranslationService
+from meetmind.modules.live.worker_model import parse_worker
+from meetmind.modules.live.worker_service import WorkerAnnouncer
+from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.meeting.directory_service import MeetingDirectory
 from meetmind.modules.meeting.hand_service import HandService
+from meetmind.modules.meeting.meet_room_service import MeetRoomService
+from meetmind.modules.meeting.meeting_index_repository import SqlMeetingIndex
+from meetmind.modules.meeting.meeting_ports import MeetingRepository
+from meetmind.modules.meeting.meeting_repository import SqlMeetingRepository
+from meetmind.modules.meeting.meeting_service import MeetingService
+from meetmind.modules.meeting.presence_service import PresenceRegistry
 from meetmind.modules.meeting.presenter_service import PresenterService
-from meetmind.modules.recording.recording_service import RecordingArchive, RecordingControl
 from meetmind.modules.meeting.recovery_service import RecoveryService
 from meetmind.modules.meeting.reminder_service import ReminderService
-from meetmind.modules.task.task_service import TaskService
-from meetmind.modules.live.translation_service import TranslationService
 from meetmind.modules.meeting.video_room_service import VideoRoomService
-from meetmind.modules.live.worker_service import WorkerAnnouncer
-from meetmind.modules.live.worker_model import parse_worker
-from meetmind.integrations.gateway_client import GatewayWorkers
-from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
+from meetmind.modules.minutes.minutes_ports import MinutesExporter, MinutesRepository
+from meetmind.modules.minutes.minutes_repository import SqlMinutesRepository
+from meetmind.modules.minutes.minutes_service import MinutesService
+from meetmind.modules.minutes.post_meeting_service import PostMeetingService
+from meetmind.modules.organization.invitation_service import InvitationService
+from meetmind.modules.organization.organization_ports import OrganizationRepository
+from meetmind.modules.organization.organization_repository import SqlOrganizationRepository
+from meetmind.modules.organization.organization_service import OrgService
+from meetmind.modules.poll.poll_repository import SqlPollRepository
+from meetmind.modules.poll.poll_service import PollService
+from meetmind.modules.question.question_repository import SqlVectorRepository
+from meetmind.modules.question.question_service import QuestionService
+from meetmind.modules.recording.recording_repository import SqlRecordingRepository
+from meetmind.modules.recording.recording_service import RecordingArchive, RecordingControl
+from meetmind.modules.task.task_repository import SqlTaskRepository
+from meetmind.modules.task.task_service import TaskService
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +79,13 @@ _TRACKING_LEASE = "older-minutes"  # leases are named by meeting id; this name c
 class Container:
     settings: Settings
     config: dict[str, Any]
-    repo: SqlRepository
+    database: Database
+    user_repository: UserRepository
+    organization_repository: OrganizationRepository
+    meeting_repository: MeetingRepository
+    document_repository: DocumentRepository
+    transcript_repository: TranscriptRepository
+    minutes_repository: MinutesRepository
     shared: SharedState
     bus: EventBus
     presence: PresenceRegistry
@@ -120,7 +135,7 @@ class Container:
         task.add_done_callback(self._tasks.discard)
 
     async def open(self) -> None:
-        await self.repo.create_schema()
+        await self.database.create_schema()
         await self.store.ensure_ready()
         await self.shared.open()
         self.pipeline.open()
@@ -149,7 +164,7 @@ class Container:
         if self.announcer is not None:
             await self.announcer.stop()
         await self.shared.close()
-        await self.repo.dispose()
+        await self.database.dispose()
 
 
 def _livekit_rooms(settings: Settings) -> LiveKitRooms | None:
@@ -177,11 +192,17 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     data_dir.mkdir(parents=True, exist_ok=True)
     prompts = PromptLibrary(settings.prompts_dir)
 
-    repo = SqlRepository(settings.database_url)
+    database = Database(settings.database_url)
+    user_repository = SqlUserRepository(database.session)
+    organization_repository = SqlOrganizationRepository(database.session)
+    meeting_repository = SqlMeetingRepository(database.session)
+    document_repository = SqlDocumentRepository(database.session)
+    transcript_repository = SqlTranscriptRepository(database.session)
+    minutes_repository = SqlMinutesRepository(database.session)
     shared = build_shared_state(settings)
     bus = shared.bus
     presence = PresenceRegistry(shared.presence)
-    access = AccessService(repo)
+    access = AccessService(meeting_repository)
 
     livekit = _livekit_rooms(settings)
     transcription = build_transcription(config["bot"], shared.workers)
@@ -197,33 +218,33 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     translator_cfg = config["translator"]
     translation = TranslationService(
         build_translator(translator_cfg, realtime_llm),
-        repo,
+        transcript_repository,
         bus,
         partials=bool(translator_cfg.get("partial", translator_cfg.get("adapter", "demo") != "demo")),
     )
-    task_store = SqlTaskRepository(repo.session)
-    minutes = MinutesService(repo, report_llm, task_store, output_lang=config["minutes"].get("output_lang", "Vietnamese"))
+    task_store = SqlTaskRepository(database.session)
+    minutes = MinutesService(meeting_repository, transcript_repository, minutes_repository, report_llm, task_store, output_lang=config["minutes"].get("output_lang", "Vietnamese"))
     post_meeting = PostMeetingService(
-        repo, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
+        meeting_repository, transcript_repository, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
     )
     store = build_store(config["storage"], data_dir)
-    recording_store = SqlRecordingRepository(repo.session)
+    recording_store = SqlRecordingRepository(database.session)
     recordings = RecordingArchive(recording_store, access, store, FfmpegEncoder(), bus)
     recordings_dir = data_dir / "recordings"
     pipeline = LivePipeline(
-        bot, repo, bus, presence, translation, shared.leases,
+        bot, meeting_repository, transcript_repository, bus, presence, translation, shared.leases,
         on_ended=post_meeting.finalize, recordings_dir=recordings_dir, on_recorded=recordings.save,
     )
-    recovery = RecoveryService(repo, shared.leases, post_meeting.finalize, bot.release_orphans)
+    recovery = RecoveryService(meeting_repository, shared.leases, post_meeting.finalize, bot.release_orphans)
 
     mailer = build_mailer(config["email"])
-    invitations = InvitationService(repo, mailer)
+    invitations = InvitationService(organization_repository, meeting_repository, mailer)
     identity = (
         GoogleIdentityVerifier(settings.google_client_id, settings.google_allowed_domains) if settings.google_client_id else None
     )
     meet_rooms = (
         MeetRoomService(
-            repo,
+            meeting_repository,
             access,
             GoogleMeetRooms(
                 settings.google_client_id,
@@ -238,7 +259,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     )
     zoom_rooms = (
         MeetRoomService(
-            repo,
+            meeting_repository,
             access,
             ZoomMeetRooms(
                 settings.zoom_client_id,
@@ -255,7 +276,13 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     return Container(
         settings=settings,
         config=config,
-        repo=repo,
+        database=database,
+        user_repository=user_repository,
+        organization_repository=organization_repository,
+        meeting_repository=meeting_repository,
+        document_repository=document_repository,
+        transcript_repository=transcript_repository,
+        minutes_repository=minutes_repository,
         shared=shared,
         bus=bus,
         presence=presence,
@@ -267,31 +294,31 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         recorder=RecordingControl(recording_store, access, pipeline, bus),
         recordings_dir=recordings_dir,
         mailer=mailer,
-        auth=AuthService(repo, mailer, invitations, email_code_enabled=email_code),
+        auth=AuthService(user_repository, organization_repository, mailer, invitations, email_code_enabled=email_code),
         identity=identity,
         meet_rooms=meet_rooms,
         zoom_rooms=zoom_rooms,
         video_rooms=VideoRoomService(access, livekit) if livekit else None,
-        orgs=OrgService(repo, invitations, settings.app_url),
-        directory=MeetingDirectory(SqlMeetingIndex(repo.session), repo, presence),
-        meetings=MeetingService(repo, access, pipeline, bus, invitations, settings.app_url),
+        orgs=OrgService(organization_repository, invitations, settings.app_url),
+        directory=MeetingDirectory(SqlMeetingIndex(database.session), organization_repository, minutes_repository, presence),
+        meetings=MeetingService(organization_repository, meeting_repository, access, pipeline, bus, invitations, settings.app_url),
         documents=DocumentService(
-            repo,
+            document_repository,
             store,
             LibreOfficeProcessor(),
             access,
             bus,
             max_bytes=settings.max_upload_mb * 1024 * 1024,
         ),
-        presenter=PresenterService(repo, bus, shared.presenters, presence),
+        presenter=PresenterService(meeting_repository, document_repository, bus, shared.presenters, presence),
         hands=HandService(bus, shared.hands, presence),
-        guests=GuestService(repo, access, SqlGuestRepository(repo.session), bus),
-        chat=ChatService(SqlChatRepository(repo.session), access, bus),
-        questions=QuestionService(repo, access, report_llm, build_embedder(config["llm"]), SqlVectorRepository(repo.session)),
-        polls=PollService(SqlPollRepository(repo.session), access, bus),
+        guests=GuestService(user_repository, meeting_repository, access, SqlGuestRepository(database.session), bus),
+        chat=ChatService(SqlChatRepository(database.session), access, bus),
+        questions=QuestionService(transcript_repository, minutes_repository, access, report_llm, build_embedder(config["llm"]), SqlVectorRepository(database.session)),
+        polls=PollService(SqlPollRepository(database.session), access, bus),
         minutes=minutes,
         tasks=TaskService(task_store, access),
-        reminders=ReminderService(repo, task_store, mailer, settings.app_url),
+        reminders=ReminderService(organization_repository, meeting_repository, task_store, mailer, settings.app_url),
         exporters={"docx": DocxExporter(), "md": MarkdownExporter()},
         finalize=post_meeting.finalize,
         recovery=recovery,

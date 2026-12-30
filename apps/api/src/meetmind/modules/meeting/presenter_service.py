@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from meetmind.common.errors import Invalid, PermissionDenied
-from meetmind.modules.meeting.meeting_model import PresenterState
 from meetmind.common.ports import EventBus
-from meetmind.modules.meeting.meeting_ports import PresenterStore
-from meetmind.application.ports import Repository
-from meetmind.modules.meeting.access_service import Actor
-from meetmind.modules.meeting.presence_service import PresenceRegistry
 from meetmind.common.topics import meeting_topic
+from meetmind.modules.document.document_ports import DocumentRepository
+from meetmind.modules.meeting.access_service import Actor
+from meetmind.modules.meeting.meeting_model import PresenterState
+from meetmind.modules.meeting.meeting_ports import MeetingRepository, PresenterStore
+from meetmind.modules.meeting.presence_service import PresenceRegistry
 
 
 class PresenterService:
@@ -20,8 +20,9 @@ class PresenterService:
     Positions are page + fraction of the page, so they hold on any screen size.
     """
 
-    def __init__(self, repo: Repository, bus: EventBus, store: PresenterStore, presence: PresenceRegistry):
-        self._repo = repo
+    def __init__(self, meeting_repository: MeetingRepository, document_repository: DocumentRepository, bus: EventBus, store: PresenterStore, presence: PresenceRegistry):
+        self._meeting_repository = meeting_repository
+        self._document_repository = document_repository
         self._bus = bus
         self._store = store
         self._presence = presence
@@ -61,7 +62,7 @@ class PresenterService:
         is_presenter = current is not None and current.user_id == actor.user_id
         if not (is_presenter or actor.can_manage):
             raise PermissionDenied("Chỉ người đang trình bày hoặc chủ trì mới trao được quyền")
-        target = await self._repo.get_participant(meeting_id, target_user_id)
+        target = await self._meeting_repository.get_participant(meeting_id, target_user_id)
         if target is None:
             raise Invalid("Người nhận quyền không thuộc phiên họp")
         await self._set(meeting_id, PresenterState(target.user_id, target.name))
@@ -70,7 +71,7 @@ class PresenterService:
         current = await self._store.get(meeting_id)
         if current is None or current.user_id != actor.user_id:
             raise PermissionDenied("Chỉ người đang trình bày mới điều khiển được vị trí")
-        doc = await self._repo.get_document(str(position.get("doc_id", "")))
+        doc = await self._document_repository.get_document(str(position.get("doc_id", "")))
         if doc is None or doc.meeting_id != meeting_id:
             raise Invalid("Tài liệu không tồn tại trong phiên họp")
         page = min(max(int(position.get("page", 1)), 1), max(doc.page_count, 1))

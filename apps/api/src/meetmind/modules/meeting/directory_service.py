@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from meetmind.modules.meeting.meeting_ports import MeetingIndex
-from meetmind.application.ports import Repository
-from meetmind.modules.minutes.minutes_mapper import minutes_lines
-from meetmind.modules.meeting.presence_service import PresenceRegistry
-from meetmind.modules.meeting.meeting_model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
-from meetmind.modules.meeting.platform_model import LIVEKIT
 from meetmind.common.text import fold
+from meetmind.modules.meeting.meeting_model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.meeting_ports import MeetingIndex
+from meetmind.modules.meeting.platform_model import LIVEKIT
+from meetmind.modules.meeting.presence_service import PresenceRegistry
+from meetmind.modules.minutes.minutes_mapper import minutes_lines
+from meetmind.modules.minutes.minutes_ports import MinutesRepository
+from meetmind.modules.organization.organization_ports import OrganizationRepository
 
 MAX_ROOMS_TO_CHECK = 50
 OVERVIEW_SIZES = {MeetingFilter.LIVE: 12, MeetingFilter.UPCOMING: 4, MeetingFilter.RECENT: 4, MeetingFilter.READY: 4}
@@ -15,9 +16,10 @@ OVERVIEW_SIZES = {MeetingFilter.LIVE: 12, MeetingFilter.UPCOMING: 4, MeetingFilt
 class MeetingDirectory:
     """Every list of meetings. A LiveKit room with people inside counts as live, even when nobody started recording."""
 
-    def __init__(self, index: MeetingIndex, repo: Repository, presence: PresenceRegistry):
+    def __init__(self, index: MeetingIndex, organization_repository: OrganizationRepository, minutes_repository: MinutesRepository, presence: PresenceRegistry):
         self._index = index
-        self._repo = repo
+        self._organization_repository = organization_repository
+        self._minutes_repository = minutes_repository
         self._presence = presence
 
     async def is_live(self, meeting: Meeting) -> bool:
@@ -32,7 +34,7 @@ class MeetingDirectory:
         query = MeetingQuery(user_id, show, org_id, fold(text), page=page, page_size=page_size)
         query.occupied_ids = await self._occupied_rooms(user_id)
         if query.text:
-            orgs = await self._repo.list_orgs_for_user(user_id)
+            orgs = await self._organization_repository.list_orgs_for_user(user_id)
             query.text_org_ids = [org.id for org, _ in orgs if query.text in fold(org.name)]
         found = await self._index.find(query)
         if query.text:
@@ -62,7 +64,7 @@ class MeetingDirectory:
             item.match = await self._match_minutes(item.meeting.id, text) or said.get(item.meeting.id)
 
     async def _match_minutes(self, meeting_id: str, text: str) -> TextMatch | None:
-        record = await self._repo.get_minutes(meeting_id)
+        record = await self._minutes_repository.get_minutes(meeting_id)
         if record is None:
             return None
         for line in minutes_lines(record.minutes):

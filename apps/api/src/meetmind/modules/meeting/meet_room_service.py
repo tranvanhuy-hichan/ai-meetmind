@@ -8,9 +8,8 @@ import time
 from datetime import datetime, timezone
 
 from meetmind.common.errors import Invalid
-from meetmind.modules.meeting.meeting_ports import MeetRooms
-from meetmind.application.ports import Repository
 from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.meeting.meeting_ports import MeetRooms, MeetingRepository
 
 
 class MeetRoomService:
@@ -19,8 +18,8 @@ class MeetRoomService:
     The state value that travels through Google's consent screen is signed and short-lived, so the callback
     cannot be forged and cannot be replayed later or for another meeting."""
 
-    def __init__(self, repo: Repository, access: AccessService, rooms: MeetRooms, secret: str, ttl_s: int = 600):
-        self._repo = repo
+    def __init__(self, meeting_repository: MeetingRepository, access: AccessService, rooms: MeetRooms, secret: str, ttl_s: int = 600):
+        self._meeting_repository = meeting_repository
         self._access = access
         self._rooms = rooms
         self._secret = secret.encode()
@@ -43,7 +42,7 @@ class MeetRoomService:
         now = datetime.now(timezone.utc)
         if payload.get("h"):
             zak = await self._rooms.host_token(code)
-            await self._repo.update_meeting(meeting_id, zoom_zak=zak, zoom_zak_at=now, zoom_host_id=payload["u"])
+            await self._meeting_repository.update_meeting(meeting_id, zoom_zak=zak, zoom_zak_at=now, zoom_host_id=payload["u"])
             return meeting_id
         url = await self._rooms.create_room(code)
         fields = {"meet_url": str(url)}
@@ -51,7 +50,7 @@ class MeetRoomService:
             fields["zoom_password"] = url.password
         if getattr(url, "zak", None):
             fields.update(zoom_zak=url.zak, zoom_zak_at=now, zoom_host_id=payload["u"])
-        await self._repo.update_meeting(meeting_id, **fields)
+        await self._meeting_repository.update_meeting(meeting_id, **fields)
         return meeting_id
 
     def _sign(self, payload: dict) -> str:
