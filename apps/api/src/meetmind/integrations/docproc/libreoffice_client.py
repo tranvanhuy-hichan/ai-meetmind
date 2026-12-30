@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from meetmind.common.errors import Invalid
-from meetmind.domain.models import ProcessedDocument
+from meetmind.modules.document.document_model import ProcessedDocument
 
 
 def _count_pages(pdf: bytes) -> int:

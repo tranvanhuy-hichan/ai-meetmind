@@ -13,7 +13,7 @@ from meetmind.common.languages import LANGUAGES
 from meetmind.domain.guests import is_guest
 from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant, User
 from meetmind.domain.platforms import zoom_meeting_number
-from meetmind.application.services.documents import document_view
+from meetmind.modules.document.document_mapper import document_view
 
 _ZAK_TTL_S = 105 * 60  # a Zoom host token lasts about two hours; stop using it a little earlier
 

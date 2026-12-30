@@ -1,25 +1,18 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import asdict
 from pathlib import PurePath
 
-from meetmind.common.errors import Invalid, NotFound, PermissionDenied
-from meetmind.domain.models import Document
-from meetmind.application.ports import DocumentProcessor, Repository
-from meetmind.common.ports import EventBus, ObjectStore
+from meetmind.application.ports import Repository
 from meetmind.application.services.access import AccessService
+from meetmind.common.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic
+from meetmind.modules.document.document_mapper import document_view
+from meetmind.modules.document.document_model import Document
+from meetmind.modules.document.document_ports import DocumentProcessor
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".odt", ".odp"}
-
-
-def document_view(doc: Document) -> dict:
-    """What clients are allowed to see: never the storage keys."""
-    data = asdict(doc)
-    data.pop("original_key")
-    data.pop("pdf_key")
-    return data
 
 
 class DocumentService:

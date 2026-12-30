@@ -8,8 +8,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import Connection, Document, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, ProcessedDocument, RaisedHand, Recording, Segment, TextMatch, Translation, User, VerifiedIdentity
+from meetmind.domain.models import Connection, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Recording, Segment, TextMatch, Translation, User, VerifiedIdentity
 from meetmind.domain.workers import Worker, WorkerKind
+from meetmind.modules.document.document_model import Document
 
 
 class MeetingBot(Protocol):
@@ -136,12 +137,6 @@ class VideoRooms(Protocol):
     async def close(self, room: str) -> None:
         """Disconnects everybody. Closing a room that is already gone is not an error."""
         ...
-
-
-class DocumentProcessor(Protocol):
-    """Turns an uploaded file into a PDF and counts its pages."""
-
-    async def process(self, filename: str, data: bytes) -> ProcessedDocument: ...
 
 
 # State shared by every API process. Each port has an in-process adapter and a Redis one.

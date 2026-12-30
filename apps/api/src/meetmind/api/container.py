@@ -37,7 +37,7 @@ from meetmind.application.services.invitations import InvitationService
 from meetmind.application.services.orgs import OrgService
 from meetmind.application.services.directory import MeetingDirectory
 from meetmind.application.services.guests import GuestService
-from meetmind.application.services.documents import DocumentService
+from meetmind.modules.document.document_service import DocumentService
 from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.application.services.meetings import MeetingService
 from meetmind.application.services.meet_rooms import MeetRoomService

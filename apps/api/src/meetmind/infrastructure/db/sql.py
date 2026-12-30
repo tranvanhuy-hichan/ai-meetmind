@@ -13,7 +13,8 @@ from meetmind.common.database import Base
 from meetmind.common.database import new_id as _id
 from meetmind.common.database import to_model as _to
 from meetmind.common.database import utc_now as _now
-from meetmind.domain.models import Document, Invitation, LoginCode, Meeting, MeetingStatus, Minutes, MinutesRecord, OrgMember, Organization, Participant, Segment, Translation, User
+from meetmind.modules.document.document_model import Document
+from meetmind.domain.models import Invitation, LoginCode, Meeting, MeetingStatus, Minutes, MinutesRecord, OrgMember, Organization, Participant, Segment, Translation, User
 from meetmind.application.services.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
 from meetmind.common.text import fold
 

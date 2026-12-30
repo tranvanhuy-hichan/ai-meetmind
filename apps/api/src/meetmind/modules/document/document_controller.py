@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.domain.models import User
-from meetmind.application.services.documents import document_view
+from meetmind.modules.document.document_mapper import document_view
 
 router = APIRouter(prefix="/api", tags=["documents"])
 
