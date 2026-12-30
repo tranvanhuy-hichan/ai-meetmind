@@ -13,7 +13,7 @@ from meetmind.modules.meeting.models.meeting import (
 from meetmind.modules.meeting.repositories.index import MeetingIndexRepository
 from meetmind.modules.meeting.models.platform import LIVEKIT
 from meetmind.modules.room.services.presence import PresenceRegistry
-from meetmind.modules.minutes.mappers.minutes import minutes_lines
+from meetmind.modules.minutes.schemas.minutes import minutes_lines
 from meetmind.modules.minutes.repositories.minutes import MinutesRepository
 from meetmind.modules.organization.repositories.organization import OrganizationRepository
 

@@ -7,7 +7,7 @@ from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.document.mappers.document import document_view
+from meetmind.modules.document.schemas.document import document_view
 from meetmind.modules.document.models.document import Document
 from meetmind.modules.document.ports.document import DocumentProcessor
 from meetmind.modules.document.repositories.document import DocumentRepository

@@ -9,7 +9,7 @@ from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
 from meetmind.integrations.llm.openai_llm_client import LLMError, OpenAICompatLLM
 from meetmind.common.languages import guess_lang
 from meetmind.integrations.llm.prompt_library import PromptLibrary
-from meetmind.modules.minutes.mappers.minutes import minutes_from_dict
+from meetmind.modules.minutes.schemas.minutes import minutes_from_dict
 
 
 def test_prompt_library_picks_highest_version(tmp_path):

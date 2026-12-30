@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass
 
 
-class Base(DeclarativeBase):
+# Class kế thừa Base vừa là bảng trong database, vừa là dataclass để code dùng.
+class Base(MappedAsDataclass, DeclarativeBase):
     pass
 
 

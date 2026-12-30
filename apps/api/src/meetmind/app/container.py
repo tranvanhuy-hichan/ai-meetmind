@@ -212,7 +212,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     transcription = build_transcription(config["bot"], shared.workers)
 
     async def is_same_room(meeting_id: str) -> bool:
-        meeting = await repo.get_meeting(meeting_id)
+        meeting = await meeting_repository.get_meeting(meeting_id)
         return meeting is not None and meeting.same_room
 
     bot = build_bot(config["bot"], livekit, transcription, is_same_room)

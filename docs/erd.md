@@ -1,6 +1,6 @@
 # Sơ đồ database (ERD)
 
-19 bảng, sinh từ định nghĩa trong `modules/*/repositories`.
+19 bảng, sinh từ định nghĩa trong `modules/*/models`.
 
 Đường liền là khóa ngoại thật trong database. Đường nét đứt là cột trỏ sang bảng khác nhưng không có ràng buộc. `login_codes` đứng riêng, gắn với người dùng qua email.
 

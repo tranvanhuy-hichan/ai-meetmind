@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
-from dataclasses import asdict, replace
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Awaitable, Callable
 
+from meetmind.modules.live.schemas.transcript import segment_view
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import guess_lang
 from meetmind.common.ports import EventBus
@@ -196,7 +197,7 @@ class LivePipeline:
         kind = "segment.final" if seg.is_final else "segment.partial"
         if seg.is_final and seg.text.strip():
             await self._transcript_repository.add_segment(seg)
-        await self._publish(meeting_id, {"type": kind, "segment": asdict(seg)})
+        await self._publish(meeting_id, {"type": kind, "segment": segment_view(seg)})
         if not seg.text.strip():
             return
         context = list(self._context.get(meeting_id, []))[-self._context_size :]

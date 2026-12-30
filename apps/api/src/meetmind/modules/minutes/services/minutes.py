@@ -15,7 +15,7 @@ from meetmind.modules.live.repositories.transcript import TranscriptRepository
 from meetmind.modules.live.models.transcript import Segment
 from meetmind.modules.meeting.models.meeting import Participant
 from meetmind.modules.meeting.repositories.meeting import MeetingRepository
-from meetmind.modules.minutes.mappers.minutes import minutes_from_dict
+from meetmind.modules.minutes.schemas.minutes import minutes_from_dict
 from meetmind.modules.minutes.models.minutes import ActionItem, Minutes, MinutesRecord
 from meetmind.modules.minutes.repositories.minutes import MinutesRepository
 from meetmind.modules.task.models.task import Task

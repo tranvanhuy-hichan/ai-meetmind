@@ -20,18 +20,29 @@ flowchart LR
 
 ## Python API
 
-Code chia theo tính năng trước, tầng nằm ở tên file.
+Code chia theo tính năng trước, rồi theo tầng, theo kiểu FastAPI thông thường.
 
 | Thư mục | Chứa gì | Được phụ thuộc vào |
 |---|---|---|
-| `meetmind.modules.<tính năng>` | một tính năng: `controller`, `service`, `repository`, `model`, `ports`, `mapper`, `schema` | `common`, `integrations` (chỉ controller), module khác |
+| `meetmind.modules.<tính năng>` | một tính năng: `router`, `service`, `repository`, `model`, `schema`, `ports` | `common`, `integrations` (chỉ router), module khác |
 | `meetmind.common` | lỗi, ngày giờ, chữ, email, phần dùng chung của repository | thư viện |
 | `meetmind.integrations` | nói chuyện với bên ngoài: bot, LLM, LiveKit, Zoom, Google, MinIO, Redis, export, email | `common`, `modules` |
 | `meetmind.app` | khởi động, lắp ghép, xác thực, cấu hình, database | tất cả |
 
 Module: `auth`, `organization`, `meeting`, `room` (ai đang trong phòng, giơ tay, trình bày, socket), `video_room` (Meet, Zoom, LiveKit), `live` (bot, phiên âm, dịch, máy worker), `recording`, `minutes`, `question`, `document`, `chat`, `poll`, `task`, `guest`, `reminder`.
 
-Trong mỗi module, tầng nào cũng là một thư mục: `controllers`, `services`, `repositories`, `models`, và khi cần thì `schemas`, `mappers`, `ports`. Tên file là tên việc (`poll/services/poll.py`, `meeting/services/access.py`). Test trong `tests/architecture` kiểm cách đặt file và chặn import sai tầng.
+Trong mỗi module, tầng nào cũng là một thư mục:
+
+| Thư mục | Vai trò |
+|---|---|
+| `models` | class SQLAlchemy, mỗi bảng một class, dùng chung cho mọi tầng |
+| `schemas` | dữ liệu vào (Pydantic) và hàm `*_view` dựng dữ liệu trả ra |
+| `repositories` | câu truy vấn database (CRUD) |
+| `services` | quy tắc nghiệp vụ |
+| `routers` | API (`APIRouter`), giữ vai trò controller |
+| `ports` | interface cho dịch vụ bên ngoài, chỉ khi cần |
+
+Luồng gọi: `router` → `service` → `repository` → `model`. Tên file là tên việc (`poll/services/poll.py`, `meeting/services/access.py`). Test trong `tests/architecture` kiểm cách đặt file và chặn import sai tầng.
 
 `AccessService` trả lời ai được làm gì trong một phiên họp. Thành viên tổ chức thấy phiên **đang diễn ra** của tổ chức và tự vào không cần mã (`POST /api/meetings/{id}/join`), trừ phiên `invite_only`. API mặc định `invite_only = true`, phiên tạo trước khi có lựa chọn này cũng vậy; web gửi lựa chọn của người tạo.
 
@@ -43,7 +54,7 @@ Mỗi lần lưu biên bản, `MinutesService` ghép từng công việc với b
 
 Socket phòng họp nhận token qua subprotocol (`meetmind`, token), không qua địa chỉ, để token không nằm trong log.
 
-`meetmind.app.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Service và model không import FastAPI, SQLAlchemy, HTTP client hoặc adapter. Dịch vụ bên ngoài (bot, lưu file, AI, email, trạng thái dùng chung) đứng sau interface trong `ports` vì có nhiều cách cài đặt. Database thì không: mỗi module có repository riêng và service gọi thẳng class đó, chỉ nhận những cái nó dùng.
+`meetmind.app.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Service không import FastAPI, SQLAlchemy, HTTP client hoặc adapter. Model là class SQLAlchemy. Dịch vụ bên ngoài (bot, lưu file, AI, email, trạng thái dùng chung) đứng sau interface trong `ports` vì có nhiều cách cài đặt. Database thì không: mỗi module có repository riêng và service gọi thẳng class đó, chỉ nhận những cái nó dùng.
 
 Prompt nằm trong package API để wheel và Docker image có cùng tài nguyên, không phụ thuộc thư mục làm việc. Config triển khai nằm ngoài package trong `config/`, được truyền qua biến môi trường và mount chỉ đọc.
 

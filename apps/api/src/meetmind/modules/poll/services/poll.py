@@ -5,7 +5,7 @@ from meetmind.modules.meeting.services.access import AccessService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.checks import require_found, require_text
 from meetmind.common.errors import Invalid
-from meetmind.modules.poll.mappers.poll import poll_view
+from meetmind.modules.poll.schemas.poll import poll_view
 from meetmind.modules.poll.models.poll import Poll
 from meetmind.modules.poll.repositories.poll import PollRepository
 

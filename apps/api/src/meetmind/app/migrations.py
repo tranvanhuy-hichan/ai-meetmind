@@ -3,8 +3,8 @@ from __future__ import annotations
 from sqlalchemy import inspect, select, text, update
 
 from meetmind.common.text import fold
-from meetmind.modules.live.repositories.transcript import SegmentRow
-from meetmind.modules.meeting.repositories.meeting import MeetingRow
+from meetmind.modules.live.models.transcript import Segment
+from meetmind.modules.meeting.models.meeting import Meeting
 
 
 def add_missing_columns(conn) -> None:
@@ -33,6 +33,6 @@ def add_missing_columns(conn) -> None:
 
 
 def fill_search_text(conn) -> None:
-    for row, column in ((MeetingRow, MeetingRow.title), (SegmentRow, SegmentRow.text)):
+    for row, column in ((Meeting, Meeting.title), (Segment, Segment.text)):
         for row_id, original in conn.execute(select(row.id, column).where(row.search_text.is_(None))).all():
             conn.execute(update(row).where(row.id == row_id).values(search_text=fold(original)))

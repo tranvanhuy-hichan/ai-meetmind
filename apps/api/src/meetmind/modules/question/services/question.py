@@ -9,7 +9,7 @@ from meetmind.common.text import fold
 from meetmind.modules.live.repositories.transcript import TranscriptRepository
 from meetmind.modules.live.models.transcript import Segment
 from meetmind.modules.meeting.services.access import AccessService
-from meetmind.modules.minutes.mappers.minutes import minutes_lines
+from meetmind.modules.minutes.schemas.minutes import minutes_lines
 from meetmind.modules.minutes.repositories.minutes import MinutesRepository
 from meetmind.modules.minutes.services.minutes import format_transcript, label_segments
 from meetmind.modules.question.models.question import Answer

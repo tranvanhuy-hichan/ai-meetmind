@@ -5,8 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, case, exists, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from meetmind.modules.meeting.repositories.meeting import meeting_from_row
-from meetmind.modules.live.repositories.transcript import SegmentRow
+from meetmind.modules.live.models.transcript import Segment
 from meetmind.modules.meeting.models.meeting import (
     ListedMeeting,
     Meeting,
@@ -14,12 +13,13 @@ from meetmind.modules.meeting.models.meeting import (
     MeetingPage,
     MeetingQuery,
     MeetingStatus,
+    Participant,
     TextMatch,
 )
-from meetmind.modules.meeting.repositories.meeting import MeetingRow, ParticipantRow
 from meetmind.modules.meeting.models.platform import LIVEKIT
-from meetmind.modules.minutes.repositories.minutes import MinutesRow
-from meetmind.modules.organization.repositories.organization import OrgMemberRow
+from meetmind.modules.minutes.models.minutes import MinutesRow
+from meetmind.modules.organization.models.organization import OrgMember
+
 
 _LIVE = [status.value for status in MeetingStatus if status.is_live]
 _WAITING = [MeetingStatus.CREATED.value, MeetingStatus.BOT_FAILED.value]
@@ -31,61 +31,61 @@ class MeetingIndexRepository:
         self._session = session
 
     async def find(self, query: MeetingQuery) -> MeetingPage:
-        is_live = or_(MeetingRow.status.in_(_LIVE), MeetingRow.id.in_(query.occupied_ids))
+        is_live = or_(Meeting.status.in_(_LIVE), Meeting.id.in_(query.occupied_ids))
         is_upcoming = and_(
-            MeetingRow.status == MeetingStatus.CREATED.value,
-            MeetingRow.scheduled_at >= datetime.now(timezone.utc) - _LATE,
+            Meeting.status == MeetingStatus.CREATED.value,
+            Meeting.scheduled_at >= datetime.now(timezone.utc) - _LATE,
             not_(is_live),
         )
         filters = {
             MeetingFilter.LIVE: is_live,
             MeetingFilter.UPCOMING: is_upcoming,
-            MeetingFilter.READY: MeetingRow.status == MeetingStatus.READY.value,
+            MeetingFilter.READY: Meeting.status == MeetingStatus.READY.value,
             MeetingFilter.RECENT: not_(or_(is_live, func.coalesce(is_upcoming, false()))),
         }
-        visible = [or_(ParticipantRow.user_id.is_not(None), and_(is_live, _is_open_to(query.user_id)))]
+        visible = [or_(Participant.user_id.is_not(None), and_(is_live, _is_open_to(query.user_id)))]
         if query.org_id:
-            visible.append(MeetingRow.org_id == query.org_id)
+            visible.append(Meeting.org_id == query.org_id)
         if query.text:
             visible.append(_contains(query))
 
-        joined = MeetingRow.__table__.outerjoin(
-            ParticipantRow.__table__,
-            and_(ParticipantRow.meeting_id == MeetingRow.id, ParticipantRow.user_id == query.user_id),
+        joined = Meeting.__table__.outerjoin(
+            Participant.__table__,
+            and_(Participant.meeting_id == Meeting.id, Participant.user_id == query.user_id),
         )
         totals = [func.count(case((condition, 1))).label(name.value) for name, condition in filters.items()]
         counting = select(func.count().label(MeetingFilter.ALL.value), *totals).select_from(joined).where(*visible)
-        listing = select(MeetingRow, ParticipantRow.role, is_live).select_from(joined).where(*visible)
+        listing = select(Meeting, Participant.role, is_live).select_from(joined).where(*visible)
         if query.show in filters:
             listing = listing.where(filters[query.show])
         if query.show is MeetingFilter.UPCOMING:
-            listing = listing.order_by(MeetingRow.scheduled_at, MeetingRow.id)
+            listing = listing.order_by(Meeting.scheduled_at, Meeting.id)
         else:
-            held_at = func.coalesce(MeetingRow.started_at, MeetingRow.scheduled_at, MeetingRow.created_at)
-            listing = listing.order_by(case((is_live, 0), else_=1), held_at.desc(), MeetingRow.id)
+            held_at = func.coalesce(Meeting.started_at, Meeting.scheduled_at, Meeting.created_at)
+            listing = listing.order_by(case((is_live, 0), else_=1), held_at.desc(), Meeting.id)
         listing = listing.limit(query.page_size).offset((query.page - 1) * query.page_size)
 
         async with self._session() as s:
             counts = dict((await s.execute(counting)).mappings().one())
             rows = (await s.execute(listing)).all()
-        return MeetingPage([ListedMeeting(meeting_from_row(row), role, bool(live)) for row, role, live in rows], counts)
+        return MeetingPage([ListedMeeting(row, role, bool(live)) for row, role, live in rows], counts)
 
     async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
-        is_mine = exists().where(ParticipantRow.meeting_id == MeetingRow.id, ParticipantRow.user_id == user_id)
+        is_mine = exists().where(Participant.meeting_id == Meeting.id, Participant.user_id == user_id)
         stmt = (
-            select(MeetingRow.id)
-            .where(MeetingRow.platform == LIVEKIT, MeetingRow.status.in_(_WAITING), or_(is_mine, _is_open_to(user_id)))
-            .order_by(MeetingRow.created_at.desc())
+            select(Meeting.id)
+            .where(Meeting.platform == LIVEKIT, Meeting.status.in_(_WAITING), or_(is_mine, _is_open_to(user_id)))
+            .order_by(Meeting.created_at.desc())
             .limit(limit)
         )
         async with self._session() as s:
             return list((await s.execute(stmt)).scalars().all())
 
     async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
-        place = func.row_number().over(partition_by=SegmentRow.meeting_id, order_by=SegmentRow.start_ms).label("place")
+        place = func.row_number().over(partition_by=Segment.meeting_id, order_by=Segment.start_ms).label("place")
         found = (
-            select(SegmentRow.meeting_id, SegmentRow.speaker, SegmentRow.text, place)
-            .where(SegmentRow.meeting_id.in_(meeting_ids), SegmentRow.search_text.contains(text, autoescape=True))
+            select(Segment.meeting_id, Segment.speaker, Segment.text, place)
+            .where(Segment.meeting_id.in_(meeting_ids), Segment.search_text.contains(text, autoescape=True))
             .subquery()
         )
         async with self._session() as s:
@@ -94,15 +94,15 @@ class MeetingIndexRepository:
 
 
 def _is_open_to(user_id: str):
-    my_orgs = select(OrgMemberRow.org_id).where(OrgMemberRow.user_id == user_id)
-    return and_(MeetingRow.invite_only.is_(False), MeetingRow.org_id.in_(my_orgs))
+    my_orgs = select(OrgMember.org_id).where(OrgMember.user_id == user_id)
+    return and_(Meeting.invite_only.is_(False), Meeting.org_id.in_(my_orgs))
 
 
 def _contains(query: MeetingQuery):
-    said = exists().where(SegmentRow.meeting_id == MeetingRow.id, SegmentRow.search_text.contains(query.text, autoescape=True))
-    written = exists().where(MinutesRow.meeting_id == MeetingRow.id, MinutesRow.search_text.contains(query.text, autoescape=True))
+    said = exists().where(Segment.meeting_id == Meeting.id, Segment.search_text.contains(query.text, autoescape=True))
+    written = exists().where(MinutesRow.meeting_id == Meeting.id, MinutesRow.search_text.contains(query.text, autoescape=True))
     return or_(
-        MeetingRow.search_text.contains(query.text, autoescape=True),
-        MeetingRow.org_id.in_(query.text_org_ids),
-        and_(ParticipantRow.user_id.is_not(None), or_(said, written)),
+        Meeting.search_text.contains(query.text, autoescape=True),
+        Meeting.org_id.in_(query.text_org_ids),
+        and_(Participant.user_id.is_not(None), or_(said, written)),
     )

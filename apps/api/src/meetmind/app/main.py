@@ -12,20 +12,20 @@ from meetmind.app.container import build_container
 from meetmind.app.log_filter import hide_tokens_in_logs
 from meetmind.app.settings import DEV_SECRET, Settings, load_config
 from meetmind.common.errors import DomainError, Invalid, NotFound, PermissionDenied
-from meetmind.modules.auth.controllers import auth as auth_controller
-from meetmind.modules.chat.controllers import chat as chat_controller
-from meetmind.modules.document.controllers import document as document_controller
-from meetmind.modules.guest.controllers import guest as guest_controller
-from meetmind.modules.live.controllers import transcript as transcript_controller, worker as worker_controller
-from meetmind.modules.meeting.controllers import meeting as meeting_controller
-from meetmind.modules.minutes.controllers import minutes as minutes_controller
-from meetmind.modules.organization.controllers import organization as organization_controller
-from meetmind.modules.poll.controllers import poll as poll_controller
-from meetmind.modules.question.controllers import question as question_controller
-from meetmind.modules.recording.controllers import recording as recording_controller
-from meetmind.modules.room.controllers import socket as socket_controller
-from meetmind.modules.task.controllers import task as task_controller
-from meetmind.modules.video_room.controllers import meet_account as meet_account_controller, video as video_controller
+from meetmind.modules.auth.routers import auth as auth_router
+from meetmind.modules.chat.routers import chat as chat_router
+from meetmind.modules.document.routers import document as document_router
+from meetmind.modules.guest.routers import guest as guest_router
+from meetmind.modules.live.routers import transcript as transcript_router, worker as worker_router
+from meetmind.modules.meeting.routers import meeting as meeting_router
+from meetmind.modules.minutes.routers import minutes as minutes_router
+from meetmind.modules.organization.routers import organization as organization_router
+from meetmind.modules.poll.routers import poll as poll_router
+from meetmind.modules.question.routers import question as question_router
+from meetmind.modules.recording.routers import recording as recording_router
+from meetmind.modules.room.routers import socket as socket_router
+from meetmind.modules.task.routers import task as task_router
+from meetmind.modules.video_room.routers import meet_account as meet_account_router, video as video_router
 
 log = logging.getLogger("meetmind")
 
@@ -59,15 +59,15 @@ def create_app(settings: Settings | None = None, config: dict[str, Any] | None =
     async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=_STATUS.get(type(exc), 400))
 
-    controllers = (
-        auth_controller, guest_controller, organization_controller, meeting_controller, document_controller,
-        transcript_controller, minutes_controller, question_controller, meet_account_controller, video_controller,
-        chat_controller, poll_controller, recording_controller, task_controller, worker_controller,
+    routers = (
+        auth_router, guest_router, organization_router, meeting_router, document_router,
+        transcript_router, minutes_router, question_router, meet_account_router, video_router,
+        chat_router, poll_router, recording_router, task_router, worker_router,
     )
-    for controller in controllers:
-        app.include_router(controller.router)
-    app.include_router(meeting_controller.languages_router)
-    app.include_router(socket_controller.router)
+    for router_module in routers:
+        app.include_router(router_module.router)
+    app.include_router(meeting_router.languages_router)
+    app.include_router(socket_router.router)
 
     @app.get("/api/health")
     async def health() -> dict:

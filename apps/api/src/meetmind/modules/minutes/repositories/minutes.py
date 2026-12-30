@@ -2,23 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, utc_now as _now
+from meetmind.common.database import utc_now as _now
 from meetmind.common.text import fold
-from meetmind.modules.minutes.mappers.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
-from meetmind.modules.minutes.models.minutes import Minutes, MinutesRecord
-
-
-class MinutesRow(Base):
-    __tablename__ = "minutes"
-    meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id"), primary_key=True)
-    data: Mapped[dict] = mapped_column(JSON)
-    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)    # every line, folded; NULL = not tracked yet
-    status: Mapped[str] = mapped_column(String(8), default="draft")
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+from meetmind.modules.minutes.schemas.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
+from meetmind.modules.minutes.models.minutes import Minutes, MinutesRecord, MinutesRow
 
 
 class MinutesRepository:

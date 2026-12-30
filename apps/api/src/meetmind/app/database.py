@@ -7,18 +7,18 @@ from meetmind.app.migrations import add_missing_columns, fill_search_text
 from meetmind.common.database import Base
 
 # imported so that every table is known to Base before the schema is made
-from meetmind.modules.auth.repositories import auth as user_repository
-from meetmind.modules.chat.repositories import chat as chat_repository
-from meetmind.modules.document.repositories import document as document_repository
-from meetmind.modules.guest.repositories import guest as guest_repository
-from meetmind.modules.live.repositories import transcript as transcript_repository
-from meetmind.modules.meeting.repositories import meeting as meeting_repository
-from meetmind.modules.minutes.repositories import minutes as minutes_repository
-from meetmind.modules.organization.repositories import organization as organization_repository
-from meetmind.modules.poll.repositories import poll as poll_repository
-from meetmind.modules.question.repositories import question as question_repository
-from meetmind.modules.recording.repositories import recording as recording_repository
-from meetmind.modules.task.repositories import task as task_repository
+from meetmind.modules.auth.models import auth as auth_tables
+from meetmind.modules.chat.models import chat as chat_tables
+from meetmind.modules.document.models import document as document_tables
+from meetmind.modules.guest.models import guest as guest_tables
+from meetmind.modules.live.models import transcript as transcript_tables
+from meetmind.modules.meeting.models import meeting as meeting_tables
+from meetmind.modules.minutes.models import minutes as minutes_tables
+from meetmind.modules.organization.models import organization as organization_tables
+from meetmind.modules.poll.models import poll as poll_tables
+from meetmind.modules.question.models import question as question_tables
+from meetmind.modules.recording.models import recording as recording_tables
+from meetmind.modules.task.models import task as task_tables
 
 _SCHEMA_LOCK = 7_304_991    # any number that nothing else in this database uses
 

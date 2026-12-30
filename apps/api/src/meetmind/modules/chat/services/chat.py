@@ -4,7 +4,7 @@ from meetmind.modules.meeting.services.access import AccessService
 from meetmind.common.errors import Invalid
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.chat.mappers.chat import message_view
+from meetmind.modules.chat.schemas.chat import message_view
 from meetmind.modules.chat.models.chat import ChatMessage
 from meetmind.modules.chat.repositories.chat import ChatRepository
 
