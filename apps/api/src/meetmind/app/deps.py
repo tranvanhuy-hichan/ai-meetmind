@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from meetmind.app.container import Container
 from meetmind.app.guest_access import is_open_to_guest
 from meetmind.app.security import decode_access
-from meetmind.modules.auth.auth_model import User
+from meetmind.modules.auth.model import User
 
 _bearer = HTTPBearer(auto_error=False)
 

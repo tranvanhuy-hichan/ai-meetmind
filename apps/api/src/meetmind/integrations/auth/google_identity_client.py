@@ -4,7 +4,7 @@ import asyncio
 from typing import Any, Callable
 
 from meetmind.common.errors import Invalid
-from meetmind.modules.auth.auth_model import VerifiedIdentity
+from meetmind.modules.auth.model import VerifiedIdentity
 
 
 def _google_verify(credential: str, client_id: str) -> dict[str, Any]:

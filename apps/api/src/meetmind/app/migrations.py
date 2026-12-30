@@ -5,7 +5,7 @@ from sqlalchemy import inspect, select, text, update
 
 from meetmind.common.text import fold
 from meetmind.modules.live.transcript_repository import SegmentRow
-from meetmind.modules.meeting.meeting_repository import MeetingRow
+from meetmind.modules.meeting.repository import MeetingRow
 
 
 def add_missing_columns(conn) -> None:

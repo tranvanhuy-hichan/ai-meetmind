@@ -24,18 +24,18 @@ from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
 from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
 from meetmind.integrations.meet.zoom_client import ZoomMeetRooms
 from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
-from meetmind.modules.auth.auth_ports import IdentityVerifier, UserRepository
-from meetmind.modules.auth.auth_service import AuthService
+from meetmind.modules.auth.ports import IdentityVerifier, UserRepository
+from meetmind.modules.auth.service import AuthService
 from meetmind.modules.auth.user_repository import SqlUserRepository
-from meetmind.modules.chat.chat_repository import SqlChatRepository
-from meetmind.modules.chat.chat_service import ChatService
-from meetmind.modules.document.document_ports import DocumentRepository
-from meetmind.modules.document.document_repository import SqlDocumentRepository
-from meetmind.modules.document.document_service import DocumentService
-from meetmind.modules.guest.guest_repository import SqlGuestRepository
-from meetmind.modules.guest.guest_service import GuestService
-from meetmind.modules.live.live_pipeline_service import LivePipeline
-from meetmind.modules.live.live_ports import TranscriptRepository
+from meetmind.modules.chat.repository import SqlChatRepository
+from meetmind.modules.chat.service import ChatService
+from meetmind.modules.document.ports import DocumentRepository
+from meetmind.modules.document.repository import SqlDocumentRepository
+from meetmind.modules.document.service import DocumentService
+from meetmind.modules.guest.repository import SqlGuestRepository
+from meetmind.modules.guest.service import GuestService
+from meetmind.modules.live.pipeline_service import LivePipeline
+from meetmind.modules.live.ports import TranscriptRepository
 from meetmind.modules.live.transcript_repository import SqlTranscriptRepository
 from meetmind.modules.live.translation_service import TranslationService
 from meetmind.modules.live.worker_model import parse_worker
@@ -44,31 +44,31 @@ from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.meeting.directory_service import MeetingDirectory
 from meetmind.modules.room.hand_service import HandService
 from meetmind.modules.video_room.meet_room_service import MeetRoomService
-from meetmind.modules.meeting.meeting_index_repository import SqlMeetingIndex
-from meetmind.modules.meeting.meeting_ports import MeetingRepository
-from meetmind.modules.meeting.meeting_repository import SqlMeetingRepository
-from meetmind.modules.meeting.meeting_service import MeetingService
+from meetmind.modules.meeting.index_repository import SqlMeetingIndex
+from meetmind.modules.meeting.ports import MeetingRepository
+from meetmind.modules.meeting.repository import SqlMeetingRepository
+from meetmind.modules.meeting.service import MeetingService
 from meetmind.modules.room.presence_service import PresenceRegistry
 from meetmind.modules.room.presenter_service import PresenterService
 from meetmind.modules.meeting.recovery_service import RecoveryService
-from meetmind.modules.reminder.reminder_service import ReminderService
-from meetmind.modules.video_room.video_room_service import VideoRoomService
-from meetmind.modules.minutes.minutes_ports import MinutesExporter, MinutesRepository
-from meetmind.modules.minutes.minutes_repository import SqlMinutesRepository
-from meetmind.modules.minutes.minutes_service import MinutesService
+from meetmind.modules.reminder.service import ReminderService
+from meetmind.modules.video_room.service import VideoRoomService
+from meetmind.modules.minutes.ports import MinutesExporter, MinutesRepository
+from meetmind.modules.minutes.repository import SqlMinutesRepository
+from meetmind.modules.minutes.service import MinutesService
 from meetmind.modules.minutes.post_meeting_service import PostMeetingService
 from meetmind.modules.organization.invitation_service import InvitationService
-from meetmind.modules.organization.organization_ports import OrganizationRepository
-from meetmind.modules.organization.organization_repository import SqlOrganizationRepository
-from meetmind.modules.organization.organization_service import OrgService
-from meetmind.modules.poll.poll_repository import SqlPollRepository
-from meetmind.modules.poll.poll_service import PollService
-from meetmind.modules.question.question_repository import SqlVectorRepository
-from meetmind.modules.question.question_service import QuestionService
-from meetmind.modules.recording.recording_repository import SqlRecordingRepository
-from meetmind.modules.recording.recording_service import RecordingArchive, RecordingControl
-from meetmind.modules.task.task_repository import SqlTaskRepository
-from meetmind.modules.task.task_service import TaskService
+from meetmind.modules.organization.ports import OrganizationRepository
+from meetmind.modules.organization.repository import SqlOrganizationRepository
+from meetmind.modules.organization.service import OrgService
+from meetmind.modules.poll.repository import SqlPollRepository
+from meetmind.modules.poll.service import PollService
+from meetmind.modules.question.repository import SqlVectorRepository
+from meetmind.modules.question.service import QuestionService
+from meetmind.modules.recording.repository import SqlRecordingRepository
+from meetmind.modules.recording.service import RecordingArchive, RecordingControl
+from meetmind.modules.task.repository import SqlTaskRepository
+from meetmind.modules.task.service import TaskService
 
 log = logging.getLogger(__name__)
 

@@ -5,10 +5,10 @@ import uuid
 
 from meetmind.common.models import EmailMessage
 from meetmind.common.ports import EmailSender
-from meetmind.modules.auth.auth_model import User
-from meetmind.modules.meeting.meeting_ports import MeetingRepository
-from meetmind.modules.organization.organization_model import Invitation, InviteResult
-from meetmind.modules.organization.organization_ports import OrganizationRepository
+from meetmind.modules.auth.model import User
+from meetmind.modules.meeting.ports import MeetingRepository
+from meetmind.modules.organization.model import Invitation, InviteResult
+from meetmind.modules.organization.ports import OrganizationRepository
 
 log = logging.getLogger(__name__)
 

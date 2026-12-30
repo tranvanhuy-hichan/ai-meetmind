@@ -8,24 +8,24 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from meetmind.modules.room import room_socket_controller as ws
+from meetmind.modules.room import socket_controller as ws
 from meetmind.app.container import build_container
 from meetmind.app.log_filter import hide_tokens_in_logs
-from meetmind.modules.auth import auth_controller as auth
+from meetmind.modules.auth import controller as auth
 from meetmind.modules.video_room import meet_account_controller as google, video_controller as video
-from meetmind.modules.meeting import meeting_controller as meetings
+from meetmind.modules.meeting import controller as meetings
 from meetmind.modules.live import transcript_controller as transcript, worker_controller as workers
-from meetmind.modules.minutes import minutes_controller as minutes
-from meetmind.modules.organization import organization_controller as orgs
-from meetmind.modules.guest import guest_controller as guests
-from meetmind.modules.question import question_controller as questions
-from meetmind.modules.recording import recording_controller as recordings
-from meetmind.modules.document import document_controller as documents
-from meetmind.modules.task import task_controller as tasks
-from meetmind.modules.chat import chat_controller as chat
+from meetmind.modules.minutes import controller as minutes
+from meetmind.modules.organization import controller as orgs
+from meetmind.modules.guest import controller as guests
+from meetmind.modules.question import controller as questions
+from meetmind.modules.recording import controller as recordings
+from meetmind.modules.document import controller as documents
+from meetmind.modules.task import controller as tasks
+from meetmind.modules.chat import controller as chat
 from meetmind.app.settings import DEV_SECRET, Settings, load_config
 from meetmind.common.errors import DomainError, Invalid, NotFound, PermissionDenied
-from meetmind.modules.poll import poll_controller
+from meetmind.modules.poll import controller as poll_controller
 
 log = logging.getLogger("meetmind")
 

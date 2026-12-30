@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, Query
 
 from meetmind.app.container import Container
 from meetmind.app.deps import current_user, get_container
-from meetmind.modules.auth.auth_model import User
-from meetmind.modules.meeting.meeting_service import validate_lang
+from meetmind.modules.auth.model import User
+from meetmind.modules.meeting.service import validate_lang
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/transcript", tags=["transcript"])
 

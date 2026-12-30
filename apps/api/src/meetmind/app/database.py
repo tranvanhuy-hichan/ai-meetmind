@@ -9,17 +9,17 @@ from meetmind.common.database import Base
 
 # imported so that every table is known to Base before the schema is made
 from meetmind.modules.auth import user_repository  # noqa: F401
-from meetmind.modules.chat import chat_repository  # noqa: F401
-from meetmind.modules.document import document_repository  # noqa: F401
-from meetmind.modules.guest import guest_repository  # noqa: F401
+from meetmind.modules.chat import repository as chat_repository
+from meetmind.modules.document import repository as document_repository
+from meetmind.modules.guest import repository as guest_repository
 from meetmind.modules.live import transcript_repository  # noqa: F401
-from meetmind.modules.meeting import meeting_repository  # noqa: F401
-from meetmind.modules.minutes import minutes_repository  # noqa: F401
-from meetmind.modules.organization import organization_repository  # noqa: F401
-from meetmind.modules.poll import poll_repository  # noqa: F401
-from meetmind.modules.question import question_repository  # noqa: F401
-from meetmind.modules.recording import recording_repository  # noqa: F401
-from meetmind.modules.task import task_repository  # noqa: F401
+from meetmind.modules.meeting import repository as meeting_repository
+from meetmind.modules.minutes import repository as minutes_repository
+from meetmind.modules.organization import repository as organization_repository
+from meetmind.modules.poll import repository as poll_repository
+from meetmind.modules.question import repository as question_repository
+from meetmind.modules.recording import repository as recording_repository
+from meetmind.modules.task import repository as task_repository
 
 _SCHEMA_LOCK = 7_304_991  # any number that nothing else in this database uses
 

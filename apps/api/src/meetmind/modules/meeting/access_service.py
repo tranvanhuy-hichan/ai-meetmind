@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
-from meetmind.modules.meeting.meeting_model import Meeting, MeetingStatus, Participant, Role
-from meetmind.modules.meeting.meeting_ports import MeetingRepository
+from meetmind.modules.meeting.model import Meeting, MeetingStatus, Participant, Role
+from meetmind.modules.meeting.ports import MeetingRepository
 
 
 @dataclass

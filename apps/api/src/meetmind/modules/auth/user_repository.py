@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
 from meetmind.common.database import Base, new_id as _id, save, to_model as _to, update_where
-from meetmind.modules.auth.auth_model import LoginCode, User
+from meetmind.modules.auth.model import LoginCode, User
 
 
 class UserRow(Base):

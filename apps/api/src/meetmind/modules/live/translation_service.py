@@ -6,7 +6,7 @@ from collections import deque
 
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.live.live_ports import TranscriptRepository, Translator
+from meetmind.modules.live.ports import TranscriptRepository, Translator
 from meetmind.modules.live.transcript_model import Segment
 
 log = logging.getLogger(__name__)

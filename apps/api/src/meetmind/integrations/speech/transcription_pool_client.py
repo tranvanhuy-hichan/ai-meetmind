@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 import httpx
 
-from meetmind.modules.live.live_ports import WorkerRegistry
+from meetmind.modules.live.ports import WorkerRegistry
 from meetmind.modules.live.worker_model import Worker, WorkerKind
 
 log = logging.getLogger(__name__)

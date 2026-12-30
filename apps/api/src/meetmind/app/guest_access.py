@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from meetmind.app.container import Container
-from meetmind.modules.meeting.meeting_model import MeetingStatus
+from meetmind.modules.meeting.model import MeetingStatus
 
 # readable after the meeting too, so the page can say that it is over
 _ALWAYS = (("GET", "/api/me"), ("GET", "/api/meetings/{meeting}"))

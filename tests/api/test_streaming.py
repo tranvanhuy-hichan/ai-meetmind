@@ -8,7 +8,7 @@ import pytest
 
 from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
 from meetmind.integrations.bus.memory_bus_client import MemoryBus
-from meetmind.modules.meeting.meeting_model import Meeting, MeetingStatus
+from meetmind.modules.meeting.model import Meeting, MeetingStatus
 from meetmind.modules.live.transcript_model import Segment, Translation
 from meetmind.modules.meeting.recovery_service import RecoveryService
 from meetmind.integrations.state.memory_state_client import MemoryMeetingLeases

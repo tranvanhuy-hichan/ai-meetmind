@@ -5,8 +5,8 @@ import io
 from docx import Document
 from docx.shared import Pt
 
-from meetmind.modules.meeting.meeting_model import Meeting, Participant
-from meetmind.modules.minutes.minutes_model import Minutes
+from meetmind.modules.meeting.model import Meeting, Participant
+from meetmind.modules.minutes.model import Minutes
 
 
 class DocxExporter:
