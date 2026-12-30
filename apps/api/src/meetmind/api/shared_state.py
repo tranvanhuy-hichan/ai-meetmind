@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from redis.asyncio import Redis
 
 from meetmind.api.settings import Settings
-from meetmind.application.ports import EventBus, HandStore, MeetingLeases, PresenceStore, PresenterStore, WorkerRegistry
+from meetmind.common.ports import EventBus
+from meetmind.application.ports import HandStore, MeetingLeases, PresenceStore, PresenterStore, WorkerRegistry
 from meetmind.infrastructure.bus.memory import MemoryBus
 from meetmind.infrastructure.bus.redis import RedisBus
 from meetmind.infrastructure.state.memory import (

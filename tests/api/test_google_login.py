@@ -7,7 +7,7 @@ from starlette.testclient import TestClient
 from meetmind.infrastructure.auth.google import GoogleIdentityVerifier
 from meetmind.api.main import create_app
 from meetmind.api.settings import Settings, load_config
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from tests.conftest import Session
 
 pytestmark = pytest.mark.timeout(30)

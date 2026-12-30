@@ -8,35 +8,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import (
-    GuestRequest,
-    ChatMessage,
-    Connection,
-    Document,
-    EmailMessage,
-    Invitation,
-    LoginCode,
-    Meeting,
-    MeetingEvent,
-    MeetingPage,
-    MeetingQuery,
-    Minutes,
-    MinutesRecord,
-    OrgMember,
-    Organization,
-    Page,
-    Participant,
-    PresenterState,
-    RaisedHand,
-    ProcessedDocument,
-    Recording,
-    Segment,
-    Task,
-    TextMatch,
-    Translation,
-    User,
-    VerifiedIdentity,
-)
+from meetmind.common.models import Page
+from meetmind.domain.models import ChatMessage, Connection, Document, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, ProcessedDocument, RaisedHand, Recording, Segment, Task, TextMatch, Translation, User, VerifiedIdentity
 from meetmind.domain.workers import Worker, WorkerKind
 
 
@@ -100,12 +73,6 @@ class Translator(Protocol):
         context: list[Segment] | None = None,
         glossary: dict[str, str] | None = None,
     ) -> list[Translation]: ...
-
-
-class LLM(Protocol):
-    async def complete_json(self, prompt_id: str, variables: dict[str, Any], schema: dict) -> dict: ...
-
-    async def complete_text(self, prompt_id: str, variables: dict[str, Any]) -> str: ...
 
 
 class Embedder(Protocol):
@@ -172,20 +139,6 @@ class VideoRooms(Protocol):
         ...
 
 
-class EmailSender(Protocol):
-    async def send(self, message: EmailMessage) -> None: ...
-
-
-class ObjectStore(Protocol):
-    async def ensure_ready(self) -> None: ...
-
-    async def put(self, key: str, data: bytes) -> None: ...
-
-    async def get(self, key: str) -> bytes: ...
-
-    async def delete(self, key: str) -> None: ...
-
-
 class DocumentProcessor(Protocol):
     """Turns an uploaded file into a PDF and counts its pages."""
 
@@ -198,18 +151,6 @@ class ChatStore(Protocol):
     async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
         """The newest messages, oldest first."""
         ...
-
-
-class Subscription(Protocol):
-    async def get(self) -> dict: ...
-
-    def close(self) -> None: ...
-
-
-class EventBus(Protocol):
-    async def publish(self, topic: str, payload: dict) -> None: ...
-
-    def subscribe(self, topic: str) -> Subscription: ...
 
 
 # State shared by every API process. Each port has an in-process adapter and a Redis one.

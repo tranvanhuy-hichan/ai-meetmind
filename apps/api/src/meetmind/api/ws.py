@@ -16,11 +16,11 @@ from fastapi.encoders import jsonable_encoder
 from meetmind.api.container import Container
 from meetmind.api.guest_access import is_meeting_open
 from meetmind.api.security import decode_access
-from meetmind.domain.errors import DomainError, PermissionDenied
+from meetmind.common.errors import DomainError, PermissionDenied
 from meetmind.domain.models import Connection
 from meetmind.application.services.access import Actor
 from meetmind.application.services.meetings import validate_lang
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.topics import meeting_topic
 
 log = logging.getLogger(__name__)
 router = APIRouter()

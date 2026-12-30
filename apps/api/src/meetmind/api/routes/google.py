@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
-from meetmind.domain.errors import DomainError, Invalid
+from meetmind.common.errors import DomainError, Invalid
 from meetmind.domain.models import User
 from meetmind.domain.platforms import LABEL, MEET, ZOOM
 from meetmind.application.services.meet_rooms import MeetRoomService

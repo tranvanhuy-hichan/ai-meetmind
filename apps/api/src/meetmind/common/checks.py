@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TypeVar
 
-from meetmind.domain.errors import Invalid, NotFound
+from meetmind.common.errors import Invalid, NotFound
 
 T = TypeVar("T")
 

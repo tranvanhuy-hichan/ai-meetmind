@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.application.ports import Repository
 

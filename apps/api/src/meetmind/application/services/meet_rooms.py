@@ -7,7 +7,7 @@ import json
 import time
 from datetime import datetime, timezone
 
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.application.ports import MeetRooms, Repository
 from meetmind.application.services.access import AccessService
 

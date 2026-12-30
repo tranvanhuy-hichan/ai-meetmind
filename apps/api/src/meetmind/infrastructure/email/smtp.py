@@ -6,7 +6,7 @@ import ssl
 from email.message import EmailMessage as MimeMessage
 from email.utils import formataddr
 
-from meetmind.domain.models import EmailMessage
+from meetmind.common.models import EmailMessage
 
 
 class SmtpEmailSender:

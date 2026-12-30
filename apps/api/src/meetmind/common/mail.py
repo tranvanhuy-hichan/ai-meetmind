@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from meetmind.domain.dates import format_local
-from meetmind.domain.models import EmailMessage
+from meetmind.common.dates import format_local
+from meetmind.common.models import EmailMessage
 
 
 def login_code_mail(email: str, code: str, ttl_minutes: int) -> EmailMessage:

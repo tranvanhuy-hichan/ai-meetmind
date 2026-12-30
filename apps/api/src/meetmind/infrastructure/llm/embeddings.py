@@ -4,7 +4,7 @@ import zlib
 
 import httpx
 
-from meetmind.domain.text import fold
+from meetmind.common.text import fold
 
 _DEMO_SIZE = 64
 

@@ -4,11 +4,12 @@ import uuid
 from dataclasses import asdict
 from pathlib import PurePath
 
-from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.models import Document
-from meetmind.application.ports import DocumentProcessor, EventBus, ObjectStore, Repository
+from meetmind.application.ports import DocumentProcessor, Repository
+from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.application.services.access import AccessService
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.topics import meeting_topic
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".odt", ".odp"}
 

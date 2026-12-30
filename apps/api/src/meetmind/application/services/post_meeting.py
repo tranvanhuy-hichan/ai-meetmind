@@ -4,9 +4,10 @@ import logging
 from dataclasses import replace
 
 from meetmind.domain.models import MeetingStatus
-from meetmind.application.ports import ASR, EventBus, MeetingBot, Repository
+from meetmind.application.ports import ASR, MeetingBot, Repository
+from meetmind.common.ports import EventBus
 from meetmind.application.services.minutes import MinutesService
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.topics import meeting_topic
 
 log = logging.getLogger(__name__)
 

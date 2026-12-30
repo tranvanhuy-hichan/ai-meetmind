@@ -4,8 +4,10 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 
-from meetmind.domain.models import EmailMessage, Invitation, User
-from meetmind.application.ports import EmailSender, Repository
+from meetmind.common.models import EmailMessage
+from meetmind.domain.models import Invitation, User
+from meetmind.common.ports import EmailSender
+from meetmind.application.ports import Repository
 
 log = logging.getLogger(__name__)
 

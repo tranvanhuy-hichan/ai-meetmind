@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from meetmind.domain.languages import language_name
+from meetmind.common.languages import language_name
 from meetmind.domain.models import Segment, Translation
-from meetmind.application.ports import LLM
+from meetmind.common.ports import LLM
 
 
 class LLMTranslator:

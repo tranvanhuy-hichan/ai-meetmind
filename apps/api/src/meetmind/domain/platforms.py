@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 
 MEET = "meet"
 ZOOM = "zoom"

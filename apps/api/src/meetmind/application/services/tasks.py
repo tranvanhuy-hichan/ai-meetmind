@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from meetmind.application.ports import TaskStore
 from meetmind.application.services.access import AccessService
-from meetmind.domain.errors import NotFound, PermissionDenied
-from meetmind.domain.models import Page, Role, Task
+from meetmind.common.errors import NotFound, PermissionDenied
+from meetmind.common.models import Page
+from meetmind.domain.models import Role, Task
 
 
 def can_update(task: Task, user_id: str, role: str) -> bool:

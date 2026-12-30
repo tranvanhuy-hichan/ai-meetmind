@@ -8,12 +8,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from meetmind.domain.errors import Invalid
-from meetmind.domain.languages import guess_lang
+from meetmind.common.errors import Invalid
+from meetmind.common.languages import guess_lang
 from meetmind.domain.models import MeetingEvent, MeetingStatus, Segment
-from meetmind.application.ports import EventBus, MeetingBot, MeetingLeases, Repository
+from meetmind.common.ports import EventBus
+from meetmind.application.ports import MeetingBot, MeetingLeases, Repository
 from meetmind.application.services.presence import PresenceRegistry
-from meetmind.application.services.topics import PIPELINE_COMMANDS, meeting_topic
+from meetmind.common.topics import PIPELINE_COMMANDS, meeting_topic
 from meetmind.application.services.translation import TranslationService
 
 log = logging.getLogger(__name__)

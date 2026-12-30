@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from meetmind.domain.text import fold
+from meetmind.common.text import fold
 
 LOCAL_TIME = timezone(timedelta(hours=7))  # Vietnam has no summer time
 

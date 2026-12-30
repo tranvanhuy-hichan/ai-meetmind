@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from meetmind.infrastructure.meet.zoom import ZoomMeetRooms
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 
 pytestmark = pytest.mark.timeout(30)
 

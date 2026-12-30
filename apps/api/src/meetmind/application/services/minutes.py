@@ -7,11 +7,12 @@ from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from typing import Any
 
-from meetmind.domain.errors import Invalid
-from meetmind.domain.dates import local_date, parse_due_date
+from meetmind.common.errors import Invalid
+from meetmind.common.dates import local_date, parse_due_date
 from meetmind.domain.models import ActionItem, Decision, Minutes, MinutesRecord, Participant, Segment, Task
-from meetmind.domain.text import fold
-from meetmind.application.ports import LLM, Repository, TaskStore
+from meetmind.common.text import fold
+from meetmind.common.ports import LLM
+from meetmind.application.ports import Repository, TaskStore
 
 log = logging.getLogger(__name__)
 

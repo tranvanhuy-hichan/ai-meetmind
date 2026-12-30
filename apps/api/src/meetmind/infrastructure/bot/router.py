@@ -5,7 +5,7 @@ from typing import AsyncIterator, Awaitable, Callable
 from meetmind.domain.models import MeetingEvent, Segment
 from meetmind.domain.platforms import MEET, detect_platform
 from meetmind.application.ports import MeetingBot, RecordingBot
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 
 
 class PlatformBotRouter:

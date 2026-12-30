@@ -8,7 +8,7 @@ import pytest
 
 from meetmind.infrastructure.bot.attendee import AttendeeBot
 from meetmind.infrastructure.llm.openai_compat import LLMError, OpenAICompatLLM
-from meetmind.domain.languages import guess_lang
+from meetmind.common.languages import guess_lang
 from meetmind.infrastructure.llm.prompts import PromptLibrary
 from meetmind.application.services.minutes import minutes_from_dict
 

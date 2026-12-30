@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from meetmind.application.services.timestamps import utc_iso
+from meetmind.common.timestamps import utc_iso
 from meetmind.modules.poll.poll_model import Poll
 
 

@@ -4,12 +4,14 @@ import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 
-from meetmind.application.ports import EmailSender, Repository, TaskStore
-from meetmind.application.services.mail import meeting_reminder_mail, task_reminder_mail
+from meetmind.common.ports import EmailSender
+from meetmind.application.ports import Repository, TaskStore
+from meetmind.common.mail import meeting_reminder_mail, task_reminder_mail
 from meetmind.application.services.orgs import login_link
 from meetmind.domain.guests import is_guest
-from meetmind.domain.dates import LOCAL_TIME
-from meetmind.domain.models import EmailMessage, Meeting, Task
+from meetmind.common.dates import LOCAL_TIME
+from meetmind.common.models import EmailMessage
+from meetmind.domain.models import Meeting, Task
 
 log = logging.getLogger(__name__)
 

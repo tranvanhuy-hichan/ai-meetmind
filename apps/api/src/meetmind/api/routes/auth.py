@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.api.security import create_token
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.domain.guests import is_guest
 from meetmind.domain.models import User
 

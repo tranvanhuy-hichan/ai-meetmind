@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from meetmind.application.ports import ASR, LLM, Embedder, EmailSender, MeetingBot, ObjectStore, Translator, WorkerRegistry
+from meetmind.application.ports import ASR, Embedder, MeetingBot, Translator, WorkerRegistry
+from meetmind.common.ports import LLM, EmailSender, ObjectStore
 from meetmind.domain.platforms import LIVEKIT, MEET, ZOOM
 from meetmind.infrastructure.asr.faster_whisper import FasterWhisperASR
 from meetmind.infrastructure.bot.attendee import AttendeeBot

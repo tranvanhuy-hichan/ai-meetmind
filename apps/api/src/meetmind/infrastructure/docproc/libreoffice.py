@@ -9,7 +9,7 @@ from pathlib import Path, PurePath
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.domain.models import ProcessedDocument
 
 

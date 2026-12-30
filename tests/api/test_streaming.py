@@ -11,7 +11,7 @@ from meetmind.infrastructure.bus.memory import MemoryBus
 from meetmind.domain.models import Meeting, MeetingStatus, Segment, Translation
 from meetmind.application.services.recovery import RecoveryService
 from meetmind.infrastructure.state.memory import MemoryMeetingLeases
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.topics import meeting_topic
 from meetmind.application.services.translation import TranslationService
 
 pytestmark = pytest.mark.timeout(20)

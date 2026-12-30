@@ -4,20 +4,21 @@ import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from meetmind.domain.dates import as_utc
-from meetmind.domain.errors import Invalid, NotFound, PermissionDenied
-from meetmind.domain.languages import LANGUAGES
+from meetmind.common.dates import as_utc
+from meetmind.common.errors import Invalid, NotFound, PermissionDenied
+from meetmind.common.languages import LANGUAGES
 from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
 from meetmind.domain.guests import is_guest
 from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
-from meetmind.application.ports import EventBus, Repository
+from meetmind.common.ports import EventBus
+from meetmind.application.ports import Repository
 from meetmind.application.services.access import AccessService
 from meetmind.application.services.auth import normalize_email
 from meetmind.application.services.invitations import InvitationService, InviteResult
 from meetmind.application.services.live_pipeline import LivePipeline
-from meetmind.application.services.mail import meeting_invite_mail
+from meetmind.common.mail import meeting_invite_mail
 from meetmind.application.services.orgs import MAX_INVITES_AT_ONCE, login_link
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.topics import meeting_topic
 
 MAX_TITLE_LENGTH = 200  # the column holds 255
 

@@ -4,12 +4,13 @@ from __future__ import annotations
 import logging
 import math
 
-from meetmind.application.ports import LLM, Embedder, Repository, VectorStore
+from meetmind.common.ports import LLM
+from meetmind.application.ports import Embedder, Repository, VectorStore
 from meetmind.application.services.access import AccessService
 from meetmind.application.services.minutes import format_transcript, label_segments, minutes_lines
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.domain.models import Answer, Segment
-from meetmind.domain.text import fold
+from meetmind.common.text import fold
 
 log = logging.getLogger(__name__)
 

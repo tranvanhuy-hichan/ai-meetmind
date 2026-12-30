@@ -7,9 +7,9 @@ import pytest
 
 from meetmind.api.log_filter import HideTokens
 from meetmind.application.services.minutes import find_owner, identify_items
-from meetmind.domain.dates import parse_due_date
+from meetmind.common.dates import parse_due_date
 from meetmind.domain.models import ActionItem, Participant, Task
-from meetmind.domain.text import fold
+from meetmind.common.text import fold
 
 TUESDAY = date(2026, 12, 29)
 

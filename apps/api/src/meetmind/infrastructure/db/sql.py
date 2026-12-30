@@ -13,9 +13,9 @@ from meetmind.common.database import Base
 from meetmind.common.database import new_id as _id
 from meetmind.common.database import to_model as _to
 from meetmind.common.database import utc_now as _now
-from meetmind.domain import models as m
+from meetmind.domain.models import Document, Invitation, LoginCode, Meeting, MeetingStatus, Minutes, MinutesRecord, OrgMember, Organization, Participant, Segment, Translation, User
 from meetmind.application.services.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
-from meetmind.domain.text import fold
+from meetmind.common.text import fold
 
 
 class UserRow(Base):
@@ -219,23 +219,23 @@ class SqlRepository:
             await s.commit()
 
     # users
-    async def create_user(self, email: str, name: str) -> m.User:
+    async def create_user(self, email: str, name: str) -> User:
         row = await self._add(UserRow(email=email.lower(), name=name))
-        return _to(m.User, row)
+        return _to(User, row)
 
     async def update_user(self, user_id: str, **fields_: Any) -> None:
         await self._update(UserRow, [UserRow.id == user_id], fields_)
 
     # sign-in codes (one per email: asking again replaces the previous one)
-    async def save_login_code(self, code: m.LoginCode) -> None:
+    async def save_login_code(self, code: LoginCode) -> None:
         async with self._session() as s:
-            await s.merge(LoginCodeRow(**{f.name: getattr(code, f.name) for f in fields(m.LoginCode)}))
+            await s.merge(LoginCodeRow(**{f.name: getattr(code, f.name) for f in fields(LoginCode)}))
             await s.commit()
 
-    async def get_login_code(self, email: str) -> m.LoginCode | None:
+    async def get_login_code(self, email: str) -> LoginCode | None:
         async with self._session() as s:
             row = await s.get(LoginCodeRow, email)
-        return _to(m.LoginCode, row) if row else None
+        return _to(LoginCode, row) if row else None
 
     async def bump_login_attempts(self, email: str) -> None:
         async with self._session() as s:
@@ -248,24 +248,24 @@ class SqlRepository:
             await s.commit()
 
     # organizations
-    async def create_org(self, name: str, owner_id: str) -> m.Organization:
+    async def create_org(self, name: str, owner_id: str) -> Organization:
         row = OrgRow(name=name)
         async with self._session() as s:
             s.add(row)
             await s.flush()
             s.add(OrgMemberRow(org_id=row.id, user_id=owner_id, role="owner"))
             await s.commit()
-        return _to(m.Organization, row)
+        return _to(Organization, row)
 
-    async def get_org(self, org_id: str) -> m.Organization | None:
+    async def get_org(self, org_id: str) -> Organization | None:
         async with self._session() as s:
             row = await s.get(OrgRow, org_id)
-        return _to(m.Organization, row) if row else None
+        return _to(Organization, row) if row else None
 
     async def update_org(self, org_id: str, **fields_: Any) -> None:
         await self._update(OrgRow, [OrgRow.id == org_id], fields_)
 
-    async def list_orgs_for_user(self, user_id: str) -> list[tuple[m.Organization, str]]:
+    async def list_orgs_for_user(self, user_id: str) -> list[tuple[Organization, str]]:
         stmt = (
             select(OrgRow, OrgMemberRow.role)
             .join(OrgMemberRow, OrgMemberRow.org_id == OrgRow.id)
@@ -274,12 +274,12 @@ class SqlRepository:
         )
         async with self._session() as s:
             rows = (await s.execute(stmt)).all()
-        return [(_to(m.Organization, o), role) for o, role in rows]
+        return [(_to(Organization, o), role) for o, role in rows]
 
     async def add_org_member(self, org_id: str, user_id: str, role: str) -> None:
         await self._add(OrgMemberRow(org_id=org_id, user_id=user_id, role=role))
 
-    async def get_org_member(self, org_id: str, user_id: str) -> m.OrgMember | None:
+    async def get_org_member(self, org_id: str, user_id: str) -> OrgMember | None:
         stmt = (
             select(OrgMemberRow, UserRow)
             .join(UserRow, UserRow.id == OrgMemberRow.user_id)
@@ -287,13 +287,13 @@ class SqlRepository:
         )
         async with self._session() as s:
             result = (await s.execute(stmt)).first()
-        return _to(m.OrgMember, result[0], name=result[1].name, email=result[1].email) if result else None
+        return _to(OrgMember, result[0], name=result[1].name, email=result[1].email) if result else None
 
-    async def list_org_members(self, org_id: str) -> list[m.OrgMember]:
+    async def list_org_members(self, org_id: str) -> list[OrgMember]:
         stmt = select(OrgMemberRow, UserRow).join(UserRow, UserRow.id == OrgMemberRow.user_id).where(OrgMemberRow.org_id == org_id)
         async with self._session() as s:
             rows = (await s.execute(stmt)).all()
-        return [_to(m.OrgMember, mem, name=u.name, email=u.email) for mem, u in rows]
+        return [_to(OrgMember, mem, name=u.name, email=u.email) for mem, u in rows]
 
     async def update_org_member(self, org_id: str, user_id: str, role: str) -> None:
         await self._update(OrgMemberRow, [OrgMemberRow.org_id == org_id, OrgMemberRow.user_id == user_id], {"role": role})
@@ -304,27 +304,27 @@ class SqlRepository:
             await s.commit()
 
     # invitations (only the ones still waiting are listed or found)
-    async def add_invitation(self, inv: m.Invitation) -> m.Invitation:
-        values = {f.name: getattr(inv, f.name) for f in fields(m.Invitation) if f.name not in ("created_at", "accepted_at")}
+    async def add_invitation(self, inv: Invitation) -> Invitation:
+        values = {f.name: getattr(inv, f.name) for f in fields(Invitation) if f.name not in ("created_at", "accepted_at")}
         row = await self._add(InvitationRow(**values))
-        return _to(m.Invitation, row)
+        return _to(Invitation, row)
 
-    async def get_invitation(self, inv_id: str) -> m.Invitation | None:
+    async def get_invitation(self, inv_id: str) -> Invitation | None:
         async with self._session() as s:
             row = await s.get(InvitationRow, inv_id)
-        return _to(m.Invitation, row) if row else None
+        return _to(Invitation, row) if row else None
 
-    async def list_invitations(self, org_id: str) -> list[m.Invitation]:
+    async def list_invitations(self, org_id: str) -> list[Invitation]:
         stmt = select(InvitationRow).where(InvitationRow.org_id == org_id, InvitationRow.accepted_at.is_(None)).order_by(InvitationRow.created_at)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(m.Invitation, r) for r in rows]
+        return [_to(Invitation, r) for r in rows]
 
-    async def find_invitations(self, email: str) -> list[m.Invitation]:
+    async def find_invitations(self, email: str) -> list[Invitation]:
         stmt = select(InvitationRow).where(InvitationRow.email == email.lower(), InvitationRow.accepted_at.is_(None))
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(m.Invitation, r) for r in rows]
+        return [_to(Invitation, r) for r in rows]
 
     async def mark_invitation_accepted(self, inv_id: str) -> None:
         await self._update(InvitationRow, [InvitationRow.id == inv_id], {"accepted_at": _now()})
@@ -334,15 +334,15 @@ class SqlRepository:
             await s.execute(delete(InvitationRow).where(InvitationRow.id == inv_id))
             await s.commit()
 
-    async def get_user(self, user_id: str) -> m.User | None:
+    async def get_user(self, user_id: str) -> User | None:
         async with self._session() as s:
             row = await s.get(UserRow, user_id)
-        return _to(m.User, row) if row else None
+        return _to(User, row) if row else None
 
-    async def get_user_by_email(self, email: str) -> m.User | None:
+    async def get_user_by_email(self, email: str) -> User | None:
         async with self._session() as s:
             row = (await s.execute(select(UserRow).where(UserRow.email == email.lower()))).scalar_one_or_none()
-        return _to(m.User, row) if row else None
+        return _to(User, row) if row else None
 
     # meetings
     async def create_meeting(
@@ -357,7 +357,7 @@ class SqlRepository:
         audio_only: bool = False,
         push_to_talk: bool = False,
         same_room: bool = False,
-    ) -> m.Meeting:
+    ) -> Meeting:
         row = await self._add(
             MeetingRow(
                 org_id=org_id,
@@ -374,27 +374,27 @@ class SqlRepository:
                 invite_code=secrets.token_hex(4).upper(),
             )
         )
-        return _to(m.Meeting, row)
+        return _to(Meeting, row)
 
-    async def get_meeting(self, meeting_id: str) -> m.Meeting | None:
+    async def get_meeting(self, meeting_id: str) -> Meeting | None:
         async with self._session() as s:
             row = await s.get(MeetingRow, meeting_id)
-        return _to(m.Meeting, row) if row else None
+        return _to(Meeting, row) if row else None
 
-    async def get_meeting_by_code(self, code: str) -> m.Meeting | None:
+    async def get_meeting_by_code(self, code: str) -> Meeting | None:
         async with self._session() as s:
             row = (
                 await s.execute(select(MeetingRow).where(MeetingRow.invite_code == code.upper()))
             ).scalar_one_or_none()
-        return _to(m.Meeting, row) if row else None
+        return _to(Meeting, row) if row else None
 
-    async def list_meetings_by_status(self, statuses: list[str]) -> list[m.Meeting]:
+    async def list_meetings_by_status(self, statuses: list[str]) -> list[Meeting]:
         async with self._session() as s:
             rows = (await s.execute(select(MeetingRow).where(MeetingRow.status.in_(statuses)))).scalars().all()
-        return [_to(m.Meeting, r) for r in rows]
+        return [_to(Meeting, r) for r in rows]
 
-    async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[m.Meeting]:
-        is_waiting = [MeetingRow.status == m.MeetingStatus.CREATED.value, MeetingRow.reminded_at.is_(None)]
+    async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
+        is_waiting = [MeetingRow.status == MeetingStatus.CREATED.value, MeetingRow.reminded_at.is_(None)]
         planned = select(MeetingRow).where(*is_waiting, MeetingRow.scheduled_at >= start, MeetingRow.scheduled_at <= end)
         claimed = []
         async with self._session() as s:
@@ -402,7 +402,7 @@ class SqlRepository:
                 # the condition is checked again by the update, so only one process wins each meeting
                 won = await s.execute(update(MeetingRow).where(MeetingRow.id == row.id, *is_waiting).values(reminded_at=_now()))
                 if won.rowcount == 1:
-                    claimed.append(_to(m.Meeting, row))
+                    claimed.append(_to(Meeting, row))
             await s.commit()
         return claimed
 
@@ -410,11 +410,11 @@ class SqlRepository:
         await self._update(MeetingRow, [MeetingRow.id == meeting_id], fields_)
 
     # participants
-    async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> m.Participant:
+    async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> Participant:
         await self._add(ParticipantRow(meeting_id=meeting_id, user_id=user_id, role=role, display_lang=display_lang))
         return await self.get_participant(meeting_id, user_id)  # type: ignore[return-value]
 
-    async def get_participant(self, meeting_id: str, user_id: str) -> m.Participant | None:
+    async def get_participant(self, meeting_id: str, user_id: str) -> Participant | None:
         stmt = (
             select(ParticipantRow, UserRow)
             .join(UserRow, UserRow.id == ParticipantRow.user_id)
@@ -422,9 +422,9 @@ class SqlRepository:
         )
         async with self._session() as s:
             result = (await s.execute(stmt)).first()
-        return _to(m.Participant, result[0], name=result[1].name, email=result[1].email) if result else None
+        return _to(Participant, result[0], name=result[1].name, email=result[1].email) if result else None
 
-    async def list_participants(self, meeting_id: str) -> list[m.Participant]:
+    async def list_participants(self, meeting_id: str) -> list[Participant]:
         stmt = (
             select(ParticipantRow, UserRow)
             .join(UserRow, UserRow.id == ParticipantRow.user_id)
@@ -432,7 +432,7 @@ class SqlRepository:
         )
         async with self._session() as s:
             rows = (await s.execute(stmt)).all()
-        parts = [_to(m.Participant, p, name=u.name, email=u.email) for p, u in rows]
+        parts = [_to(Participant, p, name=u.name, email=u.email) for p, u in rows]
         order = {"host": 0, "cohost": 1, "member": 2}
         return sorted(parts, key=lambda p: (order.get(p.role, 3), p.name.lower()))
 
@@ -444,21 +444,21 @@ class SqlRepository:
         )
 
     # documents
-    async def add_document(self, doc: m.Document) -> m.Document:
-        values = {f.name: getattr(doc, f.name) for f in fields(m.Document) if f.name != "created_at"}
+    async def add_document(self, doc: Document) -> Document:
+        values = {f.name: getattr(doc, f.name) for f in fields(Document) if f.name != "created_at"}
         row = await self._add(DocumentRow(**values))
-        return _to(m.Document, row)
+        return _to(Document, row)
 
-    async def get_document(self, doc_id: str) -> m.Document | None:
+    async def get_document(self, doc_id: str) -> Document | None:
         async with self._session() as s:
             row = await s.get(DocumentRow, doc_id)
-        return _to(m.Document, row) if row else None
+        return _to(Document, row) if row else None
 
-    async def list_documents(self, meeting_id: str) -> list[m.Document]:
+    async def list_documents(self, meeting_id: str) -> list[Document]:
         stmt = select(DocumentRow).where(DocumentRow.meeting_id == meeting_id).order_by(DocumentRow.order_idx)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(m.Document, r) for r in rows]
+        return [_to(Document, r) for r in rows]
 
     async def update_document(self, doc_id: str, **fields_: Any) -> None:
         await self._update(DocumentRow, [DocumentRow.id == doc_id], fields_)
@@ -469,24 +469,24 @@ class SqlRepository:
             await s.commit()
 
     # transcript
-    async def add_segment(self, seg: m.Segment) -> None:
-        values = {f.name: getattr(seg, f.name) for f in fields(m.Segment) if f.name != "is_final"}
+    async def add_segment(self, seg: Segment) -> None:
+        values = {f.name: getattr(seg, f.name) for f in fields(Segment) if f.name != "is_final"}
         async with self._session() as s:
             await s.merge(SegmentRow(**values, search_text=fold(seg.text)))
             await s.commit()
 
-    async def list_segments(self, meeting_id: str) -> list[m.Segment]:
+    async def list_segments(self, meeting_id: str) -> list[Segment]:
         stmt = select(SegmentRow).where(SegmentRow.meeting_id == meeting_id).order_by(SegmentRow.start_ms)
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return [_to(m.Segment, r) for r in rows]
+        return [_to(Segment, r) for r in rows]
 
-    async def save_translation(self, tr: m.Translation) -> None:
+    async def save_translation(self, tr: Translation) -> None:
         async with self._session() as s:
             await s.merge(TranslationRow(segment_id=tr.segment_id, target_lang=tr.target_lang, text=tr.text, model=tr.model))
             await s.commit()
 
-    async def list_translations(self, meeting_id: str, lang: str) -> dict[str, m.Translation]:
+    async def list_translations(self, meeting_id: str, lang: str) -> dict[str, Translation]:
         stmt = (
             select(TranslationRow)
             .join(SegmentRow, SegmentRow.id == TranslationRow.segment_id)
@@ -494,17 +494,17 @@ class SqlRepository:
         )
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
-        return {r.segment_id: _to(m.Translation, r) for r in rows}
+        return {r.segment_id: _to(Translation, r) for r in rows}
 
     # minutes
-    async def get_minutes(self, meeting_id: str) -> m.MinutesRecord | None:
+    async def get_minutes(self, meeting_id: str) -> MinutesRecord | None:
         async with self._session() as s:
             row = await s.get(MinutesRow, meeting_id)
         if row is None:
             return None
-        return m.MinutesRecord(meeting_id, minutes_from_dict(row.data), row.status, row.updated_at)
+        return MinutesRecord(meeting_id, minutes_from_dict(row.data), row.status, row.updated_at)
 
-    async def save_minutes(self, meeting_id: str, minutes: m.Minutes, status: str, updated_at: datetime | None = None) -> m.MinutesRecord:
+    async def save_minutes(self, meeting_id: str, minutes: Minutes, status: str, updated_at: datetime | None = None) -> MinutesRecord:
         now = updated_at or _now()
         async with self._session() as s:
             search_text = fold(" \n ".join(minutes_lines(minutes)))
@@ -512,9 +512,9 @@ class SqlRepository:
                 MinutesRow(meeting_id=meeting_id, data=minutes_to_dict(minutes), search_text=search_text, status=status, updated_at=now)
             )
             await s.commit()
-        return m.MinutesRecord(meeting_id, minutes, status, now)
+        return MinutesRecord(meeting_id, minutes, status, now)
 
-    async def list_untracked_minutes(self) -> list[m.MinutesRecord]:
+    async def list_untracked_minutes(self) -> list[MinutesRecord]:
         async with self._session() as s:
             rows = (await s.execute(select(MinutesRow).where(MinutesRow.search_text.is_(None)))).scalars().all()
-        return [m.MinutesRecord(r.meeting_id, minutes_from_dict(r.data), r.status, r.updated_at) for r in rows]
+        return [MinutesRecord(r.meeting_id, minutes_from_dict(r.data), r.status, r.updated_at) for r in rows]

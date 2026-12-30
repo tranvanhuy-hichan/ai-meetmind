@@ -8,10 +8,10 @@ from pydantic import BaseModel
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.api.routes.tasks import task_view
-from meetmind.domain.errors import Invalid, NotFound
+from meetmind.common.errors import Invalid, NotFound
 from meetmind.domain.models import MinutesRecord, User
 from meetmind.application.services.minutes import minutes_to_dict
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.topics import meeting_topic
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/minutes", tags=["minutes"])
 

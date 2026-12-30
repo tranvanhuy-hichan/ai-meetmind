@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Callable
 
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.domain.models import VerifiedIdentity
 
 

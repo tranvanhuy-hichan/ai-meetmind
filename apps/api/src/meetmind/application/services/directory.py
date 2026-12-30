@@ -7,7 +7,7 @@ from meetmind.domain.models import (
     ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch,
 )
 from meetmind.domain.platforms import LIVEKIT
-from meetmind.domain.text import fold
+from meetmind.common.text import fold
 
 MAX_ROOMS_TO_CHECK = 50
 OVERVIEW_SIZES = {MeetingFilter.LIVE: 12, MeetingFilter.UPCOMING: 4, MeetingFilter.RECENT: 4, MeetingFilter.READY: 4}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from meetmind.domain.models import EmailMessage
+from meetmind.common.models import EmailMessage
 
 log = logging.getLogger("meetmind.mail")
 

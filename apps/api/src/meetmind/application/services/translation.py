@@ -5,8 +5,9 @@ import logging
 from collections import deque
 
 from meetmind.domain.models import Segment
-from meetmind.application.ports import EventBus, Repository, Translator
-from meetmind.application.services.topics import meeting_topic
+from meetmind.common.ports import EventBus
+from meetmind.application.ports import Repository, Translator
+from meetmind.common.topics import meeting_topic
 
 log = logging.getLogger(__name__)
 

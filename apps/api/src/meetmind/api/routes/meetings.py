@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.infrastructure.meet.zoom import sdk_signature
-from meetmind.domain.errors import Invalid
-from meetmind.domain.languages import LANGUAGES
+from meetmind.common.errors import Invalid
+from meetmind.common.languages import LANGUAGES
 from meetmind.domain.guests import is_guest
 from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant, User
 from meetmind.domain.platforms import zoom_meeting_number

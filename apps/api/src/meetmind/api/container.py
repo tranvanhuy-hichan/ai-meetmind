@@ -27,7 +27,8 @@ from meetmind.api.adapters import build_asr, build_bot, build_embedder, build_ll
 from meetmind.api.adapters import transcription_key
 from meetmind.api.settings import Settings
 from meetmind.api.shared_state import SharedState, build_shared_state
-from meetmind.application.ports import EmailSender, EventBus, IdentityVerifier, MinutesExporter, ObjectStore
+from meetmind.common.ports import EmailSender, EventBus, ObjectStore
+from meetmind.application.ports import IdentityVerifier, MinutesExporter
 from meetmind.infrastructure.llm.prompts import PromptLibrary
 from meetmind.application.services.access import AccessService
 from meetmind.application.services.auth import AuthService

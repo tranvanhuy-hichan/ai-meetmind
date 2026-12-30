@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.domain.platforms import MeetingLink
 
 AUTH_URL = "https://zoom.us/oauth/authorize"

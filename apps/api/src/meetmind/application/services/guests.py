@@ -5,10 +5,11 @@ import hashlib
 import hmac
 import secrets
 
-from meetmind.application.ports import EventBus, GuestStore, Repository
+from meetmind.common.ports import EventBus
+from meetmind.application.ports import GuestStore, Repository
 from meetmind.application.services.access import AccessService
-from meetmind.application.services.topics import meeting_topic
-from meetmind.domain.errors import Invalid, NotFound
+from meetmind.common.topics import meeting_topic
+from meetmind.common.errors import Invalid, NotFound
 from meetmind.domain.guests import GUEST_DOMAIN
 from meetmind.domain.models import GuestRequest, GuestStatus, Meeting, Role
 from meetmind.domain.platforms import LIVEKIT

@@ -6,12 +6,13 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from meetmind.domain.errors import Invalid
+from meetmind.common.errors import Invalid
 from meetmind.domain.guests import is_guest
 from meetmind.domain.models import LoginCode, User, VerifiedIdentity
-from meetmind.application.ports import EmailSender, Repository
+from meetmind.common.ports import EmailSender
+from meetmind.application.ports import Repository
 from meetmind.application.services.invitations import InvitationService
-from meetmind.application.services.mail import login_code_mail
+from meetmind.common.mail import login_code_mail
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 

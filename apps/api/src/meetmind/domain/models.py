@@ -94,13 +94,6 @@ class LoginCode:
 
 
 @dataclass
-class EmailMessage:
-    to: str
-    subject: str
-    body: str
-
-
-@dataclass
 class Meeting:
     id: str
     org_id: str
@@ -369,9 +362,3 @@ class ListedMeeting:
 class MeetingPage:
     items: list[ListedMeeting]
     counts: dict[str, int]  # per MeetingFilter, for the same organization and search
-
-
-@dataclass
-class Page:
-    items: list
-    total: int
