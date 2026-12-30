@@ -19,11 +19,10 @@ def login_code_mail(email: str, code: str, ttl_minutes: int) -> EmailMessage:
 
 
 def org_invite_mail(email: str, org_name: str, inviter: str, link: str, already_member: bool) -> EmailMessage:
-    action = (
-        f"{inviter} đã thêm bạn vào tổ chức \"{org_name}\" trên MeetMind."
-        if already_member
-        else f"{inviter} mời bạn tham gia tổ chức \"{org_name}\" trên MeetMind."
-    )
+    if already_member:
+        action = f"{inviter} đã thêm bạn vào tổ chức \"{org_name}\" trên MeetMind."
+    else:
+        action = f"{inviter} mời bạn tham gia tổ chức \"{org_name}\" trên MeetMind."
     return EmailMessage(
         to=email,
         subject=f"Lời mời tham gia tổ chức {org_name}",
@@ -32,7 +31,9 @@ def org_invite_mail(email: str, org_name: str, inviter: str, link: str, already_
 
 
 def meeting_invite_mail(email: str, meeting_title: str, inviter: str, link: str, scheduled_at: datetime | None = None) -> EmailMessage:
-    planned = f"Thời gian: {format_local(scheduled_at)}\n\n" if scheduled_at else ""
+    planned = ""
+    if scheduled_at:
+        planned = f"Thời gian: {format_local(scheduled_at)}\n\n"
     return EmailMessage(
         to=email,
         subject=f"Lời mời họp: {meeting_title}",

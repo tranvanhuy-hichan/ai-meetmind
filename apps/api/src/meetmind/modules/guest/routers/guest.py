@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from meetmind.app.deps import AppContainer, CurrentUser
+from meetmind.app.security import create_token
+from meetmind.modules.guest.models.guest import GuestStatus
+from meetmind.modules.guest.schemas.guest import DecisionBody, KnockBody, SecretBody
+
+router = APIRouter(prefix="/api", tags=["guests"])
+
+_GUEST_TOKEN_HOURS = 12
+
+
+@router.get("/guest/{code}")
+async def guest_door(code: str, c: AppContainer) -> dict:
+    meeting = await c.guests.meeting_behind(code)
+    return {"title": meeting.title}
+
+
+@router.post("/guest/{code}/requests", status_code=201)
+async def knock(code: str, body: KnockBody, c: AppContainer) -> dict:
+    request_id, secret = await c.guests.knock(code, body.name)
+    return {"id": request_id, "secret": secret}
+
+
+@router.post("/guest/requests/{request_id}/status")
+async def guest_status(request_id: str, body: SecretBody, c: AppContainer) -> dict:
+    request = await c.guests.answer(request_id, body.secret)
+
+    token = None
+    meeting_id = None
+    if request.status == GuestStatus.APPROVED and request.user_id:
+        token = create_token(request.user_id, c.settings.jwt_secret, _GUEST_TOKEN_HOURS, guest_of=request.meeting_id)
+        meeting_id = request.meeting_id
+
+    return {"status": request.status, "token": token, "meeting_id": meeting_id}
+
+
+@router.get("/meetings/{meeting_id}/guests")
+async def guests(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
+    code, waiting_requests = await c.guests.overview(meeting_id, user.id)
+    waiting = [{"id": request.id, "name": request.name} for request in waiting_requests]
+    return {"code": code, "waiting": waiting}
+
+
+@router.post("/meetings/{meeting_id}/guests/link")
+async def open_link(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
+    code = await c.guests.open_link(meeting_id, user.id)
+    return {"code": code}
+
+
+@router.delete("/meetings/{meeting_id}/guests/link", status_code=204)
+async def close_link(meeting_id: str, user: CurrentUser, c: AppContainer) -> None:
+    await c.guests.close_link(meeting_id, user.id)
+
+
+@router.post("/meetings/{meeting_id}/guests/requests/{request_id}", status_code=204)
+async def decide(meeting_id: str, request_id: str, body: DecisionBody, user: CurrentUser, c: AppContainer) -> None:
+    await c.guests.decide(meeting_id, user.id, request_id, body.approve)

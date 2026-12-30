@@ -21,14 +21,6 @@ _WHILE_OPEN = (
 )
 
 
-def _matches(rules: tuple[tuple[str, str], ...], method: str, path: str, meeting_id: str) -> bool:
-    for allowed_method, template in rules:
-        pattern = template.replace("{meeting}", re.escape(meeting_id)).replace("{id}", "[A-Za-z0-9_-]+")
-        if method == allowed_method and re.fullmatch(pattern, path):
-            return True
-    return False
-
-
 async def is_open_to_guest(container: Container, meeting_id: str, method: str, path: str) -> bool:
     if _matches(_ALWAYS, method, path, meeting_id):
         return True
@@ -39,4 +31,17 @@ async def is_open_to_guest(container: Container, meeting_id: str, method: str, p
 
 async def is_meeting_open(container: Container, meeting_id: str) -> bool:
     meeting = await container.meeting_repository.get_meeting(meeting_id)
-    return meeting is not None and not MeetingStatus(meeting.status).is_over
+    if meeting is None:
+        return False
+    status = MeetingStatus(meeting.status)
+    return not status.is_over
+
+
+def _matches(rules: tuple[tuple[str, str], ...], method: str, path: str, meeting_id: str) -> bool:
+    escaped_meeting_id = re.escape(meeting_id)
+    for allowed_method, template in rules:
+        pattern = template.replace("{meeting}", escaped_meeting_id)
+        pattern = pattern.replace("{id}", "[A-Za-z0-9_-]+")
+        if method == allowed_method and re.fullmatch(pattern, path):
+            return True
+    return False

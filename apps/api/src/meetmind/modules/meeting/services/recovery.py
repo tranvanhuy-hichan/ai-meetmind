@@ -34,38 +34,22 @@ class RecoveryService:
         await self._release_orphaned_bots()
         while True:
             try:
-                if await self.close_abandoned_meetings():
+                closed_ids = await self.close_abandoned_meetings()
+                if closed_ids:
                     await self._release_orphaned_bots()
             except Exception:
                 log.exception("could not look for abandoned meetings")
             await asyncio.sleep(CHECK_EVERY_S)
 
     async def close_abandoned_meetings(self) -> list[str]:
-        closed = []
-        for meeting in await self._meeting_repository.list_meetings_by_status(_RUNNING):
-            if await self._close(meeting.id):
-                closed.append(meeting.id)
-        for meeting_id in closed:
+        closed_ids = await self._close_all_abandoned()
+        for meeting_id in closed_ids:
             log.info("closed meeting %s, its API process is gone", meeting_id)
             try:
                 await self._finalize(meeting_id)
             except Exception:
                 log.exception("could not finalize recovered meeting %s", meeting_id)
-        return closed
-
-    async def _close(self, meeting_id: str) -> bool:
-        if not await self._leases.acquire(meeting_id):
-            return False        # somebody is looking after it, or is closing it right now
-        try:
-            current = await self._meeting_repository.get_meeting(meeting_id)
-            if current is None or current.status not in _RUNNING:
-                return False    # it ended normally between the listing and the lease
-            await self._meeting_repository.update_meeting(
-                meeting_id, status=MeetingStatus.ENDED.value, ended_at=datetime.now(timezone.utc)
-            )
-            return True
-        finally:
-            await self._leases.release(meeting_id)
+        return closed_ids
 
     async def _release_orphaned_bots(self) -> None:
         if self._release_bots is None:
@@ -77,3 +61,26 @@ class RecoveryService:
             return
         if released:
             log.info("made %d orphaned bot(s) leave their meetings", released)
+
+    async def _close_all_abandoned(self) -> list[str]:
+        closed_ids = []
+        meetings = await self._meeting_repository.list_meetings_by_status(_RUNNING)
+        for meeting in meetings:
+            is_closed = await self._close(meeting.id)
+            if is_closed:
+                closed_ids.append(meeting.id)
+        return closed_ids
+
+    async def _close(self, meeting_id: str) -> bool:
+        is_acquired = await self._leases.acquire(meeting_id)
+        if not is_acquired:
+            return False        # somebody is looking after it, or is closing it right now
+        try:
+            current = await self._meeting_repository.get_meeting(meeting_id)
+            if current is None or current.status not in _RUNNING:
+                return False    # it ended normally between the listing and the lease
+            now = datetime.now(timezone.utc)
+            await self._meeting_repository.end_meeting(meeting_id, now)
+            return True
+        finally:
+            await self._leases.release(meeting_id)

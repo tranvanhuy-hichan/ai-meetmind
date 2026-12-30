@@ -41,8 +41,8 @@ def in_minutes(minutes: int) -> str:
 def test_pages_and_counts(client, host, org):
     ids = [create(client, host, org, f"Phiên {n}") for n in range(5)]
     repo = container(client).meeting_repository
-    client.portal.call(lambda: repo.update_meeting(ids[0], status="live"))
-    client.portal.call(lambda: repo.update_meeting(ids[1], status="ready"))
+    client.portal.call(lambda: repo.set_status(ids[0], "live"))
+    client.portal.call(lambda: repo.set_status(ids[1], "ready"))
 
     first, second = find(client, host, page_size=3), find(client, host, page_size=3, page=2)
     assert first["total"] == 5 and first["items"][0]["id"] == ids[0]    # live ones come first
@@ -77,7 +77,7 @@ def test_what_was_said_is_not_searchable_from_outside(client, host, org, make_us
     client.post(f"/api/orgs/{org}/invitations", json={"emails": [colleague.email], "role": "member"}, headers=host.headers)
     meeting = create(client, host, org, "Giao ban", invite_only=False)
     c = container(client)
-    client.portal.call(lambda: c.meeting_repository.update_meeting(meeting, status="live"))
+    client.portal.call(lambda: c.meeting_repository.set_status(meeting, "live"))
     client.portal.call(lambda: c.transcript_repository.add_segment(Segment("s1", meeting, "A", 0, 1, "Chuyện lương thưởng")))
     assert find(client, colleague, q="giao ban")["total"] == 1
     assert find(client, colleague, q="lương")["total"] == 0
@@ -135,5 +135,5 @@ def test_planning_a_meeting_and_one_reminder(client, host, org, outbox):
     client.patch(f"/api/meetings/{soon}", json={"scheduled_at": in_minutes(12)}, headers=host.headers)
     client.portal.call(lambda: reminders.send_due(datetime.now(timezone.utc)))
     assert len(outbox) == 4    # a new time is a new reminder
-    client.portal.call(lambda: container(client).meeting_repository.update_meeting(soon, status="live"))
+    client.portal.call(lambda: container(client).meeting_repository.set_status(soon, "live"))
     assert client.patch(f"/api/meetings/{soon}", json={"scheduled_at": None}, headers=host.headers).status_code == 400

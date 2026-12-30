@@ -20,7 +20,9 @@ class GatewayWorkers:
     def __init__(self, registry: WorkerRegistry, path: Path, http: httpx.AsyncClient | None = None):
         self._registry = registry
         self._path = path
-        self._http = http or httpx.AsyncClient(timeout=_CHECK_TIMEOUT_S)
+        if http is None:
+            http = httpx.AsyncClient(timeout=_CHECK_TIMEOUT_S)
+        self._http = http
         self._listed: dict[Worker, int] = {}    # worker -> failed checks in a row
         self._refused: set[Worker] = set()      # so a problem is logged once, not every few seconds
 
@@ -34,20 +36,34 @@ class GatewayWorkers:
 
     async def refresh(self) -> None:
         announced = await self._registry.alive(WorkerKind.API)
-        answers = await asyncio.gather(*(self._answers(worker) for worker in announced))
+        checks = [self._answers(worker) for worker in announced]
+        answers = await asyncio.gather(*checks)
+        listed = self._count_failures(announced, answers)
+
+        refused = {worker for worker in announced if worker not in listed}
+        self._report_refused(refused)
+        self._listed = listed
+
+        servers = render_servers(list(listed))
+        self._write(servers)
+
+    def _count_failures(self, announced: list[Worker], answers: list[bool]) -> dict[Worker, int]:
         listed: dict[Worker, int] = {}
         for worker, is_answering in zip(announced, answers):
             if is_answering:
                 listed[worker] = 0
-            elif self._listed.get(worker, _FAILURES_ALLOWED) + 1 <= _FAILURES_ALLOWED:
-                listed[worker] = self._listed[worker] + 1
-        self._report_refused({worker for worker in announced if worker not in listed})
-        self._listed = listed
-        self._write(render_servers(list(listed)))
+                continue
+            # A worker that was not listed before has to answer once before it gets in.
+            failures = self._listed.get(worker, _FAILURES_ALLOWED) + 1
+            if failures <= _FAILURES_ALLOWED:
+                listed[worker] = failures
+        return listed
 
     async def _answers(self, worker: Worker) -> bool:
         try:
-            body = (await self._http.get(f"http://{worker.address}/api/health")).raise_for_status().json()
+            response = await self._http.get(f"http://{worker.address}/api/health")
+            response.raise_for_status()
+            body = response.json()
             return body["node"] == worker.name and body["shared_state"] is True
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             return False
@@ -68,4 +84,7 @@ class GatewayWorkers:
 
 def render_servers(workers: list[Worker]) -> str:
     lines = [f"server {worker.address} max_fails=1 fail_timeout=5s;" for worker in workers]
-    return "".join(f"{line}\n" for line in sorted(lines))
+    text = ""
+    for line in sorted(lines):
+        text += f"{line}\n"
+    return text

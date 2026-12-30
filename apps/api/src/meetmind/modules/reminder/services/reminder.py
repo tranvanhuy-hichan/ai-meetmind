@@ -47,28 +47,60 @@ class ReminderService:
             await asyncio.sleep(CHECK_EVERY_S)
 
     async def send_due(self, now: datetime) -> None:
-        for meeting in await self._meeting_repository.claim_starting_meetings(now, now + BEFORE_MEETING):
+        await self._send_meeting_reminders(now)
+        await self._send_task_reminders(now)
+
+    async def _send_meeting_reminders(self, now: datetime) -> None:
+        latest_start = now + BEFORE_MEETING
+        meetings = await self._meeting_repository.claim_starting_meetings(now, latest_start)
+        for meeting in meetings:
             await self._remind_of_meeting(meeting)
+
+    async def _send_task_reminders(self, now: datetime) -> None:
         local_now = now.astimezone(LOCAL_TIME)
-        if local_now.hour in TASK_HOURS:
-            today = local_now.date()
-            for task in await self._tasks.claim_due(today, today + timedelta(days=1)):
-                await self._remind_of_task(task)
+        if local_now.hour not in TASK_HOURS:
+            return
+
+        today = local_now.date()
+        tomorrow = today + timedelta(days=1)
+        tasks = await self._tasks.claim_due(today, tomorrow)
+        for task in tasks:
+            await self._remind_of_task(task)
 
     async def _remind_of_meeting(self, meeting: Meeting) -> None:
-        participants = await self._meeting_repository.list_participants(meeting.id)
-        invited = [i.email for i in await self._organization_repository.list_invitations(meeting.org_id) if i.meeting_id == meeting.id]
-        for email in dict.fromkeys([*[p.email for p in participants], *invited]):
+        emails = await self._emails_of(meeting)
+        for email in emails:
             link = login_link(self._app_url, email, f"/meetings/{meeting.id}")
-            await self._send(meeting_reminder_mail(email, meeting.title, meeting.scheduled_at, link))
+            mail = meeting_reminder_mail(email, meeting.title, meeting.scheduled_at, link)
+            await self._send(mail)
 
     async def _remind_of_task(self, task: Task) -> None:
         owner = await self._organization_repository.get_user(task.owner_id or "")
         meeting = await self._meeting_repository.get_meeting(task.meeting_id)
-        if owner is None or meeting is None or await self._meeting_repository.get_participant(meeting.id, owner.id) is None:
+        if owner is None or meeting is None:
             return
+        participant = await self._meeting_repository.get_participant(meeting.id, owner.id)
+        if participant is None:
+            return
+
         link = login_link(self._app_url, owner.email, "/tasks")
-        await self._send(task_reminder_mail(owner.email, task.task, meeting.title, task.due_on, link))
+        mail = task_reminder_mail(owner.email, task.task, meeting.title, task.due_on, link)
+        await self._send(mail)
+
+    async def _emails_of(self, meeting: Meeting) -> list[str]:
+        participants = await self._meeting_repository.list_participants(meeting.id)
+        emails = [participant.email for participant in participants]
+
+        invitations = await self._organization_repository.list_invitations(meeting.org_id)
+        for invitation in invitations:
+            if invitation.meeting_id == meeting.id:
+                emails.append(invitation.email)
+
+        unique_emails = []
+        for email in emails:
+            if email not in unique_emails:
+                unique_emails.append(email)
+        return unique_emails
 
     async def _send(self, message: EmailMessage) -> None:
         if is_guest(message.to):

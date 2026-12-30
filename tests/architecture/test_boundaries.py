@@ -19,18 +19,17 @@ _INNER = ('meetmind.app', 'meetmind.integrations') + _OUTSIDE
 # In modules/<feature>/ every layer is a folder (services/access.py).
 # The rules say what each layer must never import.
 _MODULE_RULES = {
-    'controller': ('sqlalchemy', '_repository'),
-    'service': _INNER + ('_controller',),
-    'model': _INNER + ('_controller', '_repository', '_service'),
-    'mapper': _INNER + ('_controller', '_repository', '_service'),
-    'ports': _INNER + ('_controller', '_repository', '_service'),
-    'schema': ('meetmind', 'sqlalchemy'),
-    'repository': ('meetmind.app', 'fastapi', '_controller', '_service'),
+    'router': ('sqlalchemy', '_repository'),
+    'service': _INNER + ('_router',),
+    'model': ('meetmind.app', 'meetmind.integrations', 'fastapi', 'httpx', '_router', '_repository', '_service'),
+    'ports': _INNER + ('_router', '_repository', '_service'),
+    'schema': ('meetmind.app', 'meetmind.integrations', 'sqlalchemy', 'httpx', '_router', '_repository', '_service'),
+    'repository': ('meetmind.app', 'fastapi', '_router', '_service'),
 }
 
 
-_LAYER_FOLDERS = {'controllers': 'controller', 'services': 'service',
-                  'repositories': 'repository', 'models': 'model', 'mappers': 'mapper',
+_LAYER_FOLDERS = {'routers': 'router', 'services': 'service',
+                  'repositories': 'repository', 'models': 'model',
                   'ports': 'ports', 'schemas': 'schema'}
 
 

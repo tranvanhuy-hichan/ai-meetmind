@@ -3,17 +3,18 @@ from __future__ import annotations
 import uuid
 from pathlib import PurePath
 
-from meetmind.common.checks import require_found
-from meetmind.common.errors import Invalid, PermissionDenied
+from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.document.mappers.document import document_view
 from meetmind.modules.document.models.document import Document
 from meetmind.modules.document.ports.document import DocumentProcessor
 from meetmind.modules.document.repositories.document import DocumentRepository
+from meetmind.modules.document.schemas.document import document_view
 from meetmind.modules.meeting.services.access import AccessService
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".odt", ".odp"}
+ONE_MEGABYTE = 1024 * 1024
+DEFAULT_MAX_BYTES = 50 * ONE_MEGABYTE
 
 
 class DocumentService:
@@ -24,7 +25,7 @@ class DocumentService:
         processor: DocumentProcessor,
         access: AccessService,
         bus: EventBus,
-        max_bytes: int = 50 * 1024 * 1024,
+        max_bytes: int = DEFAULT_MAX_BYTES,
     ):
         self._document_repository = document_repository
         self._store = store
@@ -34,77 +35,101 @@ class DocumentService:
         self._max_bytes = max_bytes
 
     async def upload(self, meeting_id: str, user_id: str, filename: str, mime: str, data: bytes) -> Document:
-        await self._access.manager(meeting_id, user_id)
-        meeting = await self._access.meeting(meeting_id)
+        await self._access.require_manager(meeting_id, user_id)
+        meeting = await self._access.get_meeting(meeting_id)
+
         name = PurePath(filename or "").name
-        ext = PurePath(name).suffix.lower()
-        if ext not in ALLOWED_EXTENSIONS:
-            raise Invalid("Chỉ hỗ trợ PDF, Word (.docx, .doc, .odt) và PowerPoint (.pptx, .ppt, .odp)")
-        if not data:
-            raise Invalid("Tệp rỗng")
-        if len(data) > self._max_bytes:
-            raise Invalid(f"Tệp vượt quá {self._max_bytes // (1024 * 1024)} MB")
+        extension = PurePath(name).suffix.lower()
+        self._check_file(extension, data)
 
         processed = await self._processor.process(name, data)
-        doc_id = uuid.uuid4().hex[:12]
-        base = f"orgs/{meeting.org_id}/meetings/{meeting_id}/documents/{doc_id}"
-        original_key, pdf_key = f"{base}/original{ext}", f"{base}/document.pdf"
+
+        document_id = uuid.uuid4().hex[:12]
+        folder = f"orgs/{meeting.org_id}/meetings/{meeting_id}/documents/{document_id}"
+        original_key = f"{folder}/original{extension}"
+        pdf_key = f"{folder}/document.pdf"
         await self._store.put(original_key, data)
         await self._store.put(pdf_key, processed.pdf)
 
-        existing = await self._document_repository.list_documents(meeting_id)
-        doc = await self._document_repository.add_document(
-            Document(
-                id=doc_id,
-                meeting_id=meeting_id,
-                uploader_id=user_id,
-                name=name,
-                mime=mime or "application/octet-stream",
-                size=len(data),
-                original_key=original_key,
-                pdf_key=pdf_key,
-                page_count=processed.page_count,
-                order_idx=len(existing),
-            )
+        existing_documents = await self._document_repository.list_documents(meeting_id)
+        new_document = Document(
+            id=document_id,
+            meeting_id=meeting_id,
+            uploader_id=user_id,
+            name=name,
+            mime=mime or "application/octet-stream",
+            size=len(data),
+            original_key=original_key,
+            pdf_key=pdf_key,
+            page_count=processed.page_count,
+            order_idx=len(existing_documents),
         )
-        await self._publish(meeting_id, {"type": "doc.added", "document": document_view(doc)})
-        return doc
+        saved_document = await self._document_repository.add_document(new_document)
 
-    async def list(self, meeting_id: str, user_id: str) -> list[Document]:
-        await self._access.member(meeting_id, user_id)
-        return await self._document_repository.list_documents(meeting_id)
+        event = {"type": "doc.added", "document": document_view(saved_document)}
+        await self._notify_room(meeting_id, event)
 
-    async def read_pdf(self, doc_id: str, user_id: str) -> tuple[Document, bytes]:
-        doc = await self._get(doc_id)
-        await self._access.member(doc.meeting_id, user_id)
-        return doc, await self._store.get(doc.pdf_key)
+        return saved_document
 
-    async def read_original(self, doc_id: str, user_id: str) -> tuple[Document, bytes]:
-        doc = await self._get(doc_id)
-        actor = await self._access.member(doc.meeting_id, user_id)
-        if not (doc.allow_download or actor.can_manage):
+    async def list_documents(self, meeting_id: str, user_id: str) -> list[Document]:
+        await self._access.require_member(meeting_id, user_id)
+
+        documents = await self._document_repository.list_documents(meeting_id)
+        return documents
+
+    async def read_pdf(self, document_id: str, user_id: str) -> tuple[Document, bytes]:
+        document = await self._find_document(document_id)
+        await self._access.require_member(document.meeting_id, user_id)
+
+        pdf_bytes = await self._store.get(document.pdf_key)
+        return document, pdf_bytes
+
+    async def read_original(self, document_id: str, user_id: str) -> tuple[Document, bytes]:
+        document = await self._find_document(document_id)
+        actor = await self._access.require_member(document.meeting_id, user_id)
+
+        if not actor.can_manage and not document.allow_download:
             raise PermissionDenied("Chủ trì chưa cho phép tải tài liệu này")
-        return doc, await self._store.get(doc.original_key)
 
-    async def set_allow_download(self, doc_id: str, user_id: str, allow: bool) -> Document:
-        doc = await self._get(doc_id)
-        await self._access.manager(doc.meeting_id, user_id)
-        await self._document_repository.update_document(doc_id, allow_download=allow)
-        doc.allow_download = allow
-        await self._publish(doc.meeting_id, {"type": "doc.updated", "document": document_view(doc)})
-        return doc
+        original_bytes = await self._store.get(document.original_key)
+        return document, original_bytes
 
-    async def delete(self, doc_id: str, user_id: str) -> None:
-        doc = await self._get(doc_id)
-        await self._access.manager(doc.meeting_id, user_id)
-        await self._document_repository.delete_document(doc_id)
-        await self._store.delete(doc.original_key)
-        await self._store.delete(doc.pdf_key)
-        await self._publish(doc.meeting_id, {"type": "doc.removed", "doc_id": doc_id})
+    async def set_allow_download(self, document_id: str, user_id: str, allow: bool) -> Document:
+        document = await self._find_document(document_id)
+        await self._access.require_manager(document.meeting_id, user_id)
 
-    async def _get(self, doc_id: str) -> Document:
-        doc = require_found(await self._document_repository.get_document(doc_id), "Không tìm thấy tài liệu")
-        return doc
+        await self._document_repository.set_allow_download(document_id, allow)
+        document.allow_download = allow
+        event = {"type": "doc.updated", "document": document_view(document)}
+        await self._notify_room(document.meeting_id, event)
 
-    async def _publish(self, meeting_id: str, payload: dict) -> None:
-        await self._bus.publish(meeting_topic(meeting_id), payload)
+        return document
+
+    async def delete_document(self, document_id: str, user_id: str) -> None:
+        document = await self._find_document(document_id)
+        await self._access.require_manager(document.meeting_id, user_id)
+
+        await self._document_repository.delete_document(document_id)
+        await self._store.delete(document.original_key)
+        await self._store.delete(document.pdf_key)
+        event = {"type": "doc.removed", "doc_id": document_id}
+        await self._notify_room(document.meeting_id, event)
+
+    def _check_file(self, extension: str, data: bytes) -> None:
+        if extension not in ALLOWED_EXTENSIONS:
+            raise Invalid("Chỉ hỗ trợ PDF, Word (.docx, .doc, .odt) và PowerPoint (.pptx, .ppt, .odp)")
+        if len(data) == 0:
+            raise Invalid("Tệp rỗng")
+        if len(data) > self._max_bytes:
+            max_megabytes = self._max_bytes // ONE_MEGABYTE
+            raise Invalid(f"Tệp vượt quá {max_megabytes} MB")
+
+    async def _find_document(self, document_id: str) -> Document:
+        document = await self._document_repository.get_document(document_id)
+        if document is None:
+            raise NotFound("Không tìm thấy tài liệu")
+        return document
+
+    async def _notify_room(self, meeting_id: str, event: dict) -> None:
+        topic = meeting_topic(meeting_id)
+        await self._bus.publish(topic, event)

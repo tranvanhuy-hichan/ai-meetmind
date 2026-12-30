@@ -1,0 +1,39 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Response
+
+from meetmind.app.deps import AppContainer, CurrentUser
+from meetmind.modules.recording.schemas.recording import recording_view
+
+router = APIRouter(prefix="/api", tags=["recordings"])
+
+
+@router.get("/meetings/{meeting_id}/recordings")
+async def list_recordings(meeting_id: str, user: CurrentUser, c: AppContainer) -> list[dict]:
+    recordings = await c.recordings.list_for(meeting_id, user.id)
+    return [recording_view(recording) for recording in recordings]
+
+
+@router.post("/meetings/{meeting_id}/recordings", status_code=201)
+async def start_recording(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
+    recording = await c.recorder.start(meeting_id, user.id)
+    return recording_view(recording)
+
+
+@router.post("/meetings/{meeting_id}/recordings/stop", status_code=202)
+async def stop_recording(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
+    await c.recorder.stop(meeting_id, user.id)
+    return {"ok": True}
+
+
+@router.get("/recordings/{recording_id}/file")
+async def recording_file(recording_id: str, user: CurrentUser, c: AppContainer) -> Response:
+    _, data = await c.recordings.read(recording_id, user.id)
+    headers = {"Cache-Control": "private, max-age=3600"}
+    return Response(data, media_type="audio/mp4", headers=headers)
+
+
+@router.delete("/recordings/{recording_id}", status_code=204)
+async def delete_recording(recording_id: str, user: CurrentUser, c: AppContainer) -> Response:
+    await c.recordings.delete(recording_id, user.id)
+    return Response(status_code=204)

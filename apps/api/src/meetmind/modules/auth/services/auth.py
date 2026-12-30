@@ -15,24 +15,17 @@ from meetmind.modules.guest.models.guest import is_guest
 from meetmind.modules.organization.services.invitation import InvitationService
 from meetmind.modules.organization.repositories.organization import OrganizationRepository
 
+WRONG_CODE = "Mã không đúng hoặc đã hết hạn. Hãy yêu cầu mã mới"
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def normalize_email(email: str) -> str:
-    email = (email or "").strip().lower()
-    if not _EMAIL.match(email) or len(email) > 255 or is_guest(email):
-        raise Invalid("Địa chỉ email không hợp lệ")
-    return email
-
-
-def _hash(code: str, salt: str) -> str:
-    return hashlib.sha256(f"{salt}:{code}".encode()).hexdigest()
+MAX_EMAIL_LENGTH = 255
+MAX_NAME_LENGTH = 120
 
 
 class AuthService:
     def __init__(
         self,
-        user_repository: UserRepository, organization_repository: OrganizationRepository,
+        user_repository: UserRepository,
+        organization_repository: OrganizationRepository,
         mailer: EmailSender,
         invitations: InvitationService,
         ttl_minutes: int = 10,
@@ -53,53 +46,101 @@ class AuthService:
         self._require_email_code()
         email = normalize_email(email)
         now = datetime.now(timezone.utc)
-        existing = await self._user_repository.get_login_code(email)
-        if existing and (now - _utc(existing.created_at)).total_seconds() < self._resend_after:
-            raise Invalid("Vừa gửi mã xong, vui lòng đợi ít giây rồi thử lại")
-        code = f"{secrets.randbelow(10**6):06d}"
-        salt = secrets.token_hex(8)
-        await self._user_repository.save_login_code(
-            LoginCode(
-                email=email,
-                code_hash=f"{salt}${_hash(code, salt)}",
-                expires_at=now + timedelta(minutes=self._ttl),
-                created_at=now,
-            )
-        )
-        await self._mailer.send(login_code_mail(email, code, self._ttl))
+        await self._check_not_just_sent(email, now)
+
+        random_number = secrets.randbelow(10**6)
+        code = f"{random_number:06d}"
+        login_code = self._build_login_code(email, code, now)
+        await self._user_repository.save_login_code(login_code)
+
+        message = login_code_mail(email, code, self._ttl)
+        await self._mailer.send(message)
         return code
 
     async def verify(self, email: str, code: str, name: str | None) -> User:
         self._require_email_code()
         email = normalize_email(email)
-        stored = await self._user_repository.get_login_code(email)
-        if stored is None or _utc(stored.expires_at) < datetime.now(timezone.utc):
-            raise Invalid("Mã không đúng hoặc đã hết hạn. Hãy yêu cầu mã mới")
-        salt, digest = stored.code_hash.split("$")
-        if not hmac.compare_digest(_hash((code or "").strip(), salt), digest):
-            await self._user_repository.bump_login_attempts(email)
-            if stored.attempts + 1 >= self._max_attempts:
-                await self._user_repository.delete_login_code(email)
-                raise Invalid("Nhập sai quá nhiều lần. Hãy yêu cầu mã mới")
-            raise Invalid("Mã không đúng hoặc đã hết hạn. Hãy yêu cầu mã mới")
+        stored_code = await self._find_unexpired_code(email)
+        await self._check_code(email, stored_code, code)
+
         await self._user_repository.delete_login_code(email)
         return await self._sign_in(email, name)
 
     async def sign_in_with_identity(self, identity: VerifiedIdentity) -> User:
-        return await self._sign_in(normalize_email(identity.email), identity.name)
-
-    async def _sign_in(self, email: str, name: str | None) -> User:
-        user = await self._organization_repository.get_user_by_email(email)
-        if user is None:
-            display = (name or "").strip() or email.split("@")[0]
-            user = await self._user_repository.create_user(email, display[:120])
-        await self._invitations.accept_pending(user)
-        return user
+        email = normalize_email(identity.email)
+        return await self._sign_in(email, identity.name)
 
     def _require_email_code(self) -> None:
         if not self.email_code_enabled:
             raise Invalid("Đăng nhập bằng mã email đã tắt. Hãy đăng nhập bằng Google")
 
+    async def _check_not_just_sent(self, email: str, now: datetime) -> None:
+        existing_code = await self._user_repository.get_login_code(email)
+        if existing_code is None:
+            return
+        time_since_sent = now - _as_aware(existing_code.created_at)
+        if time_since_sent.total_seconds() < self._resend_after:
+            raise Invalid("Vừa gửi mã xong, vui lòng đợi ít giây rồi thử lại")
 
-def _utc(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    def _build_login_code(self, email: str, code: str, now: datetime) -> LoginCode:
+        salt = secrets.token_hex(8)
+        code_hash = _hash(code, salt)
+        expires_at = now + timedelta(minutes=self._ttl)
+        return LoginCode(
+            email=email,
+            code_hash=f"{salt}${code_hash}",
+            expires_at=expires_at,
+            created_at=now,
+        )
+
+    async def _find_unexpired_code(self, email: str) -> LoginCode:
+        stored_code = await self._user_repository.get_login_code(email)
+        if stored_code is None:
+            raise Invalid(WRONG_CODE)
+        if _as_aware(stored_code.expires_at) < datetime.now(timezone.utc):
+            raise Invalid(WRONG_CODE)
+        return stored_code
+
+    async def _check_code(self, email: str, stored_code: LoginCode, code: str) -> None:
+        salt, expected_hash = stored_code.code_hash.split("$")
+        typed_code = (code or "").strip()
+        given_hash = _hash(typed_code, salt)
+        if not hmac.compare_digest(given_hash, expected_hash):
+            await self._count_wrong_attempt(email, stored_code.attempts)
+
+    async def _count_wrong_attempt(self, email: str, previous_attempts: int) -> None:
+        await self._user_repository.bump_login_attempts(email)
+        if previous_attempts + 1 >= self._max_attempts:
+            await self._user_repository.delete_login_code(email)
+            raise Invalid("Nhập sai quá nhiều lần. Hãy yêu cầu mã mới")
+        raise Invalid(WRONG_CODE)
+
+    async def _sign_in(self, email: str, name: str | None) -> User:
+        user = await self._organization_repository.get_user_by_email(email)
+        if user is None:
+            display_name = (name or "").strip()
+            if not display_name:
+                display_name = email.split("@")[0]
+            user = await self._user_repository.create_user(email, display_name[:MAX_NAME_LENGTH])
+        await self._invitations.accept_pending(user)
+        return user
+
+
+def normalize_email(email: str) -> str:
+    email = (email or "").strip().lower()
+    looks_like_email = _EMAIL.match(email) is not None
+    is_too_long = len(email) > MAX_EMAIL_LENGTH
+    if not looks_like_email or is_too_long or is_guest(email):
+        raise Invalid("Địa chỉ email không hợp lệ")
+    return email
+
+
+def _hash(code: str, salt: str) -> str:
+    salted_code = f"{salt}:{code}".encode()
+    return hashlib.sha256(salted_code).hexdigest()
+
+
+def _as_aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value

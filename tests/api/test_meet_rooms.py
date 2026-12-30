@@ -64,7 +64,7 @@ async def test_create_room_explains_what_to_enable_when_google_refuses():
 
 
 class _Access:
-    async def manager(self, meeting_id, user_id):
+    async def require_manager(self, meeting_id, user_id):
         return None
 
 
@@ -72,8 +72,8 @@ class _Repo:
     def __init__(self):
         self.updated = {}
 
-    async def update_meeting(self, meeting_id, **fields):
-        self.updated[meeting_id] = fields
+    async def set_meet_url(self, meeting_id, meet_url):
+        self.updated[meeting_id] = {"meet_url": meet_url}
 
 
 class _Rooms:

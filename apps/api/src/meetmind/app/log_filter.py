@@ -8,8 +8,15 @@ _TOKEN = re.compile(r"(token=)[^&\s\"]+")
 
 class HideTokens(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        if isinstance(record.args, tuple):
-            record.args = tuple(_TOKEN.sub(r"\1***", arg) if isinstance(arg, str) else arg for arg in record.args)
+        if not isinstance(record.args, tuple):
+            return True
+
+        hidden_args = []
+        for arg in record.args:
+            if isinstance(arg, str):
+                arg = _TOKEN.sub(r"\1***", arg)
+            hidden_args.append(arg)
+        record.args = tuple(hidden_args)
         return True
 
 

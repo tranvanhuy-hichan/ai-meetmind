@@ -13,37 +13,39 @@ class MinioStore:
         self._bucket = bucket
 
     async def ensure_ready(self) -> None:
-        def make() -> None:
-            if not self._client.bucket_exists(self._bucket):
-                try:
-                    self._client.make_bucket(self._bucket)
-                except S3Error as exc:
-                    if exc.code != "BucketAlreadyOwnedByYou":    # another API process was faster
-                        raise
-
-        await asyncio.to_thread(make)
+        await asyncio.to_thread(self._make_bucket)
 
     async def put(self, key: str, data: bytes) -> None:
+        stream = io.BytesIO(data)
         await asyncio.to_thread(
-            self._client.put_object, self._bucket, key, io.BytesIO(data), len(data), "application/octet-stream"
+            self._client.put_object, self._bucket, key, stream, len(data), "application/octet-stream"
         )
 
     async def get(self, key: str) -> bytes:
-        def read() -> bytes:
-            response = self._client.get_object(self._bucket, key)
-            try:
-                return response.read()
-            finally:
-                response.close()
-                response.release_conn()
-
-        return await asyncio.to_thread(read)
+        return await asyncio.to_thread(self._read_object, key)
 
     async def delete(self, key: str) -> None:
-        def remove() -> None:
-            try:
-                self._client.remove_object(self._bucket, key)
-            except S3Error:
-                pass    # already gone
+        await asyncio.to_thread(self._remove_object, key)
 
-        await asyncio.to_thread(remove)
+    def _make_bucket(self) -> None:
+        if self._client.bucket_exists(self._bucket):
+            return
+        try:
+            self._client.make_bucket(self._bucket)
+        except S3Error as error:
+            if error.code != "BucketAlreadyOwnedByYou":    # another API process was faster
+                raise
+
+    def _read_object(self, key: str) -> bytes:
+        response = self._client.get_object(self._bucket, key)
+        try:
+            return response.read()
+        finally:
+            response.close()
+            response.release_conn()
+
+    def _remove_object(self, key: str) -> None:
+        try:
+            self._client.remove_object(self._bucket, key)
+        except S3Error:
+            pass    # already gone

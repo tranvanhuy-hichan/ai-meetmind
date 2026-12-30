@@ -23,7 +23,9 @@ class FakeBot:
     def __init__(self, speed: float = 1.0, gap_s: float = 3.0, script: list[dict] | None = None):
         self._speed = max(speed, 0.01)
         self._gap = gap_s
-        self._script = script if script is not None else SCRIPT
+        if script is None:
+            script = SCRIPT
+        self._script = script
         self._runs: dict[str, _Run] = {}
 
     async def join(self, meeting_id: str, meet_url: str) -> None:
@@ -35,7 +37,7 @@ class FakeBot:
         run = self._runs.get(meeting_id)
         if run is None:
             return
-        if run.task:
+        if run.task is not None:
             run.task.cancel()
         self._finish(run)
 
@@ -53,7 +55,8 @@ class FakeBot:
 
     @staticmethod
     def _finish_recording(run: _Run) -> None:
-        path, run.recording = run.recording, None
+        path = run.recording
+        run.recording = None
         if path is None:
             return
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -69,28 +72,48 @@ class FakeBot:
             run.events.put_nowait(MeetingEvent("waiting", "Bot đang đứng ở phòng chờ của Meet. Trong cuộc họp, bấm Cho phép (Admit) để bot vào."))
             await self._sleep(2.0)
             run.events.put_nowait(MeetingEvent("joined"))
+
             clock_ms = 0
             for line in self._script:
-                seg_id = f"seg_{uuid.uuid4().hex[:10]}"
-                words = line["text"].split()
-                duration_ms = max(1500, len(words) * 380)
-                base = dict(
-                    id=seg_id,
-                    meeting_id=meeting_id,
-                    speaker=line["speaker"],
-                    lang=line["lang"],
-                    start_ms=clock_ms,
-                    source="demo",
-                )
-                half = " ".join(words[: max(1, len(words) // 2)])
-                run.segments.put_nowait(Segment(**base, end_ms=clock_ms + duration_ms // 2, text=half, is_final=False))
-                await self._sleep(self._gap / 2)
-                run.segments.put_nowait(Segment(**base, end_ms=clock_ms + duration_ms, text=line["text"], is_final=True))
+                duration_ms = await self._play_line(meeting_id, run, line, clock_ms)
                 clock_ms += duration_ms + 800
                 await self._sleep(self._gap / 2)
             self._finish(run)
         except asyncio.CancelledError:
             pass
+
+    async def _play_line(self, meeting_id: str, run: _Run, line: dict, start_ms: int) -> int:
+        segment_id = f"seg_{uuid.uuid4().hex[:10]}"
+        words = line["text"].split()
+        duration_ms = max(1500, len(words) * 380)
+
+        half_count = max(1, len(words) // 2)
+        half_text = " ".join(words[:half_count])
+        half_end_ms = start_ms + duration_ms // 2
+        partial = self._demo_segment(meeting_id, segment_id, line, start_ms, half_end_ms, half_text, False)
+        run.segments.put_nowait(partial)
+        await self._sleep(self._gap / 2)
+
+        end_ms = start_ms + duration_ms
+        final = self._demo_segment(meeting_id, segment_id, line, start_ms, end_ms, line["text"], True)
+        run.segments.put_nowait(final)
+        return duration_ms
+
+    @staticmethod
+    def _demo_segment(
+        meeting_id: str, segment_id: str, line: dict, start_ms: int, end_ms: int, text: str, is_final: bool
+    ) -> Segment:
+        return Segment(
+            id=segment_id,
+            meeting_id=meeting_id,
+            speaker=line["speaker"],
+            lang=line["lang"],
+            start_ms=start_ms,
+            source="demo",
+            end_ms=end_ms,
+            text=text,
+            is_final=is_final,
+        )
 
     def _finish(self, run: _Run) -> None:
         if run.finished:
@@ -106,5 +129,8 @@ class FakeBot:
 
     @staticmethod
     async def _drain(queue: asyncio.Queue):
-        while (item := await queue.get()) is not None:
+        while True:
+            item = await queue.get()
+            if item is None:
+                return
             yield item

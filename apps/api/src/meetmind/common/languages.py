@@ -18,8 +18,15 @@ def language_name(code: str) -> str:
 
 
 def guess_lang(text: str) -> str:
-    letters = [c for c in text.lower() if c.isalpha()]
+    letters = [character for character in text.lower() if character.isalpha()]
     if not letters:
         return "en"
-    vi = sum(1 for c in letters if c in _VI_CHARS)
-    return "vi" if vi / len(letters) > 0.04 else "en"
+
+    vietnamese_count = 0
+    for letter in letters:
+        if letter in _VI_CHARS:
+            vietnamese_count += 1
+
+    if vietnamese_count / len(letters) > 0.04:
+        return "vi"
+    return "en"

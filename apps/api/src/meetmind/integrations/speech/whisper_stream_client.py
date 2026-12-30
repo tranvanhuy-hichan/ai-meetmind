@@ -27,13 +27,14 @@ class WhisperStream:
         self._cursor = 0
 
     async def send(self, speaker_id: str, speaker_name: str, pcm: bytes, timestamp_ms: int) -> None:
+        chunk = base64.b64encode(pcm).decode()
         message = json.dumps(
             {
                 "trigger": "realtime_audio.per_participant",
                 "data": {
                     "participant_uuid": speaker_id,
                     "participant_name": speaker_name,
-                    "chunk": base64.b64encode(pcm).decode(),
+                    "chunk": chunk,
                     "sample_rate": SAMPLE_RATE,
                     "timestamp_ms": timestamp_ms,
                 },
@@ -53,7 +54,12 @@ class WhisperStream:
         if body["error"]:
             raise RuntimeError(body["error"])
         self._cursor = body["cursor"]
-        segments = [Segment(**{**event["segment"], "meeting_id": meeting_id}) for event in body["events"]]
+
+        segments = []
+        for event in body["events"]:
+            values = dict(event["segment"])
+            values["meeting_id"] = meeting_id
+            segments.append(Segment(**values))
         return segments, bool(body["finished"])
 
     async def finish(self) -> None:

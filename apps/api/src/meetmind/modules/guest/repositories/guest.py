@@ -1,30 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime
-
-from sqlalchemy import DateTime, ForeignKey, String, delete, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, new_id as _id, to_model as _to, utc_now as _now
-from meetmind.modules.guest.models.guest import GuestRequest, GuestStatus
-
-
-class GuestLinkRow(Base):
-    __tablename__ = "guest_links"
-    meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id"), primary_key=True)
-    code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-
-
-class GuestRequestRow(Base):
-    __tablename__ = "guest_requests"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
-    meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id"), index=True)
-    name: Mapped[str] = mapped_column(String(120))
-    secret_hash: Mapped[str] = mapped_column(String(64))
-    status: Mapped[str] = mapped_column(String(12))
-    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+from meetmind.common.database import new_id
+from meetmind.modules.guest.models.guest import GuestLink, GuestRequest, GuestStatus
 
 
 class GuestRepository:
@@ -32,50 +12,64 @@ class GuestRepository:
         self._session = session
 
     async def link(self, meeting_id: str) -> str | None:
-        async with self._session() as s:
-            row = await s.get(GuestLinkRow, meeting_id)
-        return row.code if row else None
+        async with self._session() as session:
+            guest_link = await session.get(GuestLink, meeting_id)
+        if guest_link is None:
+            return None
+        return guest_link.code
 
     async def meeting_of(self, code: str) -> str | None:
-        stmt = select(GuestLinkRow.meeting_id).where(GuestLinkRow.code == code)
-        async with self._session() as s:
-            return (await s.execute(stmt)).scalar_one_or_none()
+        statement = select(GuestLink.meeting_id).where(GuestLink.code == code)
+        async with self._session() as session:
+            result = await session.execute(statement)
+            meeting_id = result.scalar_one_or_none()
+        return meeting_id
 
     async def set_link(self, meeting_id: str, code: str) -> None:
-        async with self._session() as s:
-            await s.merge(GuestLinkRow(meeting_id=meeting_id, code=code))
-            await s.commit()
+        guest_link = GuestLink(meeting_id=meeting_id, code=code)
+        async with self._session() as session:
+            await session.merge(guest_link)
+            await session.commit()
 
     async def remove_link(self, meeting_id: str) -> None:
-        waiting = GuestRequestRow.status == GuestStatus.PENDING.value
-        async with self._session() as s:
-            await s.execute(delete(GuestLinkRow).where(GuestLinkRow.meeting_id == meeting_id))
-            await s.execute(
-                update(GuestRequestRow)
-                .where(GuestRequestRow.meeting_id == meeting_id, waiting)
-                .values(status=GuestStatus.REJECTED.value)
-            )
-            await s.commit()
+        delete_link = delete(GuestLink).where(GuestLink.meeting_id == meeting_id)
+        reject_waiting = (
+            update(GuestRequest)
+            .where(GuestRequest.meeting_id == meeting_id, GuestRequest.status == GuestStatus.PENDING.value)
+            .values(status=GuestStatus.REJECTED.value)
+        )
+        async with self._session() as session:
+            await session.execute(delete_link)
+            await session.execute(reject_waiting)
+            await session.commit()
 
     async def add_request(self, meeting_id: str, name: str, secret_hash: str) -> GuestRequest:
-        row = GuestRequestRow(meeting_id=meeting_id, name=name, secret_hash=secret_hash, status=GuestStatus.PENDING.value)
-        async with self._session() as s:
-            s.add(row)
-            await s.commit()
-        return _to(GuestRequest, row)
+        request = GuestRequest(
+            id=new_id(),
+            meeting_id=meeting_id,
+            name=name,
+            secret_hash=secret_hash,
+            status=GuestStatus.PENDING.value,
+        )
+        async with self._session() as session:
+            session.add(request)
+            await session.commit()
+        return request
 
     async def get_request(self, request_id: str) -> GuestRequest | None:
-        async with self._session() as s:
-            row = await s.get(GuestRequestRow, request_id)
-        return _to(GuestRequest, row) if row else None
+        async with self._session() as session:
+            request = await session.get(GuestRequest, request_id)
+        return request
 
     async def requests(self, meeting_id: str) -> list[GuestRequest]:
-        stmt = select(GuestRequestRow).where(GuestRequestRow.meeting_id == meeting_id).order_by(GuestRequestRow.created_at)
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).scalars().all()
-        return [_to(GuestRequest, row) for row in rows]
+        statement = select(GuestRequest).where(GuestRequest.meeting_id == meeting_id).order_by(GuestRequest.created_at)
+        async with self._session() as session:
+            result = await session.execute(statement)
+            requests = result.scalars().all()
+        return list(requests)
 
     async def decide(self, request_id: str, status: str, user_id: str | None) -> None:
-        async with self._session() as s:
-            await s.execute(update(GuestRequestRow).where(GuestRequestRow.id == request_id).values(status=status, user_id=user_id))
-            await s.commit()
+        statement = update(GuestRequest).where(GuestRequest.id == request_id).values(status=status, user_id=user_id)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()

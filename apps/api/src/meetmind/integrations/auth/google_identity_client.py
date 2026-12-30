@@ -23,7 +23,10 @@ class GoogleIdentityVerifier:
         verify_token: Callable[[str, str], dict[str, Any]] = _google_verify,
     ):
         self._client_id = client_id
-        self._domains = {d.lower().lstrip("@") for d in (allowed_domains or []) if d.strip()}
+        self._domains: set[str] = set()
+        for domain in allowed_domains or []:
+            if domain.strip():
+                self._domains.add(domain.lower().lstrip("@"))
         self._verify = verify_token
 
     async def verify(self, credential: str) -> VerifiedIdentity:
@@ -34,6 +37,8 @@ class GoogleIdentityVerifier:
         email = str(claims.get("email", "")).strip().lower()
         if not email or claims.get("email_verified") is not True:
             raise Invalid("Email của tài khoản Google này chưa được Google xác minh")
-        if self._domains and email.rsplit("@", 1)[-1] not in self._domains:
+        email_domain = email.rsplit("@", 1)[-1]
+        if self._domains and email_domain not in self._domains:
             raise Invalid("Tài khoản Google này không thuộc tên miền được phép")
-        return VerifiedIdentity(email=email, name=str(claims.get("name", "")).strip())
+        name = str(claims.get("name", "")).strip()
+        return VerifiedIdentity(email=email, name=name)

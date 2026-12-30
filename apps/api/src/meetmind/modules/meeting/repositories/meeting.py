@@ -2,57 +2,22 @@ from __future__ import annotations
 
 import secrets
 from datetime import datetime
-from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, false, select, true, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.common.database import Base, new_id as _id, save, to_model as _to, update_where, utc_now as _now
+from meetmind.common.database import new_id, utc_now
 from meetmind.common.text import fold
-from meetmind.modules.auth.repositories.auth import UserRow
+from meetmind.modules.auth.models.auth import User
 from meetmind.modules.meeting.models.meeting import Meeting, MeetingStatus, Participant
 
-
-class MeetingRow(Base):
-    __tablename__ = "meetings"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
-    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
-    title: Mapped[str] = mapped_column(String(255))
-    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)    # the title, folded
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
-    invite_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
-    meet_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    platform: Mapped[str] = mapped_column(String(12), default="meet", server_default="meet")
-    invite_only: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    audio_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    push_to_talk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    same_room: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    zoom_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    zoom_zak: Mapped[str | None] = mapped_column(Text, nullable=True)
-    zoom_zak_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    zoom_host_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    status: Mapped[str] = mapped_column(String(24), default="created")
-    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-
-class ParticipantRow(Base):
-    __tablename__ = "participants"
-    meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id"), primary_key=True)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
-    role: Mapped[str] = mapped_column(String(16))
-    display_lang: Mapped[str | None] = mapped_column(String(8), nullable=True)
+ROLE_ORDER = {"host": 0, "cohost": 1, "member": 2}
 
 
 class MeetingRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
-    # meetings
     async def create_meeting(
         self,
         org_id: str,
@@ -66,89 +31,184 @@ class MeetingRepository:
         push_to_talk: bool = False,
         same_room: bool = False,
     ) -> Meeting:
-        row = await save(
-            self._session,
-            MeetingRow(
-                org_id=org_id,
-                owner_id=owner_id,
-                title=title,
-                search_text=fold(title),
-                meet_url=meet_url,
-                platform=platform,
-                invite_only=invite_only,
-                audio_only=audio_only,
-                push_to_talk=push_to_talk,
-                same_room=same_room,
-                scheduled_at=scheduled_at,
-                invite_code=secrets.token_hex(4).upper(),
-            )
+        invite_code = secrets.token_hex(4).upper()
+        meeting = Meeting(
+            id=new_id(),
+            org_id=org_id,
+            owner_id=owner_id,
+            title=title,
+            search_text=fold(title),
+            meet_url=meet_url,
+            platform=platform,
+            invite_only=invite_only,
+            audio_only=audio_only,
+            push_to_talk=push_to_talk,
+            same_room=same_room,
+            scheduled_at=scheduled_at,
+            invite_code=invite_code,
         )
-        return _to(Meeting, row)
+        async with self._session() as session:
+            session.add(meeting)
+            await session.commit()
+        return meeting
 
     async def get_meeting(self, meeting_id: str) -> Meeting | None:
-        async with self._session() as s:
-            row = await s.get(MeetingRow, meeting_id)
-        return _to(Meeting, row) if row else None
+        async with self._session() as session:
+            meeting = await session.get(Meeting, meeting_id)
+        return meeting
 
     async def get_meeting_by_code(self, code: str) -> Meeting | None:
-        async with self._session() as s:
-            row = (
-                await s.execute(select(MeetingRow).where(MeetingRow.invite_code == code.upper()))
-            ).scalar_one_or_none()
-        return _to(Meeting, row) if row else None
+        statement = select(Meeting).where(Meeting.invite_code == code.upper())
+        async with self._session() as session:
+            result = await session.execute(statement)
+            meeting = result.scalar_one_or_none()
+        return meeting
 
     async def list_meetings_by_status(self, statuses: list[str]) -> list[Meeting]:
-        async with self._session() as s:
-            rows = (await s.execute(select(MeetingRow).where(MeetingRow.status.in_(statuses)))).scalars().all()
-        return [_to(Meeting, r) for r in rows]
+        statement = select(Meeting).where(Meeting.status.in_(statuses))
+        async with self._session() as session:
+            result = await session.execute(statement)
+            meetings = result.scalars().all()
+        return list(meetings)
 
     async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
-        is_waiting = [MeetingRow.status == MeetingStatus.CREATED.value, MeetingRow.reminded_at.is_(None)]
-        planned = select(MeetingRow).where(*is_waiting, MeetingRow.scheduled_at >= start, MeetingRow.scheduled_at <= end)
-        claimed = []
-        async with self._session() as s:
-            for row in (await s.execute(planned)).scalars().all():
+        is_waiting = [Meeting.status == MeetingStatus.CREATED.value, Meeting.reminded_at.is_(None)]
+        planned = select(Meeting).where(*is_waiting, Meeting.scheduled_at >= start, Meeting.scheduled_at <= end)
+        claimed_meetings = []
+        async with self._session() as session:
+            planned_result = await session.execute(planned)
+            for meeting in planned_result.scalars().all():
                 # the condition is checked again by the update, so only one process wins each meeting
-                won = await s.execute(update(MeetingRow).where(MeetingRow.id == row.id, *is_waiting).values(reminded_at=_now()))
-                if won.rowcount == 1:
-                    claimed.append(_to(Meeting, row))
-            await s.commit()
-        return claimed
+                claim = update(Meeting).where(Meeting.id == meeting.id, *is_waiting).values(reminded_at=utc_now())
+                claim_result = await session.execute(claim)
+                if claim_result.rowcount == 1:
+                    claimed_meetings.append(meeting)
+            await session.commit()
+        return claimed_meetings
 
-    async def update_meeting(self, meeting_id: str, **fields_: Any) -> None:
-        await update_where(self._session, MeetingRow, [MeetingRow.id == meeting_id], fields_)
+    async def set_status(self, meeting_id: str, status: str) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(status=status)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
 
-    # participants
+    async def set_started_at(self, meeting_id: str, started_at: datetime) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(started_at=started_at)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def set_ended_at(self, meeting_id: str, ended_at: datetime) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(ended_at=ended_at)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def end_meeting(self, meeting_id: str, ended_at: datetime) -> None:
+        statement = (
+            update(Meeting)
+            .where(Meeting.id == meeting_id)
+            .values(status=MeetingStatus.ENDED.value, ended_at=ended_at)
+        )
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def set_meet_url(self, meeting_id: str, meet_url: str | None) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(meet_url=meet_url)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def set_invite_only(self, meeting_id: str, invite_only: bool) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(invite_only=invite_only)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def reschedule(self, meeting_id: str, scheduled_at: datetime | None) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(scheduled_at=scheduled_at, reminded_at=None)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def set_zoom_password(self, meeting_id: str, password: str) -> None:
+        statement = update(Meeting).where(Meeting.id == meeting_id).values(zoom_password=password)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def set_zoom_token(self, meeting_id: str, zak: str, zak_at: datetime, host_id: str) -> None:
+        statement = (
+            update(Meeting)
+            .where(Meeting.id == meeting_id)
+            .values(zoom_zak=zak, zoom_zak_at=zak_at, zoom_host_id=host_id)
+        )
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
     async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> Participant:
-        await save(self._session, ParticipantRow(meeting_id=meeting_id, user_id=user_id, role=role, display_lang=display_lang))
-        return await self.get_participant(meeting_id, user_id)    # type: ignore[return-value]
+        new_participant = Participant(meeting_id=meeting_id, user_id=user_id, role=role, display_lang=display_lang)
+        async with self._session() as session:
+            session.add(new_participant)
+            await session.commit()
+        saved_participant = await self.get_participant(meeting_id, user_id)
+        return saved_participant    # type: ignore[return-value]
 
     async def get_participant(self, meeting_id: str, user_id: str) -> Participant | None:
-        stmt = (
-            select(ParticipantRow, UserRow)
-            .join(UserRow, UserRow.id == ParticipantRow.user_id)
-            .where(ParticipantRow.meeting_id == meeting_id, ParticipantRow.user_id == user_id)
+        statement = (
+            select(Participant, User)
+            .join(User, User.id == Participant.user_id)
+            .where(Participant.meeting_id == meeting_id, Participant.user_id == user_id)
         )
-        async with self._session() as s:
-            result = (await s.execute(stmt)).first()
-        return _to(Participant, result[0], name=result[1].name, email=result[1].email) if result else None
+        async with self._session() as session:
+            result = await session.execute(statement)
+            row = result.first()
+        if row is None:
+            return None
+        participant, user = row
+        return _with_name(participant, user)
 
     async def list_participants(self, meeting_id: str) -> list[Participant]:
-        stmt = (
-            select(ParticipantRow, UserRow)
-            .join(UserRow, UserRow.id == ParticipantRow.user_id)
-            .where(ParticipantRow.meeting_id == meeting_id)
+        statement = (
+            select(Participant, User)
+            .join(User, User.id == Participant.user_id)
+            .where(Participant.meeting_id == meeting_id)
         )
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).all()
-        parts = [_to(Participant, p, name=u.name, email=u.email) for p, u in rows]
-        order = {"host": 0, "cohost": 1, "member": 2}
-        return sorted(parts, key=lambda p: (order.get(p.role, 3), p.name.lower()))
+        async with self._session() as session:
+            result = await session.execute(statement)
+            rows = result.all()
+        participants = [_with_name(participant, user) for participant, user in rows]
+        return sorted(participants, key=_role_then_name)
 
-    async def update_participant(self, meeting_id: str, user_id: str, **fields_: Any) -> None:
-        await update_where(
-            self._session,
-            ParticipantRow,
-            [ParticipantRow.meeting_id == meeting_id, ParticipantRow.user_id == user_id],
-            fields_,
+    async def set_participant_role(self, meeting_id: str, user_id: str, role: str) -> None:
+        statement = (
+            update(Participant)
+            .where(Participant.meeting_id == meeting_id, Participant.user_id == user_id)
+            .values(role=role)
         )
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    async def set_participant_language(self, meeting_id: str, user_id: str, display_lang: str | None) -> None:
+        statement = (
+            update(Participant)
+            .where(Participant.meeting_id == meeting_id, Participant.user_id == user_id)
+            .values(display_lang=display_lang)
+        )
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+
+def _with_name(participant: Participant, user: User) -> Participant:
+    participant.name = user.name
+    participant.email = user.email
+    return participant
+
+
+def _role_then_name(participant: Participant) -> tuple[int, str]:
+    rank = ROLE_ORDER.get(participant.role, 3)
+    return rank, participant.name.lower()

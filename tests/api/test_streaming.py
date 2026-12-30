@@ -103,8 +103,8 @@ async def test_meetings_left_live_by_a_restart_are_closed_and_finalized():
         async def get_meeting(self, meeting_id):
             return Meeting(id=meeting_id, org_id="o", title=meeting_id, owner_id="u", invite_code="X", status="live")
 
-        async def update_meeting(self, meeting_id, **fields):
-            self.updates[meeting_id] = fields
+        async def end_meeting(self, meeting_id, ended_at):
+            self.updates[meeting_id] = {"status": MeetingStatus.ENDED.value}
 
     done: list[str] = []
 

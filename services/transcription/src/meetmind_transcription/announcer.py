@@ -14,16 +14,19 @@ TIMEOUT_S = 8
 
 class Announcer:
     def __init__(self, server_url: str, api_key: str, name: str, address: str, every_s: float = EVERY_S):
-        self._url = server_url.rstrip("/") + "/api/workers/transcription"
+        base_url = server_url.rstrip("/")
+        self._url = base_url + "/api/workers/transcription"
         self._key = api_key
-        self._body = json.dumps({"name": name, "address": address}).encode()
+        worker = {"name": name, "address": address}
+        self._body = json.dumps(worker).encode()
         self._address = address
         self._every = every_s
         self._status = ""
 
     async def run(self) -> None:
         while True:
-            self._report(await asyncio.to_thread(self._announce))
+            status = await asyncio.to_thread(self._announce)
+            self._report(status)
             await asyncio.sleep(self._every)
 
     async def leave(self) -> None:
@@ -34,7 +37,9 @@ class Announcer:
 
     def _announce(self) -> str:
         try:
-            if json.loads(self._post(""))["reachable"]:
+            response_body = self._post("")
+            answer = json.loads(response_body)
+            if answer["reachable"]:
                 return "connected to the main machine, ready for meetings"
             return f"the main machine cannot connect to {self._address}; check WORKER_IP and the firewall of this machine"
         except urllib.error.HTTPError as exc:
@@ -50,7 +55,11 @@ class Announcer:
         self._status = status
 
     def _post(self, path: str) -> bytes:
-        headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json", "User-Agent": "meetmind-worker"}
+        headers = {
+            "Authorization": f"Bearer {self._key}",
+            "Content-Type": "application/json",
+            "User-Agent": "meetmind-worker",
+        }
         request = urllib.request.Request(self._url + path, data=self._body, headers=headers, method="POST")
         with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
             return response.read()

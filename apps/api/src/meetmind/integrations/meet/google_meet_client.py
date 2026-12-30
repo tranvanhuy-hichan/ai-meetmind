@@ -12,19 +12,6 @@ SPACES_URL = "https://meet.googleapis.com/v2/spaces"
 SCOPE = "https://www.googleapis.com/auth/meetings.space.created"    # only spaces this app creates
 
 
-def _reason(resp: httpx.Response) -> str:
-    try:
-        body = resp.json()
-    except ValueError:
-        return resp.text[:300]
-    error = body.get("error") if isinstance(body, dict) else None
-    if isinstance(error, dict):
-        return str(error.get("message") or error)[:300]
-    if isinstance(body, dict) and body.get("error_description"):
-        return str(body["error_description"])[:300]
-    return str(error or body)[:300]
-
-
 class GoogleMeetRooms:
     def __init__(
         self,
@@ -34,14 +21,16 @@ class GoogleMeetRooms:
         access_type: str = "OPEN",
         client: httpx.AsyncClient | None = None,
     ):
+        if client is None:
+            client = httpx.AsyncClient(timeout=30)
         self._client_id = client_id
         self._client_secret = client_secret
         self._redirect_uri = redirect_uri
         self._access_type = access_type
-        self._http = client or httpx.AsyncClient(timeout=30)
+        self._http = client
 
     def authorize_url(self, state: str) -> str:
-        return AUTH_URL + "?" + urlencode(
+        query = urlencode(
             {
                 "client_id": self._client_id,
                 "redirect_uri": self._redirect_uri,
@@ -52,9 +41,31 @@ class GoogleMeetRooms:
                 "state": state,
             }
         )
+        return AUTH_URL + "?" + query
 
     async def create_room(self, code: str) -> str:
-        token = await self._http.post(
+        access_token = await self._exchange_code(code)
+
+        response = await self._http.post(
+            SPACES_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            json={"config": {"accessType": self._access_type}},
+        )
+        if response.status_code == 403:
+            raise Invalid(
+                "Google không cho tạo phòng. Kiểm tra đã bật Google Meet REST API cho project này, đã thêm scope "
+                f"meetings.space.created và email của bạn là người dùng thử nghiệm. Chi tiết: {_reason(response)}"
+            )
+        if response.status_code != 200:
+            raise Invalid(f"Không tạo được phòng Meet: {_reason(response)}")
+
+        meeting_uri = response.json().get("meetingUri")
+        if not meeting_uri:
+            raise Invalid("Google không trả về link phòng Meet")
+        return str(meeting_uri)
+
+    async def _exchange_code(self, code: str) -> str:
+        response = await self._http.post(
             TOKEN_URL,
             data={
                 "code": code,
@@ -64,23 +75,23 @@ class GoogleMeetRooms:
                 "grant_type": "authorization_code",
             },
         )
-        if token.status_code != 200:
-            raise Invalid(f"Google từ chối mã xác nhận: {_reason(token)}")
-        access = token.json()["access_token"]
+        if response.status_code != 200:
+            raise Invalid(f"Google từ chối mã xác nhận: {_reason(response)}")
+        return response.json()["access_token"]
 
-        room = await self._http.post(
-            SPACES_URL,
-            headers={"Authorization": f"Bearer {access}"},
-            json={"config": {"accessType": self._access_type}},
-        )
-        if room.status_code == 403:
-            raise Invalid(
-                "Google không cho tạo phòng. Kiểm tra đã bật Google Meet REST API cho project này, đã thêm scope "
-                f"meetings.space.created và email của bạn là người dùng thử nghiệm. Chi tiết: {_reason(room)}"
-            )
-        if room.status_code != 200:
-            raise Invalid(f"Không tạo được phòng Meet: {_reason(room)}")
-        uri = room.json().get("meetingUri")
-        if not uri:
-            raise Invalid("Google không trả về link phòng Meet")
-        return str(uri)
+
+def _reason(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return response.text[:300]
+    if not isinstance(body, dict):
+        return str(body)[:300]
+
+    error = body.get("error")
+    if isinstance(error, dict):
+        message = error.get("message") or error
+        return str(message)[:300]
+    if body.get("error_description"):
+        return str(body["error_description"])[:300]
+    return str(error or body)[:300]
