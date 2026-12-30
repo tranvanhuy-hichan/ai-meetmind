@@ -10,12 +10,14 @@ from typing import Awaitable, Callable
 
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import guess_lang
-from meetmind.domain.models import MeetingEvent, MeetingStatus, Segment
+from meetmind.modules.live.transcript_model import MeetingEvent, Segment
+from meetmind.domain.models import MeetingStatus
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import MeetingBot, MeetingLeases, Repository
+from meetmind.modules.live.live_ports import MeetingBot
+from meetmind.application.ports import MeetingLeases, Repository
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.common.topics import PIPELINE_COMMANDS, meeting_topic
-from meetmind.application.services.translation import TranslationService
+from meetmind.modules.live.translation_service import TranslationService
 
 log = logging.getLogger(__name__)
 

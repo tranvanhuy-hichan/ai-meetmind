@@ -8,11 +8,12 @@ import pytest
 
 from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
 from meetmind.integrations.bus.memory_bus_client import MemoryBus
-from meetmind.domain.models import Meeting, MeetingStatus, Segment, Translation
+from meetmind.domain.models import Meeting, MeetingStatus
+from meetmind.modules.live.transcript_model import Segment, Translation
 from meetmind.application.services.recovery import RecoveryService
 from meetmind.integrations.state.memory_state_client import MemoryMeetingLeases
 from meetmind.common.topics import meeting_topic
-from meetmind.application.services.translation import TranslationService
+from meetmind.modules.live.translation_service import TranslationService
 
 pytestmark = pytest.mark.timeout(20)
 

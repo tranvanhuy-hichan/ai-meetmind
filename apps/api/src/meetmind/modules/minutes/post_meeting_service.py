@@ -4,7 +4,8 @@ import logging
 from dataclasses import replace
 
 from meetmind.domain.models import MeetingStatus
-from meetmind.application.ports import ASR, MeetingBot, Repository
+from meetmind.modules.live.live_ports import ASR, MeetingBot
+from meetmind.application.ports import Repository
 from meetmind.common.ports import EventBus
 from meetmind.modules.minutes.minutes_service import MinutesService
 from meetmind.common.topics import meeting_topic

@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from meetmind.domain.models import Connection, Segment
+from meetmind.domain.models import Connection
+from meetmind.modules.live.transcript_model import Segment
 
 
 @pytest.fixture

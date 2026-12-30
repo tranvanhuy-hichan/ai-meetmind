@@ -5,56 +5,14 @@ Adapters live in `adapters/`; the core never imports them.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, AsyncIterator, Protocol
+from typing import Any, Protocol
 
-from meetmind.domain.models import Connection, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation
-from meetmind.domain.workers import Worker, WorkerKind
+from meetmind.domain.models import Connection, Meeting, MeetingPage, MeetingQuery, Participant, PresenterState, RaisedHand, TextMatch
 from meetmind.modules.auth.auth_model import LoginCode, User
 from meetmind.modules.document.document_model import Document
+from meetmind.modules.live.transcript_model import Segment, Translation
 from meetmind.modules.minutes.minutes_model import Minutes, MinutesRecord
 from meetmind.modules.organization.organization_model import Invitation, OrgMember, Organization
-
-
-class MeetingBot(Protocol):
-    """Joins a meeting on an external platform and reports what is said."""
-
-    async def join(self, meeting_id: str, meet_url: str) -> None: ...
-
-    async def leave(self, meeting_id: str) -> None: ...
-
-    def segments(self, meeting_id: str) -> AsyncIterator[Segment]:
-        """Live transcript segments. Finishes when the meeting is over."""
-        ...
-
-    def events(self, meeting_id: str) -> AsyncIterator[MeetingEvent]: ...
-
-    async def get_recording(self, meeting_id: str) -> str | None:
-        """Local path of the recording after the meeting, if available."""
-        ...
-
-
-class RecordingBot(Protocol):
-    """A bot that hears the sound itself and so can write it down."""
-
-    async def start_recording(self, meeting_id: str, path: str) -> None: ...
-
-    async def stop_recording(self, meeting_id: str) -> None:
-        """A `recorded` event follows, with the path, once the file is complete."""
-        ...
-
-
-class ASR(Protocol):
-    async def transcribe_file(self, path: str, lang: str | None = None) -> list[Segment]: ...
-
-
-class Translator(Protocol):
-    async def translate(
-        self,
-        segments: list[Segment],
-        target_lang: str,
-        context: list[Segment] | None = None,
-        glossary: dict[str, str] | None = None,
-    ) -> list[Translation]: ...
 
 
 class MeetRooms(Protocol):
@@ -138,16 +96,6 @@ class MeetingLeases(Protocol):
     async def is_held(self, meeting_id: str) -> bool:
         """True when any process, this one included, owns the meeting."""
         ...
-
-
-class WorkerRegistry(Protocol):
-    """The worker machines that are there now. One that is not announced again within 30 seconds is forgotten."""
-
-    async def announce(self, kind: WorkerKind, worker: Worker) -> None: ...
-
-    async def withdraw(self, kind: WorkerKind, worker: Worker) -> None: ...
-
-    async def alive(self, kind: WorkerKind) -> list[Worker]: ...
 
 
 class MeetingIndex(Protocol):

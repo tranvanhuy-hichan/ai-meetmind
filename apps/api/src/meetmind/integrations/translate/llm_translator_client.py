@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from meetmind.common.languages import language_name
-from meetmind.domain.models import Segment, Translation
+from meetmind.modules.live.transcript_model import Segment, Translation
 from meetmind.common.ports import LLM
 
 

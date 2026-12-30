@@ -10,7 +10,7 @@ from meetmind.modules.recording.recording_ports import AudioEncoder, RecordingRe
 from meetmind.application.ports import MeetingLeases
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.application.services.access import AccessService
-from meetmind.application.services.live_pipeline import LivePipeline
+from meetmind.modules.live.live_pipeline_service import LivePipeline
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.domain.models import MeetingStatus

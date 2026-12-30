@@ -13,7 +13,7 @@ from starlette.testclient import TestClient
 from meetmind.api.main import create_app
 from meetmind.api.settings import Settings, load_config
 from meetmind.common.errors import Invalid
-from meetmind.domain.workers import Worker, WorkerKind, parse_worker
+from meetmind.modules.live.worker_model import Worker, WorkerKind, parse_worker
 from meetmind.integrations.gateway_client import GatewayWorkers
 from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool, TranscriptionServer
 from meetmind.integrations.state.memory_state_client import MemoryWorkerRegistry

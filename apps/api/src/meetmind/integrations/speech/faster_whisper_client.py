@@ -1,7 +1,7 @@
 """Optional local recording ASR: translate engine output into domain segments."""
 import uuid
 
-from meetmind.domain.models import Segment
+from meetmind.modules.live.transcript_model import Segment
 
 
 class FasterWhisperASR:

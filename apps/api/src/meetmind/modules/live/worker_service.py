@@ -4,8 +4,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from meetmind.application.ports import WorkerRegistry
-from meetmind.domain.workers import Worker, WorkerKind
+from meetmind.modules.live.live_ports import WorkerRegistry
+from meetmind.modules.live.worker_model import Worker, WorkerKind
 
 log = logging.getLogger(__name__)
 

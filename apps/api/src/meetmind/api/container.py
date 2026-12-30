@@ -39,7 +39,7 @@ from meetmind.modules.organization.organization_service import OrgService
 from meetmind.application.services.directory import MeetingDirectory
 from meetmind.modules.guest.guest_service import GuestService
 from meetmind.modules.document.document_service import DocumentService
-from meetmind.application.services.live_pipeline import LivePipeline
+from meetmind.modules.live.live_pipeline_service import LivePipeline
 from meetmind.application.services.meetings import MeetingService
 from meetmind.application.services.meet_rooms import MeetRoomService
 from meetmind.modules.minutes.minutes_service import MinutesService
@@ -54,10 +54,10 @@ from meetmind.modules.recording.recording_service import RecordingArchive, Recor
 from meetmind.application.services.recovery import RecoveryService
 from meetmind.application.services.reminders import ReminderService
 from meetmind.modules.task.task_service import TaskService
-from meetmind.application.services.translation import TranslationService
+from meetmind.modules.live.translation_service import TranslationService
 from meetmind.application.services.video_rooms import VideoRoomService
-from meetmind.application.services.workers import WorkerAnnouncer
-from meetmind.domain.workers import parse_worker
+from meetmind.modules.live.worker_service import WorkerAnnouncer
+from meetmind.modules.live.worker_model import parse_worker
 from meetmind.integrations.gateway_client import GatewayWorkers
 from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
 

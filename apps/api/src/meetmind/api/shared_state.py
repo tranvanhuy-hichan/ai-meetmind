@@ -7,7 +7,8 @@ from redis.asyncio import Redis
 
 from meetmind.api.settings import Settings
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import HandStore, MeetingLeases, PresenceStore, PresenterStore, WorkerRegistry
+from meetmind.application.ports import HandStore, MeetingLeases, PresenceStore, PresenterStore
+from meetmind.modules.live.live_ports import WorkerRegistry
 from meetmind.integrations.bus.memory_bus_client import MemoryBus
 from meetmind.integrations.bus.redis_bus_client import RedisBus
 from meetmind.integrations.state.memory_state_client import MemoryMeetingLeases, MemoryPresenceStore, MemoryHandStore, MemoryPresenterStore, MemoryWorkerRegistry

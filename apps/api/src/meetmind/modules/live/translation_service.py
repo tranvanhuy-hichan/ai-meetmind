@@ -4,9 +4,10 @@ import asyncio
 import logging
 from collections import deque
 
-from meetmind.domain.models import Segment
+from meetmind.modules.live.transcript_model import Segment
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import Repository, Translator
+from meetmind.application.ports import Repository
+from meetmind.modules.live.live_ports import Translator
 from meetmind.common.topics import meeting_topic
 
 log = logging.getLogger(__name__)

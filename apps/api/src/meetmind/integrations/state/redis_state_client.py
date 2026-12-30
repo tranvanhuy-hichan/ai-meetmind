@@ -9,7 +9,7 @@ from typing import Callable
 from redis.asyncio import Redis
 
 from meetmind.domain.models import Connection, PresenterState, RaisedHand
-from meetmind.domain.workers import Worker, WorkerKind
+from meetmind.modules.live.worker_model import Worker, WorkerKind
 
 PRESENCE_TTL_S = 60
 PRESENTER_TTL_S = 24 * 3600

@@ -12,7 +12,8 @@ from meetmind.common.dates import local_date, parse_due_date
 from meetmind.common.errors import Invalid
 from meetmind.common.ports import LLM
 from meetmind.common.text import fold
-from meetmind.domain.models import Participant, Segment
+from meetmind.domain.models import Participant
+from meetmind.modules.live.transcript_model import Segment
 from meetmind.modules.minutes.minutes_mapper import minutes_from_dict
 from meetmind.modules.minutes.minutes_model import ActionItem, Minutes, MinutesRecord
 from meetmind.modules.task.task_model import Task

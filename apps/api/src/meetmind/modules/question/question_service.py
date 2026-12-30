@@ -12,7 +12,7 @@ from meetmind.modules.minutes.minutes_service import format_transcript, label_se
 from meetmind.modules.minutes.minutes_mapper import minutes_lines
 from meetmind.common.errors import Invalid
 from meetmind.modules.question.question_model import Answer
-from meetmind.domain.models import Segment
+from meetmind.modules.live.transcript_model import Segment
 from meetmind.common.text import fold
 
 log = logging.getLogger(__name__)

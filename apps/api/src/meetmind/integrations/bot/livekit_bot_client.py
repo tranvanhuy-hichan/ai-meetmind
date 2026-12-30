@@ -10,7 +10,7 @@ from typing import AsyncIterator, Awaitable, Callable
 
 from livekit import rtc
 
-from meetmind.domain.models import MeetingEvent, Segment
+from meetmind.modules.live.transcript_model import MeetingEvent, Segment
 from meetmind.domain.platforms import livekit_room
 from meetmind.integrations.audio.loudest_microphone import LoudestMicrophone
 from meetmind.integrations.audio.audio_mixer import AudioMixer

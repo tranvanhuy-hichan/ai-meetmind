@@ -16,7 +16,7 @@ from meetmind.application.services.access import AccessService
 from meetmind.modules.auth.auth_service import normalize_email
 from meetmind.modules.organization.invitation_service import InvitationService
 from meetmind.modules.organization.organization_model import InviteResult
-from meetmind.application.services.live_pipeline import LivePipeline
+from meetmind.modules.live.live_pipeline_service import LivePipeline
 from meetmind.common.mail import meeting_invite_mail
 from meetmind.modules.organization.organization_service import MAX_INVITES_AT_ONCE, login_link
 from meetmind.common.topics import meeting_topic

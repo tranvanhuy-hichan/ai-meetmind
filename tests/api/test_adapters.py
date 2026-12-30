@@ -136,7 +136,7 @@ async def test_attendee_bot_follows_captions_that_grow_in_place():
 
 async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
     """The model sees L1, L2... and may cite them (or invent ids); the stored minutes carry real segment ids only."""
-    from meetmind.domain.models import Segment
+    from meetmind.modules.live.transcript_model import Segment
     from meetmind.modules.minutes.minutes_service import MinutesService, format_transcript, label_segments
 
     segs = [Segment(id=f"seg_{i:08x}", meeting_id="m", speaker="A", start_ms=i * 1000, end_ms=i * 1000 + 500, text=f"dòng {i}") for i in range(3)]
