@@ -17,7 +17,7 @@ from meetmind.modules.live.transcript_model import MeetingEvent, Segment
 from meetmind.modules.live.translation_service import TranslationService
 from meetmind.modules.meeting.meeting_model import MeetingStatus
 from meetmind.modules.meeting.meeting_ports import MeetingLeases, MeetingRepository
-from meetmind.modules.meeting.presence_service import PresenceRegistry
+from meetmind.modules.room.presence_service import PresenceRegistry
 
 log = logging.getLogger(__name__)
 

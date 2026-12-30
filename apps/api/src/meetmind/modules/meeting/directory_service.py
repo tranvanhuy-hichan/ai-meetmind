@@ -4,7 +4,7 @@ from meetmind.common.text import fold
 from meetmind.modules.meeting.meeting_model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
 from meetmind.modules.meeting.meeting_ports import MeetingIndex
 from meetmind.modules.meeting.platform_model import LIVEKIT
-from meetmind.modules.meeting.presence_service import PresenceRegistry
+from meetmind.modules.room.presence_service import PresenceRegistry
 from meetmind.modules.minutes.minutes_mapper import minutes_lines
 from meetmind.modules.minutes.minutes_ports import MinutesRepository
 from meetmind.modules.organization.organization_ports import OrganizationRepository

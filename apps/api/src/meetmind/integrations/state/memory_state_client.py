@@ -5,7 +5,7 @@ import time
 from dataclasses import replace
 from typing import Callable
 
-from meetmind.modules.meeting.meeting_model import Connection, PresenterState, RaisedHand
+from meetmind.modules.room.room_model import Connection, PresenterState, RaisedHand
 from meetmind.modules.live.worker_model import Worker, WorkerKind
 
 

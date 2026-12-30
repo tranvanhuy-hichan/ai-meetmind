@@ -3,71 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Protocol
 
-from meetmind.modules.meeting.meeting_model import Connection, Meeting, MeetingPage, MeetingQuery, Participant, PresenterState, RaisedHand, TextMatch
-
-
-class MeetRooms(Protocol):
-    def authorize_url(self, state: str) -> str: ...
-
-    async def create_room(self, code: str) -> str:
-        """Exchanges the authorization code and creates a room. Returns its meeting URL."""
-        ...
-
-
-class VideoRooms(Protocol):
-    """Rooms on a media server that MeetMind runs its own meetings on."""
-
-    url: str
-
-    def issue_token(self, room: str, identity: str, name: str, audio_only: bool = False) -> str:
-        """A short-lived pass that lets one person into one room."""
-        ...
-
-    async def close(self, room: str) -> None:
-        """Disconnects everybody. Closing a room that is already gone is not an error."""
-        ...
-
-
-class PresenceStore(Protocol):
-    """Open connections per meeting. A connection that is not saved again in time counts as gone."""
-
-    async def save(self, conn: Connection) -> None: ...
-
-    async def remove(self, conn: Connection) -> None: ...
-
-    async def connections(self, meeting_id: str) -> list[Connection]: ...
-
-
-class PresenterStore(Protocol):
-    async def get(self, meeting_id: str) -> PresenterState | None: ...
-
-    async def put(self, meeting_id: str, state: PresenterState) -> None: ...
-
-    async def put_if_absent(self, meeting_id: str, state: PresenterState) -> bool:
-        """False when somebody else became the presenter first."""
-        ...
-
-    async def move(self, meeting_id: str, user_id: str, position: dict) -> int | None:
-        """Stores the position and returns its sequence number; None when `user_id` is no longer the presenter."""
-        ...
-
-    async def delete(self, meeting_id: str) -> bool:
-        """True when there was a presenter to remove."""
-        ...
-
-
-class HandStore(Protocol):
-    async def add(self, meeting_id: str, user_id: str, name: str) -> None:
-        """A hand that is up already keeps its place."""
-        ...
-
-    async def remove(self, meeting_id: str, user_id: str) -> None: ...
-
-    async def clear(self, meeting_id: str) -> None: ...
-
-    async def list(self, meeting_id: str) -> list[RaisedHand]:
-        """First raised first."""
-        ...
+from meetmind.modules.meeting.meeting_model import Meeting, MeetingPage, MeetingQuery, Participant, TextMatch
 
 
 class MeetingLeases(Protocol):

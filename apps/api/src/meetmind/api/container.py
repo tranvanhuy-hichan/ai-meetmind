@@ -42,17 +42,17 @@ from meetmind.modules.live.worker_model import parse_worker
 from meetmind.modules.live.worker_service import WorkerAnnouncer
 from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.meeting.directory_service import MeetingDirectory
-from meetmind.modules.meeting.hand_service import HandService
-from meetmind.modules.meeting.meet_room_service import MeetRoomService
+from meetmind.modules.room.hand_service import HandService
+from meetmind.modules.video_room.meet_room_service import MeetRoomService
 from meetmind.modules.meeting.meeting_index_repository import SqlMeetingIndex
 from meetmind.modules.meeting.meeting_ports import MeetingRepository
 from meetmind.modules.meeting.meeting_repository import SqlMeetingRepository
 from meetmind.modules.meeting.meeting_service import MeetingService
-from meetmind.modules.meeting.presence_service import PresenceRegistry
-from meetmind.modules.meeting.presenter_service import PresenterService
+from meetmind.modules.room.presence_service import PresenceRegistry
+from meetmind.modules.room.presenter_service import PresenterService
 from meetmind.modules.meeting.recovery_service import RecoveryService
-from meetmind.modules.meeting.reminder_service import ReminderService
-from meetmind.modules.meeting.video_room_service import VideoRoomService
+from meetmind.modules.reminder.reminder_service import ReminderService
+from meetmind.modules.video_room.video_room_service import VideoRoomService
 from meetmind.modules.minutes.minutes_ports import MinutesExporter, MinutesRepository
 from meetmind.modules.minutes.minutes_repository import SqlMinutesRepository
 from meetmind.modules.minutes.minutes_service import MinutesService
