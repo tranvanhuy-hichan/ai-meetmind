@@ -7,8 +7,8 @@ from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.api.security import create_token
 from meetmind.common.errors import Invalid
-from meetmind.modules.guest.guest_model import is_guest
-from meetmind.domain.models import User
+from meetmind.modules.auth.auth_mapper import user_view
+from meetmind.modules.auth.auth_model import User
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -29,12 +29,6 @@ class GoogleBody(BaseModel):
 
 class ProfileBody(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-
-
-def user_view(user: User) -> dict:
-    if is_guest(user.email):
-        return {"id": user.id, "email": "", "name": user.name, "is_guest": True}
-    return {"id": user.id, "email": user.email, "name": user.name, "is_guest": False}
 
 
 @router.post("/auth/request-code")

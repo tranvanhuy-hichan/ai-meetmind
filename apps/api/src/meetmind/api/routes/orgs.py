@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
-from meetmind.domain.models import User
+from meetmind.modules.auth.auth_model import User
 from meetmind.application.services.invitations import InviteResult
 
 router = APIRouter(prefix="/api/orgs", tags=["organizations"])

@@ -28,10 +28,11 @@ from meetmind.api.adapters import transcription_key
 from meetmind.api.settings import Settings
 from meetmind.api.shared_state import SharedState, build_shared_state
 from meetmind.common.ports import EmailSender, EventBus, ObjectStore
-from meetmind.application.ports import IdentityVerifier, MinutesExporter
+from meetmind.modules.auth.auth_ports import IdentityVerifier
+from meetmind.application.ports import MinutesExporter
 from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.application.services.access import AccessService
-from meetmind.application.services.auth import AuthService
+from meetmind.modules.auth.auth_service import AuthService
 from meetmind.modules.chat.chat_service import ChatService
 from meetmind.application.services.invitations import InvitationService
 from meetmind.application.services.orgs import OrgService

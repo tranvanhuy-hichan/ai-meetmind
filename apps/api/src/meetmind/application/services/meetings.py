@@ -13,7 +13,7 @@ from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.common.ports import EventBus
 from meetmind.application.ports import Repository
 from meetmind.application.services.access import AccessService
-from meetmind.application.services.auth import normalize_email
+from meetmind.modules.auth.auth_service import normalize_email
 from meetmind.application.services.invitations import InvitationService, InviteResult
 from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.common.mail import meeting_invite_mail

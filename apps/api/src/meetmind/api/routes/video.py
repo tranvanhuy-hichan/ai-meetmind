@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.common.errors import Invalid
-from meetmind.domain.models import User
+from meetmind.modules.auth.auth_model import User
 
 router = APIRouter(prefix="/api/meetings", tags=["video"])
 

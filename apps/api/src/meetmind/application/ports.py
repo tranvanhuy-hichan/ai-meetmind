@@ -7,8 +7,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import Connection, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation, User, VerifiedIdentity
+from meetmind.domain.models import Connection, Invitation, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation
 from meetmind.domain.workers import Worker, WorkerKind
+from meetmind.modules.auth.auth_model import LoginCode, User
 from meetmind.modules.document.document_model import Document
 
 
@@ -52,12 +53,6 @@ class Translator(Protocol):
         context: list[Segment] | None = None,
         glossary: dict[str, str] | None = None,
     ) -> list[Translation]: ...
-
-
-class IdentityVerifier(Protocol):
-    async def verify(self, credential: str) -> VerifiedIdentity:
-        """Checks a credential from the identity provider; raises Invalid if it is not acceptable."""
-        ...
 
 
 class MeetRooms(Protocol):

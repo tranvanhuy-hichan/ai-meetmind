@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from meetmind.application.ports import VideoRooms
 from meetmind.application.services.access import AccessService
 from meetmind.common.errors import Invalid
-from meetmind.domain.models import User
+from meetmind.modules.auth.auth_model import User
 from meetmind.domain.platforms import LIVEKIT, livekit_room
 
 

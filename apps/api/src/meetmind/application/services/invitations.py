@@ -5,7 +5,8 @@ import uuid
 from dataclasses import dataclass, field
 
 from meetmind.common.models import EmailMessage
-from meetmind.domain.models import Invitation, User
+from meetmind.domain.models import Invitation
+from meetmind.modules.auth.auth_model import User
 from meetmind.common.ports import EmailSender
 from meetmind.application.ports import Repository
 

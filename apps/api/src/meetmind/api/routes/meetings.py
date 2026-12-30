@@ -11,7 +11,8 @@ from meetmind.integrations.meet.zoom_client import sdk_signature
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import LANGUAGES
 from meetmind.modules.guest.guest_model import is_guest
-from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant, User
+from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant
+from meetmind.modules.auth.auth_model import User
 from meetmind.domain.platforms import zoom_meeting_number
 from meetmind.modules.document.document_mapper import document_view
 

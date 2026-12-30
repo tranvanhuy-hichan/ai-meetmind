@@ -5,7 +5,7 @@ from urllib.parse import quote
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.domain.models import Invitation, OrgMember, OrgRole, Organization
 from meetmind.application.ports import Repository
-from meetmind.application.services.auth import normalize_email
+from meetmind.modules.auth.auth_service import normalize_email
 from meetmind.application.services.invitations import InvitationService, InviteResult
 from meetmind.common.mail import org_invite_mail
 

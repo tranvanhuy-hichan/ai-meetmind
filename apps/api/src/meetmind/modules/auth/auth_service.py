@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from meetmind.common.errors import Invalid
 from meetmind.modules.guest.guest_model import is_guest
-from meetmind.domain.models import LoginCode, User, VerifiedIdentity
+from meetmind.modules.auth.auth_model import LoginCode, User, VerifiedIdentity
 from meetmind.common.ports import EmailSender
 from meetmind.application.ports import Repository
 from meetmind.application.services.invitations import InvitationService

@@ -45,13 +45,6 @@ class OrgRole(str, Enum):
 
 
 @dataclass
-class User:
-    id: str
-    email: str
-    name: str
-
-
-@dataclass
 class Organization:
     id: str
     name: str
@@ -82,15 +75,6 @@ class Invitation:
     meeting_id: str | None = None
     created_at: datetime | None = None
     accepted_at: datetime | None = None
-
-
-@dataclass
-class LoginCode:
-    email: str
-    code_hash: str
-    expires_at: datetime
-    created_at: datetime
-    attempts: int = 0
 
 
 @dataclass
@@ -186,14 +170,6 @@ class MinutesRecord:
     minutes: Minutes
     status: str = "draft"  # draft | final
     updated_at: datetime | None = None
-
-
-@dataclass
-class VerifiedIdentity:
-    """Who an external identity provider says the person is. `email` is always verified by the provider."""
-
-    email: str
-    name: str = ""
 
 
 @dataclass
