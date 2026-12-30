@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import AsyncIterator
 
-from meetmind.infrastructure.demo_data import SCRIPT
+from meetmind.integrations.bot.demo_script import SCRIPT
 from meetmind.domain.models import MeetingEvent, Segment
 
 

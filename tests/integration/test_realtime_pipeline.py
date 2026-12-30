@@ -11,10 +11,10 @@ import pytest
 from starlette.testclient import TestClient
 
 from meetmind_transcription.realtime import BYTES_PER_SECOND, RealtimeSession
-from meetmind.infrastructure.bot.attendee import AttendeeBot
+from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
 from meetmind_transcription.app import WhisperSettings, create_app
 from meetmind.domain.models import Segment
-from meetmind.infrastructure.speech.pool import TranscriptionPool, TranscriptionServer
+from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool, TranscriptionServer
 
 PCM = struct.pack('<h', 4000) * 8000  # .5 seconds of non-silent PCM
 

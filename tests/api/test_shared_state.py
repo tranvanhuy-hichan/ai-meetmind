@@ -13,8 +13,8 @@ from meetmind.application.services.recovery import RecoveryService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid
 from meetmind.domain.models import Connection, Meeting, MeetingEvent, PresenterState
-from meetmind.infrastructure.bus.redis import RedisBus
-from meetmind.infrastructure.state.redis import RedisHandStore, RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
+from meetmind.integrations.bus.redis_bus_client import RedisBus
+from meetmind.integrations.state.redis_state_client import RedisHandStore, RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
 
 
 @pytest.fixture

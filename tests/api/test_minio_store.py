@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 
-from meetmind.infrastructure.storage.minio_store import MinioStore
+from meetmind.integrations.storage.minio_storage_client import MinioStore
 
 ENDPOINT = os.environ.get("MEETMIND_TEST_MINIO")
 pytestmark = pytest.mark.skipif(not ENDPOINT, reason="set MEETMIND_TEST_MINIO to run against a real MinIO")

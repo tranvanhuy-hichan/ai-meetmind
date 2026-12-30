@@ -12,10 +12,10 @@ from livekit import rtc
 
 from meetmind.domain.models import MeetingEvent, Segment
 from meetmind.domain.platforms import livekit_room
-from meetmind.infrastructure.audio.gate import LoudestMicrophone
-from meetmind.infrastructure.audio.mixer import AudioMixer
-from meetmind.infrastructure.meet.livekit import LiveKitRooms
-from meetmind.infrastructure.speech.whisper_stream import SAMPLE_RATE, WhisperClient, WhisperStream
+from meetmind.integrations.audio.loudest_microphone import LoudestMicrophone
+from meetmind.integrations.audio.audio_mixer import AudioMixer
+from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
+from meetmind.integrations.speech.whisper_stream_client import SAMPLE_RATE, WhisperClient, WhisperStream
 
 log = logging.getLogger(__name__)
 

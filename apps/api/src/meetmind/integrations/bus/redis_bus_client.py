@@ -8,7 +8,7 @@ from datetime import datetime
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from meetmind.infrastructure.bus.memory import MemoryBus, MemorySubscription
+from meetmind.integrations.bus.memory_bus_client import MemoryBus, MemorySubscription
 
 log = logging.getLogger(__name__)
 

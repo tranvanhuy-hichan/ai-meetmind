@@ -11,7 +11,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import WebSocketException
 
 from meetmind.domain.models import Segment
-from meetmind.infrastructure.speech.pool import TranscriptionPool
+from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
 
 log = logging.getLogger(__name__)
 

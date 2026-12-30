@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from meetmind.api.main import create_app
 from meetmind.api.settings import Settings, load_config
-from meetmind.infrastructure.audio.mixer import AudioMixer
+from meetmind.integrations.audio.audio_mixer import AudioMixer
 from tests.conftest import Session
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")

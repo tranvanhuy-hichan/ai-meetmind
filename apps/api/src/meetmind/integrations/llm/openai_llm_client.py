@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from meetmind.infrastructure.llm.prompts import PromptLibrary
+from meetmind.integrations.llm.prompt_library import PromptLibrary
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from meetmind.infrastructure.demo_data import SCRIPT
+from meetmind.integrations.bot.demo_script import SCRIPT
 from meetmind.domain.models import Segment, Translation
 
 _TABLE = {(line["text"], lang): text for line in SCRIPT for lang, text in line["tr"].items()}

@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from meetmind.infrastructure.speech.whisper_stream import SAMPLE_RATE
+from meetmind.integrations.speech.whisper_stream_client import SAMPLE_RATE
 
 
 class FfmpegEncoder:

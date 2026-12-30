@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from meetmind.infrastructure.speech.whisper_stream import SAMPLE_RATE
+from meetmind.integrations.speech.whisper_stream_client import SAMPLE_RATE
 
 _BYTES = 2  # 16-bit mono
 _GAP = SAMPLE_RATE // 2  # a microphone quieter than this long starts again at the present moment

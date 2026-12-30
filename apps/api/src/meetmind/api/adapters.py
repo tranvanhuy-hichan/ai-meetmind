@@ -8,24 +8,24 @@ from typing import Any, Awaitable, Callable
 from meetmind.application.ports import ASR, Embedder, MeetingBot, Translator, WorkerRegistry
 from meetmind.common.ports import LLM, EmailSender, ObjectStore
 from meetmind.domain.platforms import LIVEKIT, MEET, ZOOM
-from meetmind.infrastructure.asr.faster_whisper import FasterWhisperASR
-from meetmind.infrastructure.bot.attendee import AttendeeBot
-from meetmind.infrastructure.bot.fake import FakeBot
-from meetmind.infrastructure.bot.livekit import LiveKitBot
-from meetmind.infrastructure.bot.router import PlatformBotRouter
-from meetmind.infrastructure.email.console import ConsoleEmailSender
-from meetmind.infrastructure.email.smtp import SmtpEmailSender
-from meetmind.infrastructure.llm.demo import DemoLLM
-from meetmind.infrastructure.llm.embeddings import DemoEmbedder, OpenAICompatEmbedder
-from meetmind.infrastructure.llm.openai_compat import OpenAICompatLLM
-from meetmind.infrastructure.llm.prompts import PromptLibrary
-from meetmind.infrastructure.meet.livekit import LiveKitRooms
-from meetmind.infrastructure.speech.pool import TranscriptionPool, TranscriptionServer
-from meetmind.infrastructure.speech.whisper_stream import WhisperClient
-from meetmind.infrastructure.storage.local import LocalStore
-from meetmind.infrastructure.storage.minio_store import MinioStore
-from meetmind.infrastructure.translate.demo import DemoTranslator
-from meetmind.infrastructure.translate.llm import LLMTranslator
+from meetmind.integrations.speech.faster_whisper_client import FasterWhisperASR
+from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
+from meetmind.integrations.bot.fake_bot_client import FakeBot
+from meetmind.integrations.bot.livekit_bot_client import LiveKitBot
+from meetmind.integrations.bot.bot_router_client import PlatformBotRouter
+from meetmind.integrations.email.console_email_client import ConsoleEmailSender
+from meetmind.integrations.email.smtp_email_client import SmtpEmailSender
+from meetmind.integrations.llm.demo_llm_client import DemoLLM
+from meetmind.integrations.llm.embedding_client import DemoEmbedder, OpenAICompatEmbedder
+from meetmind.integrations.llm.openai_llm_client import OpenAICompatLLM
+from meetmind.integrations.llm.prompt_library import PromptLibrary
+from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
+from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool, TranscriptionServer
+from meetmind.integrations.speech.whisper_stream_client import WhisperClient
+from meetmind.integrations.storage.local_storage_client import LocalStore
+from meetmind.integrations.storage.minio_storage_client import MinioStore
+from meetmind.integrations.translate.demo_translator_client import DemoTranslator
+from meetmind.integrations.translate.llm_translator_client import LLMTranslator
 
 _WHISPER_HEALTH_URL = "http://localhost:8178/health"
 

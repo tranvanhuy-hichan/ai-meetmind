@@ -9,7 +9,7 @@ import httpx
 import pytest
 from starlette.testclient import TestClient
 
-from meetmind.infrastructure.meet.google import GoogleMeetRooms
+from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
 from meetmind.api.main import create_app
 from meetmind.api.settings import Settings, load_config
 from meetmind.common.errors import Invalid

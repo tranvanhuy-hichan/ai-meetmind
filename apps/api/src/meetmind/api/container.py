@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from meetmind.infrastructure.audio.ffmpeg import FfmpegEncoder
-from meetmind.infrastructure.auth.google import GoogleIdentityVerifier
+from meetmind.integrations.audio.ffmpeg_encoder import FfmpegEncoder
+from meetmind.integrations.auth.google_identity_client import GoogleIdentityVerifier
 from meetmind.infrastructure.db.collaboration import SqlChatStore
 from meetmind.infrastructure.db.guests import SqlGuestStore
 from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
@@ -16,20 +16,20 @@ from meetmind.infrastructure.db.recordings import SqlRecordingStore
 from meetmind.infrastructure.db.sql import SqlRepository
 from meetmind.infrastructure.db.vectors import SqlVectorStore
 from meetmind.infrastructure.db.tasks import SqlTaskStore
-from meetmind.infrastructure.docproc.libreoffice import LibreOfficeProcessor
-from meetmind.infrastructure.email.console import ConsoleEmailSender
-from meetmind.infrastructure.export.docx import DocxExporter
-from meetmind.infrastructure.export.markdown import MarkdownExporter
-from meetmind.infrastructure.meet.google import GoogleMeetRooms
-from meetmind.infrastructure.meet.livekit import LiveKitRooms
-from meetmind.infrastructure.meet.zoom import ZoomMeetRooms
+from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
+from meetmind.integrations.email.console_email_client import ConsoleEmailSender
+from meetmind.integrations.export.docx_exporter import DocxExporter
+from meetmind.integrations.export.markdown_exporter import MarkdownExporter
+from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
+from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
+from meetmind.integrations.meet.zoom_client import ZoomMeetRooms
 from meetmind.api.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator
 from meetmind.api.adapters import transcription_key
 from meetmind.api.settings import Settings
 from meetmind.api.shared_state import SharedState, build_shared_state
 from meetmind.common.ports import EmailSender, EventBus, ObjectStore
 from meetmind.application.ports import IdentityVerifier, MinutesExporter
-from meetmind.infrastructure.llm.prompts import PromptLibrary
+from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.application.services.access import AccessService
 from meetmind.application.services.auth import AuthService
 from meetmind.application.services.chat import ChatService
@@ -57,8 +57,8 @@ from meetmind.application.services.translation import TranslationService
 from meetmind.application.services.video_rooms import VideoRoomService
 from meetmind.application.services.workers import WorkerAnnouncer
 from meetmind.domain.workers import parse_worker
-from meetmind.infrastructure.gateway import GatewayWorkers
-from meetmind.infrastructure.speech.pool import TranscriptionPool
+from meetmind.integrations.gateway_client import GatewayWorkers
+from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
 
 log = logging.getLogger(__name__)
 

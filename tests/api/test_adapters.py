@@ -6,10 +6,10 @@ import json
 import httpx
 import pytest
 
-from meetmind.infrastructure.bot.attendee import AttendeeBot
-from meetmind.infrastructure.llm.openai_compat import LLMError, OpenAICompatLLM
+from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
+from meetmind.integrations.llm.openai_llm_client import LLMError, OpenAICompatLLM
 from meetmind.common.languages import guess_lang
-from meetmind.infrastructure.llm.prompts import PromptLibrary
+from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.application.services.minutes import minutes_from_dict
 
 

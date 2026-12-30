@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
-from meetmind.infrastructure.meet.zoom import ZoomMeetRooms
+from meetmind.integrations.meet.zoom_client import ZoomMeetRooms
 from meetmind.common.errors import Invalid
 
 pytestmark = pytest.mark.timeout(30)
@@ -62,7 +62,7 @@ async def test_create_room_explains_what_to_check_when_zoom_refuses():
 def test_sdk_signature_and_meeting_number():
     import jwt
 
-    from meetmind.infrastructure.meet.zoom import sdk_signature
+    from meetmind.integrations.meet.zoom_client import sdk_signature
     from meetmind.domain.platforms import zoom_meeting_number
 
     token = sdk_signature("key", "secret", "123456789")

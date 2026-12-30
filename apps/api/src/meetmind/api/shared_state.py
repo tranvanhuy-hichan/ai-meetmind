@@ -8,22 +8,10 @@ from redis.asyncio import Redis
 from meetmind.api.settings import Settings
 from meetmind.common.ports import EventBus
 from meetmind.application.ports import HandStore, MeetingLeases, PresenceStore, PresenterStore, WorkerRegistry
-from meetmind.infrastructure.bus.memory import MemoryBus
-from meetmind.infrastructure.bus.redis import RedisBus
-from meetmind.infrastructure.state.memory import (
-    MemoryMeetingLeases,
-    MemoryPresenceStore,
-    MemoryHandStore,
-    MemoryPresenterStore,
-    MemoryWorkerRegistry,
-)
-from meetmind.infrastructure.state.redis import (
-    RedisMeetingLeases,
-    RedisPresenceStore,
-    RedisHandStore,
-    RedisPresenterStore,
-    RedisWorkerRegistry,
-)
+from meetmind.integrations.bus.memory_bus_client import MemoryBus
+from meetmind.integrations.bus.redis_bus_client import RedisBus
+from meetmind.integrations.state.memory_state_client import MemoryMeetingLeases, MemoryPresenceStore, MemoryHandStore, MemoryPresenterStore, MemoryWorkerRegistry
+from meetmind.integrations.state.redis_state_client import RedisMeetingLeases, RedisPresenceStore, RedisHandStore, RedisPresenterStore, RedisWorkerRegistry
 
 
 @dataclass
