@@ -28,7 +28,7 @@ class TaskRow(Base):
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class SqlTaskRepository:
+class TaskRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -39,6 +39,7 @@ class SqlTaskRepository:
         return [_to(Task, row) for row in rows]
 
     async def replace(self, meeting_id: str, tasks: list[Task]) -> None:
+        """Makes these the tasks of the meeting. Those already known keep whether they are done."""
         async with self._session() as s:
             rows = (await s.execute(select(TaskRow).where(TaskRow.meeting_id == meeting_id))).scalars().all()
             known = {row.id: row for row in rows}
@@ -64,6 +65,7 @@ class SqlTaskRepository:
             await s.commit()
 
     async def find(self, user_id: str, only_mine: bool, is_done: bool, page: int, page_size: int) -> Page:
+        """ListedTask items of the meetings the user is in: their own first, then by due date."""
         conditions = [ParticipantRow.user_id == user_id, TaskRow.is_done.is_(is_done)]
         if only_mine:
             conditions.append(TaskRow.owner_id == user_id)
@@ -85,6 +87,7 @@ class SqlTaskRepository:
         return Page([ListedTask(_to(Task, row), title, role) for row, title, role in rows], total)
 
     async def claim_due(self, first: date, last: date) -> list[Task]:
+        """Open tasks with an owner, due in that range, that nobody was reminded of. Each is returned only once."""
         is_waiting = [TaskRow.is_done.is_(False), TaskRow.reminded_at.is_(None), TaskRow.owner_id.is_not(None)]
         claimed = []
         async with self._session() as s:

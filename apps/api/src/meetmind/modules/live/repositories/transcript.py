@@ -35,7 +35,7 @@ class TranslationRow(Base):
     model: Mapped[str] = mapped_column(String(64), default="")
 
 
-class SqlTranscriptRepository:
+class TranscriptRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 

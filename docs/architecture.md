@@ -43,7 +43,7 @@ Mỗi lần lưu biên bản, `MinutesService` ghép từng công việc với b
 
 Socket phòng họp nhận token qua subprotocol (`meetmind`, token), không qua địa chỉ, để token không nằm trong log.
 
-`meetmind.app.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Service và model không import FastAPI, SQLAlchemy, HTTP client hoặc adapter; chúng chỉ biết interface trong `ports`. Mỗi module có repository riêng, service chỉ nhận những cái nó dùng.
+`meetmind.app.container` là composition root: lựa chọn adapter từ cấu hình và gắn vào các use case. Service và model không import FastAPI, SQLAlchemy, HTTP client hoặc adapter. Dịch vụ bên ngoài (bot, lưu file, AI, email, trạng thái dùng chung) đứng sau interface trong `ports` vì có nhiều cách cài đặt. Database thì không: mỗi module có repository riêng và service gọi thẳng class đó, chỉ nhận những cái nó dùng.
 
 Prompt nằm trong package API để wheel và Docker image có cùng tài nguyên, không phụ thuộc thư mục làm việc. Config triển khai nằm ngoài package trong `config/`, được truyền qua biến môi trường và mount chỉ đọc.
 

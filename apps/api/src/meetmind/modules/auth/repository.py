@@ -29,7 +29,7 @@ class LoginCodeRow(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
 
 
-class SqlUserRepository:
+class UserRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 

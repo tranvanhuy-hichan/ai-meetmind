@@ -7,7 +7,7 @@ from meetmind.common.checks import require_found, require_text
 from meetmind.common.errors import Invalid
 from meetmind.modules.poll.mapper import poll_view
 from meetmind.modules.poll.model import Poll
-from meetmind.modules.poll.ports import PollRepository
+from meetmind.modules.poll.repository import PollRepository
 
 MIN_OPTIONS = 2
 MAX_OPTIONS = 8

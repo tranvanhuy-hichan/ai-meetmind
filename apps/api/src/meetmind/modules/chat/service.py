@@ -6,7 +6,7 @@ from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.chat.mapper import message_view
 from meetmind.modules.chat.model import ChatMessage
-from meetmind.modules.chat.ports import ChatRepository
+from meetmind.modules.chat.repository import ChatRepository
 
 MAX_LENGTH = 2000
 HISTORY = 200

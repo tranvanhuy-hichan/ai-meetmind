@@ -49,7 +49,7 @@ class ParticipantRow(Base):
     display_lang: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
 
-class SqlMeetingRepository:
+class MeetingRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -104,6 +104,7 @@ class SqlMeetingRepository:
         return [_to(Meeting, r) for r in rows]
 
     async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
+        """Meetings planned in that range and not reminded of yet. Each is returned only once, to one process."""
         is_waiting = [MeetingRow.status == MeetingStatus.CREATED.value, MeetingRow.reminded_at.is_(None)]
         planned = select(MeetingRow).where(*is_waiting, MeetingRow.scheduled_at >= start, MeetingRow.scheduled_at <= end)
         claimed = []

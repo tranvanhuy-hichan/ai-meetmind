@@ -30,7 +30,7 @@ class PollVoteRow(Base):
     option_idx: Mapped[int] = mapped_column(Integer, primary_key=True)
 
 
-class SqlPollRepository:
+class PollRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -45,12 +45,14 @@ class SqlPollRepository:
             return await self._count(s, row) if row else None
 
     async def list_for(self, meeting_id: str) -> list[Poll]:
+        """Newest first."""
         stmt = select(PollRow).where(PollRow.meeting_id == meeting_id).order_by(PollRow.created_at.desc())
         async with self._session() as s:
             rows = (await s.execute(stmt)).scalars().all()
             return [await self._count(s, row) for row in rows]
 
     async def choices(self, meeting_id: str, user_id: str) -> dict[str, list[int]]:
+        """What one person chose, by poll id."""
         stmt = (
             select(PollVoteRow.poll_id, PollVoteRow.option_idx)
             .join(PollRow, PollRow.id == PollVoteRow.poll_id)
@@ -64,6 +66,7 @@ class SqlPollRepository:
         return chosen
 
     async def vote(self, poll_id: str, user_id: str, choices: list[int]) -> Poll | None:
+        """Replaces this person's vote. None when the poll is closed."""
         async with self._session() as s:
             if not await self._change_open_poll(s, poll_id):
                 return None
@@ -75,6 +78,7 @@ class SqlPollRepository:
         return poll
 
     async def close(self, poll_id: str) -> Poll | None:
+        """None when it was closed already."""
         async with self._session() as s:
             if not await self._change_open_poll(s, poll_id, closed_at=utc_now()):
                 return None

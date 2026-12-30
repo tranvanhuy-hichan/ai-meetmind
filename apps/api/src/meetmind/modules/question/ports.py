@@ -9,11 +9,3 @@ class Embedder(Protocol):
     model: str
 
     async def embed(self, texts: list[str]) -> list[list[float]]: ...
-
-
-class VectorRepository(Protocol):
-    """The vectors of the sentences of a meeting, so each is computed once."""
-
-    async def load(self, meeting_id: str, model: str) -> dict[str, list[float]]: ...
-
-    async def save(self, meeting_id: str, model: str, vectors: dict[str, list[float]]) -> None: ...

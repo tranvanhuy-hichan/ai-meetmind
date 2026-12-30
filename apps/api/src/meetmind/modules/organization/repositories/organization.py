@@ -41,7 +41,7 @@ class InvitationRow(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class SqlOrganizationRepository:
+class OrganizationRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 

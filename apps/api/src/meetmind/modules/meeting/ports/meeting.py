@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Protocol
-
-from meetmind.modules.meeting.models.meeting import Meeting, MeetingPage, MeetingQuery, Participant, TextMatch
+from typing import Protocol
 
 
 class MeetingLeases(Protocol):
@@ -20,37 +17,3 @@ class MeetingLeases(Protocol):
     async def is_held(self, meeting_id: str) -> bool:
         """True when any process, this one included, owns the meeting."""
         ...
-
-
-class MeetingIndex(Protocol):
-    """Finds the meetings a person may see: their own, and the live open ones of their organizations."""
-
-    async def find(self, query: MeetingQuery) -> MeetingPage: ...
-
-    async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
-        """Ids of LiveKit meetings, visible to the user once live, whose recording is not running."""
-        ...
-
-    async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
-        """The first line of each meeting that contains the folded text."""
-        ...
-
-
-class MeetingRepository(Protocol):
-    # meetings
-    async def create_meeting(
-        self, org_id: str, owner_id: str, title: str, meet_url: str | None, scheduled_at, platform: str = "meet",
-        invite_only: bool = True, audio_only: bool = False, push_to_talk: bool = False, same_room: bool = False,
-    ) -> Meeting: ...
-    async def get_meeting(self, meeting_id: str) -> Meeting | None: ...
-    async def get_meeting_by_code(self, code: str) -> Meeting | None: ...
-    async def list_meetings_by_status(self, statuses: list[str]) -> list[Meeting]: ...
-    async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
-        """Meetings planned in that range and not reminded of yet. Each is returned only once, to one process."""
-        ...
-    async def update_meeting(self, meeting_id: str, **fields: Any) -> None: ...
-    # participants
-    async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> Participant: ...
-    async def get_participant(self, meeting_id: str, user_id: str) -> Participant | None: ...
-    async def list_participants(self, meeting_id: str) -> list[Participant]: ...
-    async def update_participant(self, meeting_id: str, user_id: str, **fields: Any) -> None: ...

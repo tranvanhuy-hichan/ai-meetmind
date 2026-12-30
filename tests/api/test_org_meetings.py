@@ -8,9 +8,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from meetmind.app.database import Database
-from meetmind.modules.meeting.repositories.meeting import SqlMeetingRepository
-from meetmind.modules.organization.repositories.organization import SqlOrganizationRepository
-from meetmind.modules.auth.repository import SqlUserRepository
+from meetmind.modules.meeting.repositories.meeting import MeetingRepository
+from meetmind.modules.organization.repositories.organization import OrganizationRepository
+from meetmind.modules.auth.repository import UserRepository
 
 MEET_LINK = "https://meet.google.com/abc-defg-hij"
 
@@ -100,9 +100,9 @@ def test_meetings_from_before_the_choice_stay_invite_only(tmp_path):
     async def upgrade() -> bool:
         database = Database(url)
         users, orgs, meetings = (
-            SqlUserRepository(database.session),
-            SqlOrganizationRepository(database.session),
-            SqlMeetingRepository(database.session),
+            UserRepository(database.session),
+            OrganizationRepository(database.session),
+            MeetingRepository(database.session),
         )
         await database.create_schema()
         user = await users.create_user("a@example.com", "A")

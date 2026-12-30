@@ -10,11 +10,11 @@ from meetmind.common.models import EmailMessage
 from meetmind.common.ports import EmailSender
 from meetmind.modules.guest.model import is_guest
 from meetmind.modules.meeting.models.meeting import Meeting
-from meetmind.modules.meeting.ports.meeting import MeetingRepository
-from meetmind.modules.organization.ports.organization import OrganizationRepository
+from meetmind.modules.meeting.repositories.meeting import MeetingRepository
+from meetmind.modules.organization.repositories.organization import OrganizationRepository
 from meetmind.modules.organization.services.organization import login_link
 from meetmind.modules.task.model import Task
-from meetmind.modules.task.ports import TaskRepository
+from meetmind.modules.task.repository import TaskRepository
 
 log = logging.getLogger(__name__)
 

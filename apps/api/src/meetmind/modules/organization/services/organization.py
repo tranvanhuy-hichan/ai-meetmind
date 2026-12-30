@@ -8,7 +8,7 @@ from meetmind.common.mail import org_invite_mail
 from meetmind.modules.auth.service import normalize_email
 from meetmind.modules.organization.services.invitation import InvitationService
 from meetmind.modules.organization.models.organization import Invitation, InviteResult, OrgMember, OrgRole, Organization
-from meetmind.modules.organization.ports.organization import OrganizationRepository
+from meetmind.modules.organization.repositories.organization import OrganizationRepository
 
 MAX_INVITES_AT_ONCE = 50
 

@@ -29,7 +29,7 @@ class DocumentRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SqlDocumentRepository:
+class DocumentRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
