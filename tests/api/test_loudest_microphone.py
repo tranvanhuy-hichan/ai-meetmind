@@ -1,6 +1,6 @@
 import numpy as np
 
-from meetmind.infrastructure.audio.gate import LoudestMicrophone
+from meetmind.integrations.audio.loudest_microphone import LoudestMicrophone
 
 
 def chunk(level: int) -> bytes:

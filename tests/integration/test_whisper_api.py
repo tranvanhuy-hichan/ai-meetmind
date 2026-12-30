@@ -12,10 +12,10 @@ import httpx
 import pytest
 from starlette.testclient import TestClient
 
-from meetmind.infrastructure.bot.attendee import AttendeeBot
-from meetmind.api.adapters import build_bot
+from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
+from meetmind.app.adapters import build_bot
 from meetmind_transcription.app import WhisperSettings, create_app
-from meetmind.domain.models import Segment
+from meetmind.modules.live.models.transcript import Segment
 
 
 class StubASR:

@@ -35,8 +35,8 @@ def main():
     try:
         code = '''from pathlib import Path
 import uvicorn
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, DEFAULT_CONFIG
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, DEFAULT_CONFIG
 settings=Settings(_env_file=None,database_url='sqlite+aiosqlite:////tmp/smoke.db',data_dir=Path('/tmp/data'),jwt_secret='image-smoke-test-only-12345678901234567890')
 uvicorn.run(create_app(settings,DEFAULT_CONFIG),host='0.0.0.0',port=8000)
 '''
@@ -57,7 +57,7 @@ uvicorn.run(create_app(settings,DEFAULT_CONFIG),host='0.0.0.0',port=8000)
         payload = io.BytesIO()
         document.save(payload)
         convert = '''import asyncio,sys
-from meetmind.infrastructure.docproc.libreoffice import LibreOfficeProcessor
+from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
 result=asyncio.run(LibreOfficeProcessor().process('test.docx',sys.stdin.buffer.read()))
 assert result.page_count == 1 and result.pdf.startswith(b'%PDF')
 print('OFFICE_CONVERSION=PASS')

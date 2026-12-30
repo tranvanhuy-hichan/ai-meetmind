@@ -1,6 +1,6 @@
 .PHONY: verify-images api-local web-local whisper-local whisper-setup test typecheck build-web ollama db-help
 api-local: setup ## Chạy API trực tiếp từ workspace
-	$(UV) uvicorn meetmind.api.main:create_app --factory --host 0.0.0.0 --port 8000 --loop asyncio
+	$(UV) uvicorn meetmind.app.main:create_app --factory --host 0.0.0.0 --port 8000 --loop asyncio
 
 web-local: ## Chạy giao diện ở cổng 3000
 	npm --prefix apps/web run dev

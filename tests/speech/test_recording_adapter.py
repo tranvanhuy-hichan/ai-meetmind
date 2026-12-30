@@ -1,4 +1,4 @@
-from meetmind.infrastructure.asr.faster_whisper import FasterWhisperASR
+from meetmind.integrations.speech.faster_whisper_client import FasterWhisperASR
 from meetmind_speech.engine import FasterWhisperEngine
 from meetmind_speech.models import RecognitionSpan
 

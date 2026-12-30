@@ -6,7 +6,7 @@ WORKER_TRANSCRIPTION = $(DOCKER_COMPOSE) --env-file $(WORKER_TRANSCRIPTION_ENV) 
 
 .PHONY: workers worker-access worker-access-stop worker-api worker-api-stop worker-transcription worker-transcription-stop
 workers: ## Máy chính: liệt kê worker đang kết nối
-	@$(COMPOSE) exec -T api-1 python -m meetmind.api.list_workers
+	@$(COMPOSE) exec -T api-1 python -m meetmind.app.list_workers
 
 worker-access: check-env ## Máy chính: mở database, Redis cho worker API trong mạng riêng
 	$(COMPOSE) --profile workers up -d worker-access

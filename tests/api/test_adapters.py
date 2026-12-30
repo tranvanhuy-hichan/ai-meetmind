@@ -6,11 +6,11 @@ import json
 import httpx
 import pytest
 
-from meetmind.infrastructure.bot.attendee import AttendeeBot
-from meetmind.infrastructure.llm.openai_compat import LLMError, OpenAICompatLLM
-from meetmind.domain.languages import guess_lang
-from meetmind.infrastructure.llm.prompts import PromptLibrary
-from meetmind.application.services.minutes import minutes_from_dict
+from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
+from meetmind.integrations.llm.openai_llm_client import LLMError, OpenAICompatLLM
+from meetmind.common.languages import guess_lang
+from meetmind.integrations.llm.prompt_library import PromptLibrary
+from meetmind.modules.minutes.mappers.minutes import minutes_from_dict
 
 
 def test_prompt_library_picks_highest_version(tmp_path):
@@ -136,8 +136,8 @@ async def test_attendee_bot_follows_captions_that_grow_in_place():
 
 async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
     """The model sees L1, L2... and may cite them (or invent ids); the stored minutes carry real segment ids only."""
-    from meetmind.domain.models import Segment
-    from meetmind.application.services.minutes import MinutesService, format_transcript, label_segments
+    from meetmind.modules.live.models.transcript import Segment
+    from meetmind.modules.minutes.services.minutes import MinutesService, format_transcript, label_segments
 
     segs = [Segment(id=f"seg_{i:08x}", meeting_id="m", speaker="A", start_ms=i * 1000, end_ms=i * 1000 + 500, text=f"dòng {i}") for i in range(3)]
     assert format_transcript(label_segments(segs)) == "[L1] A: dòng 0\n[L2] A: dòng 1\n[L3] A: dòng 2"  # no timestamps
@@ -181,7 +181,7 @@ async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
         async def replace(self, meeting_id, tasks):
             saved["tasks"] = tasks
 
-    await MinutesService(Repo(), ModelThatCitesLabels(), Tasks()).generate("m")
+    await MinutesService((fake := Repo()), fake, fake, ModelThatCitesLabels(), Tasks()).generate("m")
     m = saved["minutes"]
     assert m.decisions[0].evidence_segment_id == segs[1].id
     assert [a.evidence_segment_id for a in m.action_items] == [segs[2].id, None]
@@ -189,7 +189,7 @@ async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
 
 
 def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_path):
-    from meetmind.api.settings import load_config
+    from meetmind.app.settings import load_config
 
     path = tmp_path / "c.yaml"
     path.write_text("bot:\n  adapter: ${BOT_X:-fake}\n  api_key: ${KEY_X:-}\n  nested:\n    lang: ${LANG_X:-vi-VN}\n  plain: ${NOT_SET}\n", encoding="utf-8")
@@ -206,7 +206,7 @@ def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_p
 
 
 def test_config_variables_also_come_from_the_dotenv_file(monkeypatch, tmp_path):
-    from meetmind.api.settings import load_config
+    from meetmind.app.settings import load_config
 
     (tmp_path / ".env").write_text("FROM_DOTENV=minio.local:9000\nBOTH=from-file\n", encoding="utf-8")
     (tmp_path / "c.yaml").write_text("storage:\n  endpoint: ${FROM_DOTENV}\n  both: ${BOTH}\n", encoding="utf-8")

@@ -10,14 +10,14 @@ import pytest
 from fakeredis import FakeAsyncRedis
 from starlette.testclient import TestClient
 
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
-from meetmind.domain.errors import Invalid
-from meetmind.domain.workers import Worker, WorkerKind, parse_worker
-from meetmind.infrastructure.gateway import GatewayWorkers
-from meetmind.infrastructure.speech.pool import TranscriptionPool, TranscriptionServer
-from meetmind.infrastructure.state.memory import MemoryWorkerRegistry
-from meetmind.infrastructure.state.redis import RedisWorkerRegistry
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
+from meetmind.common.errors import Invalid
+from meetmind.modules.live.models.worker import Worker, WorkerKind, parse_worker
+from meetmind.integrations.gateway_client import GatewayWorkers
+from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool, TranscriptionServer
+from meetmind.integrations.state.memory_state_client import MemoryWorkerRegistry
+from meetmind.integrations.state.redis_state_client import RedisWorkerRegistry
 
 LOCAL = TranscriptionServer("local", "http://local:8178", "ws://attendee-view:8178")
 

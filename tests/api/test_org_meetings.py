@@ -7,7 +7,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from meetmind.infrastructure.db.sql import SqlRepository
+from meetmind.app.database import Database
+from meetmind.modules.meeting.repositories.meeting import SqlMeetingRepository
+from meetmind.modules.organization.repositories.organization import SqlOrganizationRepository
+from meetmind.modules.auth.repository import SqlUserRepository
 
 MEET_LINK = "https://meet.google.com/abc-defg-hij"
 
@@ -32,7 +35,7 @@ def create(client, owner, org: str, **choices) -> str:
 
 
 def set_status(client, meeting_id: str, status: str) -> None:
-    client.portal.call(lambda: client.app.state.container.repo.update_meeting(meeting_id, status=status))
+    client.portal.call(lambda: client.app.state.container.meeting_repository.update_meeting(meeting_id, status=status))
 
 
 def listed(client, user) -> dict[str, dict]:
@@ -95,18 +98,23 @@ def test_meetings_from_before_the_choice_stay_invite_only(tmp_path):
     url = f"sqlite+aiosqlite:///{tmp_path / 'old.db'}"
 
     async def upgrade() -> bool:
-        repo = SqlRepository(url)
-        await repo.create_schema()
-        user = await repo.create_user("a@example.com", "A")
-        org = await repo.create_org("Cũ", user.id)
-        meeting = await repo.create_meeting(org.id, user.id, "Phiên cũ", None, None, invite_only=False)
+        database = Database(url)
+        users, orgs, meetings = (
+            SqlUserRepository(database.session),
+            SqlOrganizationRepository(database.session),
+            SqlMeetingRepository(database.session),
+        )
+        await database.create_schema()
+        user = await users.create_user("a@example.com", "A")
+        org = await orgs.create_org("Cũ", user.id)
+        meeting = await meetings.create_meeting(org.id, user.id, "Phiên cũ", None, None, invite_only=False)
         engine = create_async_engine(url)
         async with engine.begin() as conn:
             await conn.execute(text("ALTER TABLE meetings DROP COLUMN invite_only"))
         await engine.dispose()
-        await repo.create_schema()
-        upgraded = await repo.get_meeting(meeting.id)
-        await repo.dispose()
+        await database.create_schema()
+        upgraded = await meetings.get_meeting(meeting.id)
+        await database.dispose()
         return upgraded.invite_only
 
     assert asyncio.run(upgrade()) is True

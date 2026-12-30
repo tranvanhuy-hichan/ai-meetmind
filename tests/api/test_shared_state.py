@@ -7,14 +7,16 @@ from datetime import datetime, timezone
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
-from meetmind.application.services.live_pipeline import LivePipeline
-from meetmind.application.services.presence import PresenceRegistry
-from meetmind.application.services.recovery import RecoveryService
-from meetmind.application.services.topics import meeting_topic
-from meetmind.domain.errors import Invalid
-from meetmind.domain.models import Connection, Meeting, MeetingEvent, PresenterState
-from meetmind.infrastructure.bus.redis import RedisBus
-from meetmind.infrastructure.state.redis import RedisHandStore, RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
+from meetmind.modules.live.services.pipeline import LivePipeline
+from meetmind.modules.room.services.presence import PresenceRegistry
+from meetmind.modules.meeting.services.recovery import RecoveryService
+from meetmind.common.topics import meeting_topic
+from meetmind.common.errors import Invalid
+from meetmind.modules.room.models.room import Connection, PresenterState
+from meetmind.modules.meeting.models.meeting import Meeting
+from meetmind.modules.live.models.transcript import MeetingEvent
+from meetmind.integrations.bus.redis_bus_client import RedisBus
+from meetmind.integrations.state.redis_state_client import RedisHandStore, RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore
 
 
 @pytest.fixture
@@ -69,7 +71,7 @@ async def make_process(server, name: str, repo: Repo):
     await bus.start()
     leases = RedisMeetingLeases(redis, name)
     bot = Bot()
-    pipeline = LivePipeline(bot, repo, bus, PresenceRegistry(RedisPresenceStore(redis)), None, leases)
+    pipeline = LivePipeline(bot, repo, repo, bus, PresenceRegistry(RedisPresenceStore(redis)), None, leases)
     pipeline.open()
     return pipeline, bot, bus, leases
 

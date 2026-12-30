@@ -7,8 +7,8 @@ import shutil
 import pytest
 from docx import Document
 
-from meetmind.infrastructure.docproc.libreoffice import LibreOfficeProcessor
-from meetmind.domain.errors import Invalid
+from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
+from meetmind.common.errors import Invalid
 from tests.conftest import make_pdf
 
 

@@ -6,13 +6,14 @@ import asyncio
 import httpx
 import pytest
 
-from meetmind.infrastructure.bot.attendee import AttendeeBot
-from meetmind.infrastructure.bus.memory import MemoryBus
-from meetmind.domain.models import Meeting, MeetingStatus, Segment, Translation
-from meetmind.application.services.recovery import RecoveryService
-from meetmind.infrastructure.state.memory import MemoryMeetingLeases
-from meetmind.application.services.topics import meeting_topic
-from meetmind.application.services.translation import TranslationService
+from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
+from meetmind.integrations.bus.memory_bus_client import MemoryBus
+from meetmind.modules.meeting.models.meeting import Meeting, MeetingStatus
+from meetmind.modules.live.models.transcript import Segment, Translation
+from meetmind.modules.meeting.services.recovery import RecoveryService
+from meetmind.integrations.state.memory_state_client import MemoryMeetingLeases
+from meetmind.common.topics import meeting_topic
+from meetmind.modules.live.services.translation import TranslationService
 
 pytestmark = pytest.mark.timeout(20)
 

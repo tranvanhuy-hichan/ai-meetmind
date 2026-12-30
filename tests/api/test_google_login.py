@@ -4,10 +4,10 @@ from __future__ import annotations
 import pytest
 from starlette.testclient import TestClient
 
-from meetmind.infrastructure.auth.google import GoogleIdentityVerifier
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
-from meetmind.domain.errors import Invalid
+from meetmind.integrations.auth.google_identity_client import GoogleIdentityVerifier
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
+from meetmind.common.errors import Invalid
 from tests.conftest import Session
 
 pytestmark = pytest.mark.timeout(30)

@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+
+
+class MeetingStatus(str, Enum):
+    CREATED = "created"
+    BOT_JOINING = "bot_joining"
+    LIVE = "live"
+    ENDED = "ended"
+    PROCESSING = "processing"
+    READY = "ready"
+    BOT_FAILED = "bot_failed"
+
+    @property
+    def is_over(self) -> bool:
+        return self in (MeetingStatus.ENDED, MeetingStatus.PROCESSING, MeetingStatus.READY)
+
+    @property
+    def is_live(self) -> bool:
+        return self in (MeetingStatus.BOT_JOINING, MeetingStatus.LIVE)
+
+
+class Role(str, Enum):
+    HOST = "host"
+    COHOST = "cohost"
+    MEMBER = "member"
+
+    @property
+    def can_manage(self) -> bool:
+        return self in (Role.HOST, Role.COHOST)
+
+
+@dataclass
+class Meeting:
+    id: str
+    org_id: str
+    title: str
+    owner_id: str
+    invite_code: str
+    meet_url: str | None = None
+    platform: str = "meet"
+    invite_only: bool = True  # False: members of the organization see it while it is live and may join without a code
+    audio_only: bool = False  # LiveKit only: nobody sends a camera
+    push_to_talk: bool = False  # LiveKit only: microphones are closed except while their button is held
+    same_room: bool = False  # LiveKit only: a device each in one physical room; only the loudest microphone counts
+    zoom_password: str | None = None
+    zoom_zak: str | None = None  # secret: never put it in a response for anyone but the host it belongs to
+    zoom_zak_at: datetime | None = None
+    zoom_host_id: str | None = None  # the MeetMind user whose Zoom account the token belongs to
+    status: str = MeetingStatus.CREATED.value
+    scheduled_at: datetime | None = None
+    reminded_at: datetime | None = None  # when the email about the coming start was sent
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+@dataclass
+class Participant:
+    meeting_id: str
+    user_id: str
+    role: str
+    display_lang: str | None = None
+    name: str = ""
+    email: str = ""
+
+
+class MeetingFilter(str, Enum):
+    ALL = "all"
+    LIVE = "live"
+    UPCOMING = "upcoming"
+    READY = "ready"
+    RECENT = "recent"  # neither live nor upcoming
+
+
+@dataclass
+class MeetingQuery:
+    user_id: str
+    show: MeetingFilter = MeetingFilter.ALL
+    org_id: str | None = None
+    text: str = ""  # folded; empty = no search
+    text_org_ids: list[str] = field(default_factory=list)  # organizations whose name matches the text
+    occupied_ids: list[str] = field(default_factory=list)  # LiveKit rooms with people inside: live as well
+    page: int = 1
+    page_size: int = 12
+
+
+@dataclass
+class TextMatch:
+    """Where a search found its words, when not in the title."""
+
+    kind: str  # transcript | minutes
+    text: str
+    speaker: str = ""
+
+
+@dataclass
+class ListedMeeting:
+    meeting: Meeting
+    role: str | None  # None: may join, has not yet
+    is_live: bool
+    match: TextMatch | None = None
+
+
+@dataclass
+class MeetingPage:
+    items: list[ListedMeeting]
+    counts: dict[str, int]  # per MeetingFilter, for the same organization and search

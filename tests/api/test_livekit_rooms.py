@@ -7,13 +7,13 @@ import jwt
 import pytest
 from starlette.testclient import TestClient
 
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
-from meetmind.domain.models import Segment
-from meetmind.domain.platforms import detect_platform, livekit_link
-from meetmind.infrastructure.bot import livekit as livekit_bot
-from meetmind.infrastructure.bot.livekit import LiveKitBot
-from meetmind.infrastructure.meet.livekit import LiveKitRooms
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
+from meetmind.modules.live.models.transcript import Segment
+from meetmind.modules.meeting.models.platform import detect_platform, livekit_link
+from meetmind.integrations.bot import livekit_bot_client as livekit_bot
+from meetmind.integrations.bot.livekit_bot_client import LiveKitBot
+from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
 from tests.conftest import Session
 
 SECRET = "livekit-secret-livekit-secret-1234567890"
