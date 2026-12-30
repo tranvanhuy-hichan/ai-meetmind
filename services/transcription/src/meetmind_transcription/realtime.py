@@ -1,8 +1,3 @@
-"""Incremental PCM recognition. Audio ingestion never waits for model inference.
-
-Each utterance keeps one id across partial revisions and its final result. When
-inference falls behind, intermediate partials are coalesced, not queued as audio copies.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -153,7 +148,7 @@ class RealtimeSession:
                 utterance.decoded_bytes = len(pcm)
                 utterance.last_decode = time.monotonic()
                 if not text and not final:
-                    continue  # an uncertain interim decode must not erase the words already shown
+                    continue    # an uncertain interim decode must not erase the words already shown
                 if text != utterance.text or (final and (text or utterance.text)):
                     utterance.text, utterance.language = text, lang
                     self.seq += 1

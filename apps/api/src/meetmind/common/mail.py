@@ -1,4 +1,3 @@
-"""The wording of every email the product sends."""
 from __future__ import annotations
 
 from datetime import date, datetime

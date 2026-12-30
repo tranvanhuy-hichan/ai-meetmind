@@ -20,8 +20,6 @@ class Actor:
 
 
 class AccessService:
-    """Single place that answers 'is this user in this meeting, and as what?'"""
-
     def __init__(self, meeting_repository: MeetingRepository):
         self._meeting_repository = meeting_repository
 
@@ -30,7 +28,6 @@ class AccessService:
         return meeting
 
     async def open_meeting(self, meeting_id: str) -> Meeting:
-        """The meeting, as long as it is not over."""
         meeting = await self.meeting(meeting_id)
         if MeetingStatus(meeting.status).is_over:
             raise Invalid("Phiên họp đã kết thúc")

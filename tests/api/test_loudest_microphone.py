@@ -10,7 +10,7 @@ def chunk(level: int) -> bytes:
 def test_only_the_microphone_being_spoken_into_is_kept():
     gate = LoudestMicrophone()
     assert gate.keeps("near", chunk(8000), 0.0)
-    assert not gate.keeps("far", chunk(1500), 0.05)  # the same voice from across the table
+    assert not gate.keeps("far", chunk(1500), 0.05)    # the same voice from across the table
     assert gate.keeps("near", chunk(8000), 0.1)
 
 

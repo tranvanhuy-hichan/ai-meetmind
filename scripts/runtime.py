@@ -1,4 +1,3 @@
-"""Small deployment operations; subprocess arguments are always passed without a shell."""
 from __future__ import annotations
 import json
 import subprocess

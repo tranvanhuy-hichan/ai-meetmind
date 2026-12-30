@@ -7,8 +7,6 @@ _TABLE = {(line["text"], lang): text for line in SCRIPT for lang, text in line["
 
 
 class DemoTranslator:
-    """Looks translations up in the demo script. Anything else is marked as untranslated."""
-
     async def translate(
         self,
         segments: list[Segment],

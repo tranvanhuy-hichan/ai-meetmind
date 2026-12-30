@@ -1,4 +1,3 @@
-"""Workers announce themselves again and again; one that stops doing so is forgotten."""
 from __future__ import annotations
 
 import asyncio
@@ -13,8 +12,6 @@ ANNOUNCE_EVERY_S = 10
 
 
 class WorkerAnnouncer:
-    """Runs in an API process on a worker machine, so the gateway of the main machine finds it."""
-
     def __init__(self, registry: WorkerRegistry, me: Worker, every_s: float = ANNOUNCE_EVERY_S):
         self._registry = registry
         self._me = me

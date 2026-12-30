@@ -1,4 +1,3 @@
-"""Listens to a LiveKit room and has every microphone transcribed on its own, so speaker names are always right."""
 from __future__ import annotations
 
 import asyncio
@@ -30,13 +29,13 @@ class _Run:
     transcript: WhisperStream
     segments: asyncio.Queue = field(default_factory=asyncio.Queue)
     events: asyncio.Queue = field(default_factory=asyncio.Queue)
-    microphones: dict[str, asyncio.Task] = field(default_factory=dict)  # track id -> task that forwards its audio
+    microphones: dict[str, asyncio.Task] = field(default_factory=dict)    # track id -> task that forwards its audio
     stopping: bool = False
     empty_since: float | None = None
     watcher: asyncio.Task | None = None
-    mixer: AudioMixer | None = None  # set while the host records the sound
+    mixer: AudioMixer | None = None                                       # set while the host records the sound
     recording_since: float = 0.0
-    gate: LoudestMicrophone | None = None  # set when everybody sits in one room
+    gate: LoudestMicrophone | None = None                                 # set when everybody sits in one room
 
 
 class LiveKitBot:
@@ -100,12 +99,11 @@ class LiveKitBot:
         return self._drain(self._runs[meeting_id].events)
 
     async def get_recording(self, meeting_id: str) -> str | None:
-        return None  # only the transcript is kept
+        return None    # only the transcript is kept
 
     # --- audio in ---------------------------------------------------------------------------------------------
 
     def _listen(self, run: _Run) -> None:
-        """Only microphones are subscribed to: no video, and no sound of a shared screen."""
 
         @run.room.on("track_published")
         def on_published(publication: rtc.RemoteTrackPublication, _: rtc.RemoteParticipant) -> None:
@@ -145,7 +143,7 @@ class LiveKitBot:
                 now_ms = int(time.time() * 1000)
                 pcm = bytes(event.frame.data)
                 if run.gate is not None and not run.gate.keeps(track.sid, pcm, time.monotonic()):
-                    pcm = bytes(len(pcm))  # silence, not nothing: the sentences of this microphone still end on time
+                    pcm = bytes(len(pcm))    # silence, not nothing: the sentences of this microphone still end on time
                 if run.mixer is not None:
                     run.mixer.add(track.sid, pcm, time.monotonic() - run.recording_since)
                 await run.transcript.send(participant.identity, name, pcm, now_ms)
@@ -168,7 +166,7 @@ class LiveKitBot:
             outcome = MeetingEvent("failed", "Phiên âm bị gián đoạn")
         finally:
             await self._stop_listening(run)
-            self._finish_recording(run)  # before the last event: it has to be saved with the meeting
+            self._finish_recording(run)    # before the last event: it has to be saved with the meeting
             await run.transcript.close()
             self._runs.pop(meeting_id, None)
             run.segments.put_nowait(None)
@@ -188,7 +186,6 @@ class LiveKitBot:
             log.exception("could not close the LiveKit room of %s; it closes once everybody has left", meeting_id)
 
     async def _drain_transcript(self, meeting_id: str, run: _Run) -> None:
-        """The meeting is over, so a problem with the last sentence must not keep it from getting its minutes."""
         try:
             await run.transcript.finish()
             await asyncio.wait_for(self._read_until_finished(meeting_id, run), _DRAIN_TIMEOUT_S)

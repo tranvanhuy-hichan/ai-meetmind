@@ -7,8 +7,6 @@ from meetmind.integrations.speech.whisper_stream_client import SAMPLE_RATE
 
 
 class FfmpegEncoder:
-    """AAC at 32 kbit/s: about 14 MB an hour, and every browser plays it."""
-
     async def encode(self, pcm_path: Path) -> bytes:
         out = pcm_path.with_suffix(".m4a")
         process = await asyncio.create_subprocess_exec(

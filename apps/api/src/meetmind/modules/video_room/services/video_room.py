@@ -5,21 +5,17 @@ from dataclasses import dataclass
 from meetmind.modules.video_room.ports.video_room import VideoRooms
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.common.errors import Invalid
-from meetmind.modules.auth.model import User
+from meetmind.modules.auth.models.auth import User
 from meetmind.modules.meeting.models.platform import LIVEKIT, livekit_room
 
 
 @dataclass
 class VideoPass:
-    """What a browser needs to enter the video room of a meeting."""
-
     url: str
     token: str
 
 
 class VideoRoomService:
-    """Lets the participants of a meeting, and nobody else, into its LiveKit room."""
-
     def __init__(self, access: AccessService, rooms: VideoRooms):
         self._access = access
         self._rooms = rooms

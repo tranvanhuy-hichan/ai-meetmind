@@ -1,4 +1,3 @@
-"""Streaming while somebody speaks: live translation of growing text, recovery after a restart, polling economy."""
 from __future__ import annotations
 
 import asyncio
@@ -23,8 +22,6 @@ def seg(text: str, sid: str = "s1", lang: str = "vi") -> Segment:
 
 
 class SlowTranslator:
-    """Takes a moment per call, like a real model, and records what it was asked to translate."""
-
     def __init__(self, delay: float = 0.05):
         self.calls: list[str] = []
         self.delay = delay
@@ -63,7 +60,7 @@ async def test_growing_text_is_translated_live_but_only_the_newest_text_waits():
     assert translator.calls == ["Xin ch", "Xin chào mọi người ở đây"]  # the old in-between texts were skipped, not queued
     assert [e["text"] for e in shown] == ["EN(Xin ch)", "EN(Xin chào mọi người ở đây)"]
     assert all(e["partial"] is True and e["segment_id"] == "s1" for e in shown)
-    assert repo.saved == []  # live translations are never stored
+    assert repo.saved == []                                          # live translations are never stored
 
 
 async def test_a_late_live_translation_never_overwrites_the_final_one():
@@ -72,15 +69,15 @@ async def test_a_late_live_translation_never_overwrites_the_final_one():
     sub = bus.subscribe(meeting_topic("m"))
 
     live = asyncio.create_task(service.translate_partial(seg("Xin chào"), "en"))
-    await asyncio.sleep(0.02)  # the live translation is in flight...
+    await asyncio.sleep(0.02)                           # the live translation is in flight...
     final = Segment(id="s1", meeting_id="m", speaker="A", start_ms=0, end_ms=1000, text="Xin chào mọi người", lang="vi")
-    await service.translate_and_publish(final, "en")  # ...and the sentence ends
+    await service.translate_and_publish(final, "en")    # ...and the sentence ends
     await live
 
     events = []
     while not sub.queue.empty():
         events.append(sub.queue.get_nowait())
-    assert [e["partial"] for e in events] == [False]  # only the final reached the readers
+    assert [e["partial"] for e in events] == [False]    # only the final reached the readers
     assert events[0]["text"] == "EN(Xin chào mọi người)" and repo.saved[0].text == "EN(Xin chào mọi người)"
 
 
@@ -89,8 +86,8 @@ async def test_live_translation_can_be_switched_off_and_skips_tiny_or_same_langu
     off = TranslationService(translator, Repo(), MemoryBus(), partials=False)
     await off.translate_partial(seg("Xin chào mọi người"), "en")
     on = TranslationService(translator, Repo(), MemoryBus(), partials=True)
-    await on.translate_partial(seg("Xi"), "en")  # too short to be worth a call
-    await on.translate_partial(seg("Xin chào", lang="en"), "en")  # already in the reader's language
+    await on.translate_partial(seg("Xi"), "en")                     # too short to be worth a call
+    await on.translate_partial(seg("Xin chào", lang="en"), "en")    # already in the reader's language
     assert translator.calls == []
 
 
@@ -113,7 +110,7 @@ async def test_meetings_left_live_by_a_restart_are_closed_and_finalized():
 
     async def finalize(meeting_id: str) -> None:
         if meeting_id == "a":
-            raise RuntimeError("LLM is down")  # one failure must not stop the other
+            raise RuntimeError("LLM is down")    # one failure must not stop the other
         done.append(meeting_id)
 
     repo = MeetingRepo()
@@ -139,9 +136,9 @@ async def test_attendee_polls_only_what_changed_since_the_previous_poll():
     await bot.join("m1", "https://meet.google.com/x")
     [_ async for _ in bot.events("m1")]
 
-    assert asked[0] is None  # the first poll reads everything
+    assert asked[0] is None                               # the first poll reads everything
     assert all(a is not None for a in asked[1:-1]) and len(asked) >= 3  # later polls only ask for changes
-    assert asked[-1] is None  # the closing read at the end of the meeting is complete again
+    assert asked[-1] is None                              # the closing read at the end of the meeting is complete again
 
 
 async def test_orphaned_bots_are_told_to_leave_after_a_restart():
@@ -164,9 +161,9 @@ async def test_orphaned_bots_are_told_to_leave_after_a_restart():
     bot = AttendeeBot("http://attendee", "k", client=client)
 
     async def is_active(meeting_id: str) -> bool:
-        return meeting_id == "active"  # another API process is listening to bot_c, so it stays
+        return meeting_id == "active"    # another API process is listening to bot_c, so it stays
 
-    assert await bot.release_orphans(is_active) == 1  # bot_b failed, and that does not stop the rest
+    assert await bot.release_orphans(is_active) == 1    # bot_b failed, and that does not stop the rest
     assert left == ["/api/v1/bots/bot_a/leave", "/api/v1/bots/bot_b/leave"]
 
 

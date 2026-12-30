@@ -1,4 +1,3 @@
-"""Follow mode over the socket: who may present, and what followers receive."""
 from __future__ import annotations
 
 import pytest
@@ -41,7 +40,7 @@ def test_presenter_flow(client, make_user, make_org):
 
         hws.send_json({"type": "presenter.move", "position": {"doc_id": doc["id"], "page": 99, "y_ratio": 0.4, "zoom": 1.25}})
         moved = _wait_for(mws, "presenter.position")
-        assert moved["position"] == {"doc_id": doc["id"], "page": 10, "y_ratio": 0.4, "zoom": 1.25}  # page clamped
+        assert moved["position"] == {"doc_id": doc["id"], "page": 10, "y_ratio": 0.4, "zoom": 1.25}    # page clamped
         assert moved["seq"] == 1
 
         # a member who asks to take over only sends a request, and only the presenter/host sees it

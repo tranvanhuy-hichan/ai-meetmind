@@ -1,4 +1,3 @@
-"""Adapters and small core helpers, against mocked servers."""
 from __future__ import annotations
 
 import json
@@ -81,7 +80,6 @@ async def test_llm_text_strips_thinking_and_falls_back_without_response_format(t
 
 
 async def test_attendee_bot_follows_captions_that_grow_in_place():
-    """Attendee rewrites a caption utterance while the person speaks: partials first, one final when it settles."""
     poll = {"n": 0}
     # state per poll: joining, waiting_room, then joined while the caption grows and settles, then ended
     states = ["joining", "waiting_room", "joined_recording", "joined_recording", "joined_recording", "joined_recording", "joined_recording", "ended"]
@@ -116,7 +114,7 @@ async def test_attendee_bot_follows_captions_that_grow_in_place():
         return httpx.Response(404)
 
     client = httpx.AsyncClient(base_url="http://attendee", transport=httpx.MockTransport(handler), headers={"Authorization": "Token k"})
-    ticks = iter(range(1, 1000))  # one tick per poll, so "unchanged for 2 s" means two polls
+    ticks = iter(range(1, 1000))    # one tick per poll, so "unchanged for 2 s" means two polls
     bot = AttendeeBot("http://attendee", "k", poll_interval_s=0.001, stable_s=2.0, state_every_s=0.0, clock=lambda: float(next(ticks)), client=client)
     await bot.join("m1", "https://meet.google.com/x")
 
@@ -126,7 +124,7 @@ async def test_attendee_bot_follows_captions_that_grow_in_place():
 
     first = [s for s in segments if s.speaker == "A"]
     assert [(s.text, s.is_final) for s in first] == [("Xin", False), ("Xin chào mọi người", False), ("Xin chào mọi người", True)]
-    assert len({s.id for s in first}) == 1  # one utterance keeps one id, so the UI replaces the partial text
+    assert len({s.id for s in first}) == 1    # one utterance keeps one id, so the UI replaces the partial text
     assert first[0].start_ms == 0 and first[-1].end_ms == 900
 
     second = [s for s in segments if s.speaker == "B"]
@@ -135,12 +133,11 @@ async def test_attendee_bot_follows_captions_that_grow_in_place():
 
 
 async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
-    """The model sees L1, L2... and may cite them (or invent ids); the stored minutes carry real segment ids only."""
     from meetmind.modules.live.models.transcript import Segment
     from meetmind.modules.minutes.services.minutes import MinutesService, format_transcript, label_segments
 
     segs = [Segment(id=f"seg_{i:08x}", meeting_id="m", speaker="A", start_ms=i * 1000, end_ms=i * 1000 + 500, text=f"dòng {i}") for i in range(3)]
-    assert format_transcript(label_segments(segs)) == "[L1] A: dòng 0\n[L2] A: dòng 1\n[L3] A: dòng 2"  # no timestamps
+    assert format_transcript(label_segments(segs)) == "[L1] A: dòng 0\n[L2] A: dòng 1\n[L3] A: dòng 2"   # no timestamps
 
     class ModelThatCitesLabels:
         async def complete_text(self, prompt_id, variables):
@@ -154,7 +151,7 @@ async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
                 "decisions": [{"text": "d", "evidence_segment_id": "L2"}],
                 "action_items": [
                     {"task": "t1", "owner": "A", "due_date": "15/11", "evidence_segment_id": "L3"},
-                    {"task": "t2", "owner": "", "due_date": "", "evidence_segment_id": "L99"},  # invented
+                    {"task": "t2", "owner": "", "due_date": "", "evidence_segment_id": "L99"},    # invented
                 ],
             }
 
@@ -197,7 +194,7 @@ def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_p
         monkeypatch.delenv(name, raising=False)
     bot = load_config(path)["bot"]
     assert (bot["adapter"], bot["api_key"], bot["nested"]["lang"]) == ("fake", "", "vi-VN")  # fallbacks apply
-    assert bot["plain"] == "${NOT_SET}"  # no fallback and unset: left visible instead of silently empty
+    assert bot["plain"] == "${NOT_SET}"                  # no fallback and unset: left visible instead of silently empty
 
     monkeypatch.setenv("BOT_X", "attendee")
     monkeypatch.setenv("KEY_X", "secret")
@@ -215,4 +212,4 @@ def test_config_variables_also_come_from_the_dotenv_file(monkeypatch, tmp_path):
     monkeypatch.setenv("BOTH", "from-environment")
     storage = load_config(tmp_path / "c.yaml")["storage"]
     assert storage["endpoint"] == "minio.local:9000"
-    assert storage["both"] == "from-environment"  # the real environment beats the file
+    assert storage["both"] == "from-environment"    # the real environment beats the file

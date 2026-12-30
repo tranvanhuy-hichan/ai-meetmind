@@ -14,11 +14,6 @@ from meetmind.modules.meeting.repositories.meeting import MeetingRepository
 
 
 class MeetRoomService:
-    """Creates a Google Meet room for a meeting and stores its link.
-
-    The state value that travels through Google's consent screen is signed and short-lived, so the callback
-    cannot be forged and cannot be replayed later or for another meeting."""
-
     def __init__(
         self,
         meeting_repository: MeetingRepository,
@@ -34,8 +29,6 @@ class MeetRoomService:
         self._ttl = ttl_s
 
     async def begin(self, meeting_id: str, user_id: str, host_only: bool = False) -> str:
-        """Returns the platform URL the browser must open. Only a host or co-host may do this.
-        `host_only` (Zoom): keep the existing room and only refresh the host's Zoom token."""
         await self._access.manager(meeting_id, user_id)
         payload = {"m": meeting_id, "u": user_id, "e": int(time.time()) + self._ttl}
         if host_only:
@@ -43,10 +36,9 @@ class MeetRoomService:
         return self._rooms.authorize_url(self._sign(payload))
 
     async def complete(self, state: str, code: str) -> str:
-        """Called when Google sends the browser back. Returns the meeting id that now has a link."""
         payload = self._verify(state)
         meeting_id = payload["m"]
-        await self._access.manager(meeting_id, payload["u"])  # still allowed to manage it
+        await self._access.manager(meeting_id, payload["u"])    # still allowed to manage it
         now = datetime.now(timezone.utc)
         if payload.get("h"):
             zak = await self._rooms.host_token(code)

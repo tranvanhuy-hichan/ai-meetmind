@@ -1,4 +1,3 @@
-"""The load balancer, Compose and the runtime scripts have to agree on which API processes exist."""
 from __future__ import annotations
 
 import re

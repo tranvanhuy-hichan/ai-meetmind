@@ -1,4 +1,3 @@
-"""Recognition results independent of meeting, storage and HTTP concerns."""
 from dataclasses import dataclass
 
 

@@ -15,6 +15,9 @@ services:
         aliases: [attendee]
   attendee-worker-local:
     image: meetmind/attendee:local
+    # Without a limit Celery starts one process per CPU core, about 190 MB each.
+    # A bot holds one process for its whole meeting: this is how many Meet/Zoom meetings run at once.
+    command: celery -A attendee worker -l INFO --concurrency=${ATTENDEE_CONCURRENCY:-4}
     environment:
       OPENAI_BASE_URL: ${WHISPER_BASE_URL:-http://transcription:8178/v1}
       OPENAI_MODEL_NAME: local-whisper

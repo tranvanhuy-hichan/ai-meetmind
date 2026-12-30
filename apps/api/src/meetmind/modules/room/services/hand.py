@@ -9,12 +9,6 @@ from meetmind.common.topics import meeting_topic
 
 
 class HandService:
-    """Raised hands of a meeting, in the order they went up: the queue of people who want to speak.
-
-    Somebody whose connection drops (a phone that locks) is left out of the queue while away, and has the same
-    place again on return.
-    """
-
     def __init__(self, bus: EventBus, store: HandStore, presence: PresenceRegistry):
         self._bus = bus
         self._store = store
@@ -42,5 +36,4 @@ class HandService:
         await self.announce(meeting_id)
 
     async def announce(self, meeting_id: str) -> None:
-        """The whole queue every time, so a client can never drift from it."""
         await self._bus.publish(meeting_topic(meeting_id), {"type": "hands", "hands": await self.queue(meeting_id)})

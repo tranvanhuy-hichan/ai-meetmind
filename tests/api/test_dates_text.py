@@ -10,7 +10,7 @@ from meetmind.modules.minutes.services.minutes import find_owner, identify_items
 from meetmind.common.dates import parse_due_date
 from meetmind.modules.minutes.models.minutes import ActionItem
 from meetmind.modules.meeting.models.meeting import Participant
-from meetmind.modules.task.model import Task
+from meetmind.modules.task.models.task import Task
 from meetmind.common.text import fold
 
 TUESDAY = date(2026, 12, 29)
@@ -20,12 +20,12 @@ TUESDAY = date(2026, 12, 29)
     "spoken, due",
     [
         ("15/11", date(2026, 11, 15)),
-        ("trước 10/1", date(2027, 1, 10)),  # said in December
+        ("trước 10/1", date(2027, 1, 10)),    # said in December
         ("ngày 5 tháng 1 năm 2027", date(2027, 1, 5)),
         ("2026-12-31", date(2026, 12, 31)),
         ("ngày mai", date(2026, 12, 30)),
         ("thứ Sáu", date(2027, 1, 1)),
-        ("thứ 3", date(2027, 1, 5)),  # today is one already
+        ("thứ 3", date(2027, 1, 5)),          # today is one already
         ("thứ hai tuần sau", date(2027, 1, 4)),
         ("next Friday", date(2027, 1, 1)),
         ("cuối tháng", None),

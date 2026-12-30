@@ -17,11 +17,6 @@ _RETRY_S = 1.0
 
 
 class RedisBus:
-    """Pub/sub between API processes.
-
-    Every process receives every event through one connection and hands it to its own subscribers. A process hears its
-    own events the same way, so all readers see the events of a meeting in the same order."""
-
     def __init__(self, redis: Redis):
         self._redis = redis
         self._local = MemoryBus()

@@ -1,4 +1,3 @@
-"""Chooses where the state shared by API processes lives: Redis when it is configured, this process otherwise."""
 from __future__ import annotations
 
 from dataclasses import dataclass

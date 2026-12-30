@@ -7,7 +7,6 @@ from meetmind.modules.minutes.models.minutes import ActionItem, Decision, Minute
 
 
 def minutes_from_dict(data: dict[str, Any], valid_ids: set[str] | None = None) -> Minutes:
-    """Tolerant conversion from LLM or client JSON. Evidence ids that do not exist are dropped."""
 
     def evidence(value: Any) -> str | None:
         value = str(value) if value else None
@@ -43,6 +42,5 @@ def minutes_to_dict(minutes: Minutes) -> dict[str, Any]:
 
 
 def minutes_lines(minutes: Minutes) -> list[str]:
-    """Everything a reader sees, in reading order. Searched, and quoted in the results."""
     tasks = [" · ".join(part for part in (a.task, a.owner, a.due_date) if part) for a in minutes.action_items]
     return [minutes.summary, *[d.text for d in minutes.decisions], *tasks, *minutes.topics]

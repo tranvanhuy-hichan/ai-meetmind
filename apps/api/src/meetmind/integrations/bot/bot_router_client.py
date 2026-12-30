@@ -9,10 +9,6 @@ from meetmind.common.errors import Invalid
 
 
 class PlatformBotRouter:
-    """A `MeetingBot` that hands each meeting to the bot of its platform, chosen by the link.
-
-    Which bot serves a meeting is remembered from `join`, so `leave`, `segments` and `events` reach the same one."""
-
     def __init__(self, bots: dict[str, MeetingBot]):
         self._bots = bots
         self._by_meeting: dict[str, MeetingBot] = {}

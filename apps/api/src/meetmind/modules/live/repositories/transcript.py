@@ -1,4 +1,3 @@
-"""What was said, and its translations."""
 from __future__ import annotations
 
 from dataclasses import fields
@@ -22,7 +21,7 @@ class SegmentRow(Base):
     end_ms: Mapped[int] = mapped_column(Integer)
     lang: Mapped[str] = mapped_column(String(8), default="")
     text: Mapped[str] = mapped_column(Text)
-    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # the text, folded
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)    # the text, folded
     source: Mapped[str] = mapped_column(String(24), default="")
     spoken_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 

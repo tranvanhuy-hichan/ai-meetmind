@@ -1,4 +1,3 @@
-"""Exercise the worker's actual WebSocket transport with one second of silent PCM."""
 import base64
 import logging
 import os

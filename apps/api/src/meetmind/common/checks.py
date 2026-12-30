@@ -1,4 +1,3 @@
-"""Checks that every service repeats."""
 from __future__ import annotations
 
 from typing import TypeVar
@@ -15,7 +14,6 @@ def require_found(value: T | None, message: str) -> T:
 
 
 def require_text(value: str, max_length: int, label: str) -> str:
-    """The trimmed text, which must be neither empty nor too long. `label` names it in the message."""
     text = value.strip()
     if not text:
         raise Invalid(f"Hãy nhập {label.lower()}")

@@ -1,4 +1,3 @@
-"""Sign in with Google: the verifier's rules, and what the API does with a verified identity."""
 from __future__ import annotations
 
 import pytest
@@ -20,8 +19,6 @@ def _claims(email: str, name: str = "", verified: bool = True) -> dict:
 
 
 class FakeGoogle:
-    """Stands in for Google's token check: the 'credential' is looked up in a table."""
-
     def __init__(self, table: dict[str, dict]):
         self.table = table
 
@@ -48,9 +45,8 @@ async def test_verifier_rejects_bad_tokens_unverified_emails_and_other_domains()
 
 @pytest.fixture
 def google(tmp_path):
-    """An app with Google sign-in configured and Google's token check replaced by a table."""
     settings = Settings(
-        _env_file=None,  # tests must not depend on a developer's local .env
+        _env_file=None,    # tests must not depend on a developer's local .env
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'g.db'}",
         data_dir=tmp_path / "data",
         jwt_secret="test-secret-test-secret-test-secret-123",
@@ -62,7 +58,7 @@ def google(tmp_path):
     table: dict[str, dict] = {}
     with TestClient(create_app(settings, config)) as c:
         c.app.state.container.identity = GoogleIdentityVerifier(CLIENT_ID, verify_token=FakeGoogle(table))
-        c.table = table  # type: ignore[attr-defined]
+        c.table = table    # type: ignore[attr-defined]
         yield c
 
 
@@ -85,7 +81,7 @@ def test_google_sign_in_creates_the_account_once(google):
     headers = {"Authorization": f"Bearer {first.json()['token']}"}
     assert google.get("/api/me", headers=headers).json()["email"] == "lan@example.com"
 
-    google.table["t2"] = _claims("LAN@example.com", "Tên khác")  # same address again: same account, name unchanged
+    google.table["t2"] = _claims("LAN@example.com", "Tên khác")    # same address again: same account, name unchanged
     again = _sign_in(google, "t2").json()
     assert again["user"]["id"] == first.json()["user"]["id"] and again["user"]["name"] == "Phạm Lan"
 

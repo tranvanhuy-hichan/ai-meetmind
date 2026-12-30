@@ -1,8 +1,3 @@
-"""Scripted meeting used by the demo adapters (FakeBot, DemoTranslator, DemoLLM).
-
-It lets the whole product be tried without Google Meet, a GPU or a language model.
-"""
-
 SCRIPT: list[dict] = [
     {
         "speaker": "Nguyễn Văn A", "lang": "vi",

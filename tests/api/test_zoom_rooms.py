@@ -1,4 +1,3 @@
-"""Creating a Zoom meeting from a meeting: the Zoom calls (mocked)."""
 from __future__ import annotations
 
 import json
@@ -32,7 +31,7 @@ async def test_create_room_exchanges_the_code_then_creates_a_meeting():
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((request.url.host, request.url.path))
         if request.url.host == "zoom.us":
-            assert request.headers["Authorization"].startswith("Basic ")  # client id and secret
+            assert request.headers["Authorization"].startswith("Basic ")    # client id and secret
             form = parse_qs(request.content.decode())
             assert form["code"] == ["the-code"] and form["redirect_uri"] == [REDIRECT]
             return httpx.Response(200, json={"access_token": "tok"})

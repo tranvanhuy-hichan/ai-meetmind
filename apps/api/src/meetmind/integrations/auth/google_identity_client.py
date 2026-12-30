@@ -4,7 +4,7 @@ import asyncio
 from typing import Any, Callable
 
 from meetmind.common.errors import Invalid
-from meetmind.modules.auth.model import VerifiedIdentity
+from meetmind.modules.auth.models.auth import VerifiedIdentity
 
 
 def _google_verify(credential: str, client_id: str) -> dict[str, Any]:
@@ -16,8 +16,6 @@ def _google_verify(credential: str, client_id: str) -> dict[str, Any]:
 
 
 class GoogleIdentityVerifier:
-    """Verifies the ID token that "Sign in with Google" hands to the browser."""
-
     def __init__(
         self,
         client_id: str,
@@ -31,7 +29,7 @@ class GoogleIdentityVerifier:
     async def verify(self, credential: str) -> VerifiedIdentity:
         try:
             claims = await asyncio.to_thread(self._verify, credential, self._client_id)
-        except Exception:  # bad signature, wrong audience, expired, unreachable key server ...
+        except Exception:    # bad signature, wrong audience, expired, unreachable key server ...
             raise Invalid("Không xác minh được tài khoản Google. Hãy thử đăng nhập lại") from None
         email = str(claims.get("email", "")).strip().lower()
         if not email or claims.get("email_verified") is not True:

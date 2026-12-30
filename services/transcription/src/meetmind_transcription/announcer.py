@@ -1,4 +1,3 @@
-"""Tells the main machine that this one can transcribe, so a new worker is used without a restart over there."""
 from __future__ import annotations
 
 import asyncio
@@ -46,7 +45,6 @@ class Announcer:
             return f"cannot reach the main machine: {exc}"
 
     def _report(self, status: str) -> None:
-        """Only changes are worth a line in the log."""
         if status != self._status:
             log.warning("worker: %s", status)
         self._status = status

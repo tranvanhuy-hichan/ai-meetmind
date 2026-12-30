@@ -24,8 +24,6 @@ def _extract_json(text: str) -> dict:
 
 
 class OpenAICompatLLM:
-    """Any server that speaks /v1/chat/completions: Ollama, vLLM, llama.cpp, LM Studio, OpenAI."""
-
     def __init__(
         self,
         prompts: PromptLibrary,
@@ -76,7 +74,7 @@ class OpenAICompatLLM:
         if json_mode:
             body["response_format"] = {"type": "json_object"}
         resp = await self._client.post("/chat/completions", json=body)
-        if resp.status_code == 400 and json_mode:  # some servers reject response_format
+        if resp.status_code == 400 and json_mode:    # some servers reject response_format
             body.pop("response_format")
             resp = await self._client.post("/chat/completions", json=body)
         if resp.status_code >= 400:

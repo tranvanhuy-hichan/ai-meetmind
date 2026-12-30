@@ -1,4 +1,3 @@
-"""The one database behind every repository: its connection, and the schema made when the API starts."""
 from __future__ import annotations
 
 from sqlalchemy import text
@@ -8,20 +7,20 @@ from meetmind.app.migrations import add_missing_columns, fill_search_text
 from meetmind.common.database import Base
 
 # imported so that every table is known to Base before the schema is made
-from meetmind.modules.auth import repository as user_repository
-from meetmind.modules.chat import repository as chat_repository
-from meetmind.modules.document import repository as document_repository
-from meetmind.modules.guest import repository as guest_repository
+from meetmind.modules.auth.repositories import auth as user_repository
+from meetmind.modules.chat.repositories import chat as chat_repository
+from meetmind.modules.document.repositories import document as document_repository
+from meetmind.modules.guest.repositories import guest as guest_repository
 from meetmind.modules.live.repositories import transcript as transcript_repository
 from meetmind.modules.meeting.repositories import meeting as meeting_repository
 from meetmind.modules.minutes.repositories import minutes as minutes_repository
 from meetmind.modules.organization.repositories import organization as organization_repository
-from meetmind.modules.poll import repository as poll_repository
-from meetmind.modules.question import repository as question_repository
-from meetmind.modules.recording import repository as recording_repository
-from meetmind.modules.task import repository as task_repository
+from meetmind.modules.poll.repositories import poll as poll_repository
+from meetmind.modules.question.repositories import question as question_repository
+from meetmind.modules.recording.repositories import recording as recording_repository
+from meetmind.modules.task.repositories import task as task_repository
 
-_SCHEMA_LOCK = 7_304_991  # any number that nothing else in this database uses
+_SCHEMA_LOCK = 7_304_991    # any number that nothing else in this database uses
 
 
 class Database:
@@ -31,7 +30,6 @@ class Database:
 
     @property
     def session(self) -> async_sessionmaker[AsyncSession]:
-        """What every repository is built with."""
         return self._session
 
     async def create_schema(self) -> None:
@@ -44,7 +42,6 @@ class Database:
             await conn.run_sync(fill_search_text)
 
     async def drop_schema(self) -> None:
-        """Removes every table. For tests and local resets only."""
         async with self._engine.begin() as conn:
             await conn.run_sync(Base.metadata.drop_all)
 

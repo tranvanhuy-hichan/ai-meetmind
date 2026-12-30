@@ -1,5 +1,3 @@
-"""Which meeting platform a link belongs to. Google Meet and Zoom rooms live elsewhere and are
-reached by a link; a LiveKit room belongs to MeetMind and only exists for the meeting it was made for."""
 from __future__ import annotations
 
 import re
@@ -15,12 +13,10 @@ LABEL = {MEET: "Google Meet", ZOOM: "Zoom", LIVEKIT: "LiveKit"}
 _LIVEKIT_SCHEME = "livekit"
 
 
+# Link phòng họp kèm thông tin để bot vào.
 class MeetingLink(str):
-    """A meeting URL that can carry the passcode of the meeting it was created with (Zoom's own link only holds it
-    encrypted, which the embedded client cannot use)."""
-
-    password: str | None = None
-    zak: str | None = None  # the host's Zoom token, so the embedded client can join as host
+    password: str | None = None    # mật khẩu phòng
+    zak: str | None = None         # token Zoom để vào với quyền chủ phòng
 
     def __new__(cls, url: str, password: str | None = None, zak: str | None = None):
         link = super().__new__(cls, url)
@@ -35,12 +31,10 @@ def zoom_meeting_number(url: str | None) -> str | None:
 
 
 def livekit_room(meeting_id: str) -> str:
-    """The prefix keeps our rooms apart from those of other applications in the same LiveKit project."""
     return f"meetmind-{meeting_id}"
 
 
 def livekit_link(meeting_id: str) -> str:
-    """Internal address handed to the bot. It is never shown to people and never stored."""
     return f"{_LIVEKIT_SCHEME}://{livekit_room(meeting_id)}"
 
 

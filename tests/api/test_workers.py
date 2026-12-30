@@ -1,4 +1,3 @@
-"""Workers on other machines are found, used and forgotten without a restart."""
 from __future__ import annotations
 
 import asyncio
@@ -24,7 +23,7 @@ LOCAL = TranscriptionServer("local", "http://local:8178", "ws://attendee-view:81
 
 def test_only_plain_private_addresses_are_accepted():
     assert parse_worker("gpu-1", "192.168.1.20:8178") == Worker("gpu-1", "192.168.1.20:8178")
-    assert parse_worker("vpn", "100.64.0.5:8001").address == "100.64.0.5:8001"  # Tailscale
+    assert parse_worker("vpn", "100.64.0.5:8001").address == "100.64.0.5:8001"    # Tailscale
     refused = ["8.8.8.8:80", "169.254.169.254:80", "0.0.0.0:80", "worker:80", "10.0.0.1", "10.0.0.1:0", "10.0.0.1:80; }", "10.0.0.1:80\n"]
     for address in refused:
         with pytest.raises(Invalid):
@@ -57,7 +56,7 @@ async def test_gateway_lists_answering_workers_and_forgives_one_slow_answer(tmp_
 
     one = Worker("one", "10.0.0.2:8001")
     await registry.announce(WorkerKind.API, one)
-    await registry.announce(WorkerKind.API, Worker("two", "10.0.0.3:8001"))  # another program answers there
+    await registry.announce(WorkerKind.API, Worker("two", "10.0.0.3:8001"))    # another program answers there
     path = tmp_path / "workers.conf"
     gateway = GatewayWorkers(registry, path, httpx.AsyncClient(transport=httpx.MockTransport(answer)))
     await gateway.refresh()
@@ -103,7 +102,7 @@ async def test_a_meeting_goes_to_the_least_busy_worker_and_to_this_machine_witho
     assert session.server.name == "w3"
     assert session.socket_url(session.server.audio_url) == "ws://10.0.0.3:8178/v1/realtime/audio/s1?token=t%2F1"
 
-    loads["10.0.0.3"] = {"sessions": 8, "max_sessions": 8}  # full
+    loads["10.0.0.3"] = {"sessions": 8, "max_sessions": 8}    # full
     assert (await pool.open()).server.name == "w2"
     del loads["10.0.0.2"]
     assert (await pool.open()).server == LOCAL

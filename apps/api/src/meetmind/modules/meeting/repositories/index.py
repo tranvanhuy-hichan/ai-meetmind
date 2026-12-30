@@ -1,4 +1,3 @@
-"""The queries behind every list of meetings: what a person may see, filtered, searched and paged."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -24,7 +23,7 @@ from meetmind.modules.organization.repositories.organization import OrgMemberRow
 
 _LIVE = [status.value for status in MeetingStatus if status.is_live]
 _WAITING = [MeetingStatus.CREATED.value, MeetingStatus.BOT_FAILED.value]
-_LATE = timedelta(hours=1)  # a planned meeting that has not started stays on the agenda this long
+_LATE = timedelta(hours=1)    # a planned meeting that has not started stays on the agenda this long
 
 
 class MeetingIndexRepository:
@@ -72,7 +71,6 @@ class MeetingIndexRepository:
         return MeetingPage([ListedMeeting(_to(Meeting, row), role, bool(live)) for row, role, live in rows], counts)
 
     async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
-        """Ids of LiveKit meetings, visible to the user once live, whose recording is not running."""
         is_mine = exists().where(ParticipantRow.meeting_id == MeetingRow.id, ParticipantRow.user_id == user_id)
         stmt = (
             select(MeetingRow.id)
@@ -84,7 +82,6 @@ class MeetingIndexRepository:
             return list((await s.execute(stmt)).scalars().all())
 
     async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
-        """The first line of each meeting that contains the folded text."""
         place = func.row_number().over(partition_by=SegmentRow.meeting_id, order_by=SegmentRow.start_ms).label("place")
         found = (
             select(SegmentRow.meeting_id, SegmentRow.speaker, SegmentRow.text, place)
@@ -102,7 +99,6 @@ def _is_open_to(user_id: str):
 
 
 def _contains(query: MeetingQuery):
-    """The title and the organization of any listed meeting; what was said and written only for those who are in it."""
     said = exists().where(SegmentRow.meeting_id == MeetingRow.id, SegmentRow.search_text.contains(query.text, autoescape=True))
     written = exists().where(MinutesRow.meeting_id == MeetingRow.id, MinutesRow.search_text.contains(query.text, autoescape=True))
     return or_(

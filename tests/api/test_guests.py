@@ -1,4 +1,3 @@
-"""Guests get in only with the host's yes, and only into that meeting."""
 from __future__ import annotations
 
 import pytest

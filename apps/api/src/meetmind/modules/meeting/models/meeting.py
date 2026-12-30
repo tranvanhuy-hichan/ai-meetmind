@@ -5,14 +5,15 @@ from datetime import datetime
 from enum import Enum
 
 
+# Trạng thái phiên họp.
 class MeetingStatus(str, Enum):
-    CREATED = "created"
-    BOT_JOINING = "bot_joining"
-    LIVE = "live"
-    ENDED = "ended"
-    PROCESSING = "processing"
-    READY = "ready"
-    BOT_FAILED = "bot_failed"
+    CREATED = "created"            # mới tạo
+    BOT_JOINING = "bot_joining"    # bot đang vào phòng
+    LIVE = "live"                  # đang họp
+    ENDED = "ended"                # vừa kết thúc
+    PROCESSING = "processing"      # đang viết biên bản
+    READY = "ready"                # đã có biên bản
+    BOT_FAILED = "bot_failed"      # bot không vào được
 
     @property
     def is_over(self) -> bool:
@@ -23,89 +24,95 @@ class MeetingStatus(str, Enum):
         return self in (MeetingStatus.BOT_JOINING, MeetingStatus.LIVE)
 
 
+# Vai trò trong một phiên họp.
 class Role(str, Enum):
-    HOST = "host"
-    COHOST = "cohost"
-    MEMBER = "member"
+    HOST = "host"        # chủ trì
+    COHOST = "cohost"    # đồng chủ trì
+    MEMBER = "member"    # người dự
 
     @property
     def can_manage(self) -> bool:
         return self in (Role.HOST, Role.COHOST)
 
 
+# Một phiên họp.
 @dataclass
 class Meeting:
-    id: str
-    org_id: str
-    title: str
-    owner_id: str
-    invite_code: str
-    meet_url: str | None = None
-    platform: str = "meet"
-    invite_only: bool = True  # False: members of the organization see it while it is live and may join without a code
-    audio_only: bool = False  # LiveKit only: nobody sends a camera
-    push_to_talk: bool = False  # LiveKit only: microphones are closed except while their button is held
-    same_room: bool = False  # LiveKit only: a device each in one physical room; only the loudest microphone counts
-    zoom_password: str | None = None
-    zoom_zak: str | None = None  # secret: never put it in a response for anyone but the host it belongs to
-    zoom_zak_at: datetime | None = None
-    zoom_host_id: str | None = None  # the MeetMind user whose Zoom account the token belongs to
-    status: str = MeetingStatus.CREATED.value
-    scheduled_at: datetime | None = None
-    reminded_at: datetime | None = None  # when the email about the coming start was sent
-    started_at: datetime | None = None
-    ended_at: datetime | None = None
-    created_at: datetime | None = None
+    id: str                                      # mã riêng
+    org_id: str                                  # thuộc tổ chức nào
+    title: str                                   # tên phiên
+    owner_id: str                                # người tạo
+    invite_code: str                             # mã mời để vào
+    meet_url: str | None = None                  # link phòng Meet, Zoom hoặc LiveKit
+    platform: str = "meet"                       # meet | zoom | livekit
+    invite_only: bool = True                     # False: thành viên tổ chức thấy phiên đang họp và vào không cần mã
+    audio_only: bool = False                     # chỉ LiveKit: không ai bật camera
+    push_to_talk: bool = False                   # chỉ LiveKit: giữ nút mới nói được
+    same_room: bool = False                      # chỉ LiveKit: ngồi chung phòng, chỉ lấy micro to nhất
+    zoom_password: str | None = None             # mật khẩu phòng Zoom
+    zoom_zak: str | None = None                  # token bí mật của chủ phòng Zoom, không gửi cho người khác
+    zoom_zak_at: datetime | None = None          # lúc lấy token đó
+    zoom_host_id: str | None = None              # người dùng sở hữu tài khoản Zoom đó
+    status: str = MeetingStatus.CREATED.value    # một giá trị của MeetingStatus
+    scheduled_at: datetime | None = None         # giờ hẹn
+    reminded_at: datetime | None = None          # lúc đã gửi email nhắc
+    started_at: datetime | None = None           # lúc bắt đầu
+    ended_at: datetime | None = None             # lúc kết thúc
+    created_at: datetime | None = None           # lúc tạo
 
 
+# Một người trong một phiên họp.
 @dataclass
 class Participant:
-    meeting_id: str
-    user_id: str
-    role: str
-    display_lang: str | None = None
-    name: str = ""
-    email: str = ""
+    meeting_id: str                    # phiên nào
+    user_id: str                       # người nào
+    role: str                          # một giá trị của Role
+    display_lang: str | None = None    # ngôn ngữ muốn đọc phụ đề, None: bản gốc
+    name: str = ""                     # tên
+    email: str = ""                    # email
 
 
+# Bộ lọc danh sách phiên họp.
 class MeetingFilter(str, Enum):
-    ALL = "all"
-    LIVE = "live"
-    UPCOMING = "upcoming"
-    READY = "ready"
-    RECENT = "recent"  # neither live nor upcoming
+    ALL = "all"              # tất cả
+    LIVE = "live"            # đang họp
+    UPCOMING = "upcoming"    # sắp họp
+    READY = "ready"          # có biên bản
+    RECENT = "recent"        # không đang họp và không sắp họp
 
 
+# Điều kiện tìm phiên họp.
 @dataclass
 class MeetingQuery:
-    user_id: str
-    show: MeetingFilter = MeetingFilter.ALL
-    org_id: str | None = None
-    text: str = ""  # folded; empty = no search
-    text_org_ids: list[str] = field(default_factory=list)  # organizations whose name matches the text
-    occupied_ids: list[str] = field(default_factory=list)  # LiveKit rooms with people inside: live as well
-    page: int = 1
-    page_size: int = 12
+    user_id: str                                             # ai đang tìm
+    show: MeetingFilter = MeetingFilter.ALL                  # đang chọn bộ lọc nào
+    org_id: str | None = None                                # chỉ trong tổ chức này
+    text: str = ""                                           # từ khóa đã bỏ dấu, rỗng: không tìm
+    text_org_ids: list[str] = field(default_factory=list)    # tổ chức có tên khớp từ khóa
+    occupied_ids: list[str] = field(default_factory=list)    # phòng LiveKit đang có người, tính là đang họp
+    page: int = 1                                            # trang số
+    page_size: int = 12                                      # số phiên mỗi trang
 
 
+# Chỗ khớp từ khóa.
 @dataclass
 class TextMatch:
-    """Where a search found its words, when not in the title."""
-
-    kind: str  # transcript | minutes
-    text: str
-    speaker: str = ""
+    kind: str            # transcript | minutes
+    text: str            # dòng khớp
+    speaker: str = ""    # người nói, nếu là lời nói
 
 
+# Một dòng trong danh sách phiên.
 @dataclass
 class ListedMeeting:
-    meeting: Meeting
-    role: str | None  # None: may join, has not yet
-    is_live: bool
-    match: TextMatch | None = None
+    meeting: Meeting                  # phiên họp
+    role: str | None                  # vai trò của người xem, None: chưa tham gia
+    is_live: bool                     # đang họp
+    match: TextMatch | None = None    # chỗ khớp khi tìm kiếm
 
 
+# Một trang danh sách phiên.
 @dataclass
 class MeetingPage:
-    items: list[ListedMeeting]
-    counts: dict[str, int]  # per MeetingFilter, for the same organization and search
+    items: list[ListedMeeting]    # các phiên trong trang
+    counts: dict[str, int]        # số phiên theo từng bộ lọc

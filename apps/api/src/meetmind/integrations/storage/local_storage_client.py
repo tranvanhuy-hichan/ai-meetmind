@@ -5,8 +5,6 @@ from pathlib import Path
 
 
 class LocalStore:
-    """Object store on the local disk. Keys look like paths: 'meetings/<id>/documents/<id>/document.pdf'."""
-
     def __init__(self, root: Path):
         self._root = Path(root).resolve()
         self._root.mkdir(parents=True, exist_ok=True)

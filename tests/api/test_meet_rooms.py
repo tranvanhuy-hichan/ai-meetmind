@@ -1,4 +1,3 @@
-"""Creating a Meet room from a meeting: the Google calls (mocked), the signed state, and the callback."""
 from __future__ import annotations
 
 import json
@@ -31,7 +30,7 @@ def test_authorize_url_asks_only_for_the_created_spaces_scope():
     assert url.startswith("https://accounts.google.com/o/oauth2/v2/auth?")
     assert q["client_id"] == ["cid.apps.googleusercontent.com"] and q["redirect_uri"] == [REDIRECT]
     assert q["scope"] == ["https://www.googleapis.com/auth/meetings.space.created"] and q["state"] == ["STATE"]
-    assert q["access_type"] == ["online"]  # no refresh token is ever requested
+    assert q["access_type"] == ["online"]    # no refresh token is ever requested
 
 
 async def test_create_room_exchanges_the_code_then_creates_an_open_space():
@@ -94,7 +93,7 @@ async def test_state_cannot_be_forged_replayed_late_or_swapped():
     for bad in ("garbage", state[:-2] + "00", state + "x", ""):
         with pytest.raises(Invalid):
             await svc.complete(bad, "code")
-    with pytest.raises(Invalid):  # signed with a different secret
+    with pytest.raises(Invalid):    # signed with a different secret
         await other.complete(state, "code")
 
     expired = MeetRoomService(repo, _Access(), _Rooms(), "secret-1", ttl_s=-1)
@@ -115,7 +114,7 @@ def app_client(tmp_path):
         config_path=tmp_path / "none.yaml",
         google_client_id="cid.apps.googleusercontent.com",
         google_client_secret="secret",
-        email_code="on",  # tests sign in with the emailed code, there is no real Google here
+        email_code="on",    # tests sign in with the emailed code, there is no real Google here
         app_url="http://web.test",
     )
     config = load_config(settings.config_path)
@@ -139,7 +138,7 @@ def test_full_callback_flow_sets_the_link_and_sends_the_browser_back(app_client)
     c.post("/api/meetings/join", json={"invite_code": c.get(f"/api/meetings/{mid}", headers=host.headers).json()["meeting"]["invite_code"]}, headers=member.headers)
 
     assert c.get("/api/config").json()["meet_rooms"] is True
-    assert c.post(f"/api/meetings/{mid}/meet-room", headers=member.headers).status_code == 403  # members cannot
+    assert c.post(f"/api/meetings/{mid}/meet-room", headers=member.headers).status_code == 403    # members cannot
 
     url = c.post(f"/api/meetings/{mid}/meet-room", headers=host.headers).json()["authorize_url"]
     state = parse_qs(urlparse(url).query)["state"][0] if "accounts.google.com/x" not in url else url.split("state=")[1]

@@ -20,8 +20,6 @@ class _Run:
 
 
 class FakeBot:
-    """Plays the demo script as if a bot were sitting in a meeting. `speed` > 1 plays it faster."""
-
     def __init__(self, speed: float = 1.0, gap_s: float = 3.0, script: list[dict] | None = None):
         self._speed = max(speed, 0.01)
         self._gap = gap_s
@@ -55,7 +53,6 @@ class FakeBot:
 
     @staticmethod
     def _finish_recording(run: _Run) -> None:
-        """There is no sound in a demo: the file holds two seconds of silence."""
         path, run.recording = run.recording, None
         if path is None:
             return

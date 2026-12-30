@@ -1,4 +1,3 @@
-"""The speaking queue over the socket: order, who may lower whose hand, and keeping a place."""
 from __future__ import annotations
 
 import pytest
@@ -33,7 +32,7 @@ def test_hands_queue_in_order_and_only_managers_lower_others(client, make_user, 
                 lws.send_json({"type": "hand.raise"})
                 _queue_until(hws, [lan.user_id])
                 dws.send_json({"type": "hand.raise"})
-                lws.send_json({"type": "hand.raise"})  # pressing again keeps the place
+                lws.send_json({"type": "hand.raise"})    # pressing again keeps the place
                 _queue_until(hws, [lan.user_id, duc.user_id])
 
                 dws.send_json({"type": "hand.lower", "user_id": lan.user_id})
@@ -42,9 +41,9 @@ def test_hands_queue_in_order_and_only_managers_lower_others(client, make_user, 
                 while errors < 2:
                     errors += dws.receive_json()["type"] == "error"
 
-            _queue_until(hws, [duc.user_id])  # Lan's connection dropped
+            _queue_until(hws, [duc.user_id])                     # Lan's connection dropped
             with client.websocket_connect(path, subprotocols=lan.socket) as lws:
-                _queue_until(hws, [lan.user_id, duc.user_id])  # and is first again
+                _queue_until(hws, [lan.user_id, duc.user_id])    # and is first again
 
                 hws.send_json({"type": "hand.lower", "user_id": lan.user_id})
                 _queue_until(lws, [duc.user_id])

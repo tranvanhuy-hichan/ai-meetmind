@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from meetmind.common.errors import Invalid
-from meetmind.modules.document.model import ProcessedDocument
+from meetmind.modules.document.models.document import ProcessedDocument
 
 
 def _count_pages(pdf: bytes) -> int:
@@ -21,8 +21,6 @@ def _count_pages(pdf: bytes) -> int:
 
 
 class LibreOfficeProcessor:
-    """PDFs pass through. Office files are converted with headless LibreOffice."""
-
     def __init__(self, binary: str = "soffice", timeout_s: int = 120):
         self._binary = binary
         self._timeout = timeout_s

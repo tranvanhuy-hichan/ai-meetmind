@@ -1,4 +1,3 @@
-"""Ensure existing local dependencies are running; never provision or replace their data."""
 from __future__ import annotations
 
 import argparse
@@ -74,7 +73,7 @@ def minio_start(values: dict):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Ensure existing local dependencies are running; never provision or replace their data.')
     parser.add_argument('--mode', choices=['host', 'bridge'], default='host')
     mode = parser.parse_args().mode
     values = {**dotenv_values(ROOT / '.env'), **os.environ}

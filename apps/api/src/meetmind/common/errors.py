@@ -1,5 +1,5 @@
 class DomainError(Exception):
-    """Base class; the API layer maps subclasses to HTTP status codes."""
+    pass
 
 
 class NotFound(DomainError):

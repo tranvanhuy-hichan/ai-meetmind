@@ -27,7 +27,6 @@ async def get_transcript(meeting_id: str, user: CurrentUser, c: AppContainer, la
 
 @router.post("/translate", status_code=202)
 async def translate_transcript(meeting_id: str, user: CurrentUser, c: AppContainer, lang: str = Query(...)) -> dict:
-    """Translate whatever is still missing for `lang`. Runs in the background; results arrive over the socket."""
     await c.access.member(meeting_id, user.id)
     target = validate_lang(lang)
     if target:

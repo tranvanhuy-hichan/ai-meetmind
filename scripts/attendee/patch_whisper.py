@@ -1,4 +1,3 @@
-"""Bound local Whisper utterances in the pinned Attendee checkout. Idempotent; fails on source drift."""
 from pathlib import Path
 import sys
 
@@ -66,7 +65,7 @@ def patch_local_socket(source: str) -> str:
                     local_socket = (os.getenv("MEETMIND_LOCAL_WHISPER") == "1" and
                                     audio_url.startswith("ws://") and private_host)
 """ + patched_check
-    if marker in source:  # patched before, possibly by an older version of this script
+    if marker in source:    # patched before, possibly by an older version of this script
         start = source.index(marker)
         end = source.index(patched_check, start) + len(patched_check)
         return source[:start] + after + source[end:]

@@ -1,4 +1,3 @@
-"""For people in one room with a device each: only the microphone somebody is talking into is heard."""
 from __future__ import annotations
 
 from collections import deque

@@ -9,10 +9,10 @@ from meetmind.app.container import Container
 from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.auth.model import User
+from meetmind.modules.auth.models.auth import User
 from meetmind.modules.minutes.mappers.minutes import minutes_to_dict
 from meetmind.modules.minutes.models.minutes import MinutesRecord
-from meetmind.modules.task.mapper import task_view
+from meetmind.modules.task.mappers.task import task_view
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/minutes", tags=["minutes"])
 

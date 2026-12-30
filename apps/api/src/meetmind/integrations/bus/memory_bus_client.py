@@ -18,8 +18,6 @@ class MemorySubscription:
 
 
 class MemoryBus:
-    """In-process pub/sub. Enough for a single API process; `RedisBus` connects several."""
-
     def __init__(self) -> None:
         self._subs: dict[str, set[MemorySubscription]] = defaultdict(set)
 

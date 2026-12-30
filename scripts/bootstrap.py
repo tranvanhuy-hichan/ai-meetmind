@@ -1,4 +1,3 @@
-"""Create missing local configuration only. Existing credentials and overrides are preserved."""
 from pathlib import Path
 import secrets
 import shutil
@@ -9,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def ensure_redis_password(env: Path) -> None:
-    """Installations made before Redis was added have no password yet."""
     lines = env.read_text().splitlines()
     for index, line in enumerate(lines):
         if line.startswith('REDIS_PASSWORD='):

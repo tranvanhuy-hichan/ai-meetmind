@@ -9,11 +9,10 @@ from meetmind.common.errors import Invalid
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SPACES_URL = "https://meet.googleapis.com/v2/spaces"
-SCOPE = "https://www.googleapis.com/auth/meetings.space.created"  # only spaces this app creates
+SCOPE = "https://www.googleapis.com/auth/meetings.space.created"    # only spaces this app creates
 
 
 def _reason(resp: httpx.Response) -> str:
-    """Google reports errors in two shapes: {"error": {"message": ...}} (APIs) and {"error": "code", "error_description": ...} (OAuth)."""
     try:
         body = resp.json()
     except ValueError:
@@ -27,11 +26,6 @@ def _reason(resp: httpx.Response) -> str:
 
 
 class GoogleMeetRooms:
-    """Creates Google Meet rooms with the Meet REST API on behalf of the signed-in user.
-
-    The user approves once on Google's consent screen; the authorization code is exchanged for a short-lived
-    token that is used a single time to create the room and then discarded (nothing is stored)."""
-
     def __init__(
         self,
         client_id: str,

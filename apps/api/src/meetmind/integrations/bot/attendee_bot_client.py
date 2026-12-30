@@ -1,19 +1,3 @@
-"""Adapter for the Attendee meeting-bot API (https://github.com/attendee-labs/attendee).
-
-Checked against Attendee's source code (routes, `Authorization: Token <key>`, bot states, the transcript
-serializer, the `updated_after` filter and how caption utterances are saved), and exercised in a real Google Meet.
-
-How it works: create a bot for the meeting URL, then poll the bot's transcript several times a second.
-Caption mode reads platform captions; Whisper mode asks Attendee to transcribe per-speaker audio via our local service.
-Anything under `transcription_settings` in the config is passed on as is, and `bot_options` is merged into the
-request as well (for example `zoom_settings`).
-
-Caption streaming: Attendee rewrites a caption utterance in place while the person is still speaking (it uses
-update_or_create), so the same utterance is read many times with growing text. Every change is emitted at once as a
-partial segment (same id), and the segment becomes final when its text has not changed for `stable_s` seconds
-(or when the meeting ends). Only utterances changed since the previous poll are requested (`updated_after`).
-Whisper audio chunks are already final: emit once and wait for pending transcription tasks at meeting end.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -33,8 +17,8 @@ log = logging.getLogger(__name__)
 _JOINED = {"joined_not_recording", "joined_recording", "joined_recording_paused"}
 _GONE = {"ended", "post_processing", "leaving", "data_deleted"}
 _ACTIVE = ("joining", "waiting_room", "joined_not_recording", "joined_recording", "joined_recording_paused")
-_MEETING_KEY = "meetmind_meeting_id"  # bot metadata: which of our meetings the bot serves
-_OVERLAP = timedelta(seconds=2)  # re-read a little before the last poll so no update falls into a gap
+_MEETING_KEY = "meetmind_meeting_id"    # bot metadata: which of our meetings the bot serves
+_OVERLAP = timedelta(seconds=2)         # re-read a little before the last poll so no update falls into a gap
 
 
 @dataclass
@@ -101,7 +85,7 @@ class AttendeeBot:
 
     async def join(self, meeting_id: str, meet_url: str) -> None:
         if self._pool is not None and not self._streaming:
-            await self._pool.require_local()  # Attendee sends finished recordings to the service of this machine
+            await self._pool.require_local()    # Attendee sends finished recordings to the service of this machine
         body: dict[str, Any] = {
             **self._options,
             "meeting_url": meet_url,
@@ -149,8 +133,6 @@ class AttendeeBot:
         return self._drain(self._runs[meeting_id].events)
 
     async def release_orphans(self, is_active: Callable[[str], Awaitable[bool]]) -> int:
-        """Make bots leave whose meeting no API process is listening to any more: they would only sit in the room
-        (and keep a Chrome running) for nothing. `is_active` tells whether a meeting still has a listener."""
         mine = {run.bot_id for run in self._runs.values()}
         data = await self._get("/api/v1/bots", [("states", state) for state in _ACTIVE])
         released = 0
@@ -166,7 +148,7 @@ class AttendeeBot:
         return released
 
     async def get_recording(self, meeting_id: str) -> str | None:
-        return None  # downloading recordings is not implemented yet
+        return None    # downloading recordings is not implemented yet
 
     async def _poll_loop(self, meeting_id: str, run: _Run) -> None:
         seen: dict[tuple, _Utterance] = {}
@@ -265,14 +247,14 @@ class AttendeeBot:
             params = {"updated_after": since.isoformat()} if since else None
             utterances = await self._get(f"/api/v1/bots/{run.bot_id}/transcript", params)
         except httpx.HTTPStatusError:
-            return base_ts  # no transcript yet
+            return base_ts                            # no transcript yet
         for u in utterances if isinstance(utterances, list) else []:
             text = ((u.get("transcription") or {}).get("transcript") or "").strip()
             if not text:
                 continue
             ts = int(u.get("timestamp_ms") or 0)
             if base_ts is None:
-                base_ts = ts if ts > 10**11 else 0  # epoch timestamps -> relative to the first utterance
+                base_ts = ts if ts > 10**11 else 0    # epoch timestamps -> relative to the first utterance
             key = (u.get("speaker_uuid") or u.get("speaker_name"), u.get("timestamp_ms"))
             utt = seen.get(key)
             if utt is None:
@@ -287,14 +269,12 @@ class AttendeeBot:
         return base_ts
 
     def _finalize_idle(self, meeting_id: str, run: _Run, seen: dict[tuple, _Utterance], now: float) -> None:
-        """A text that stopped changing is a finished sentence."""
         for utt in seen.values():
             if not utt.final and utt.text and now - utt.changed_at >= self._stable:
                 utt.final = True
                 self._emit(meeting_id, run, utt, final=True)
 
     def _finish_all(self, meeting_id: str, run: _Run, seen: dict[tuple, _Utterance]) -> None:
-        """The meeting is over: whatever is still a partial is as final as it will get."""
         for utt in seen.values():
             if not utt.final and utt.text:
                 utt.final = True

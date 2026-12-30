@@ -1,4 +1,3 @@
-"""Office -> PDF conversion needs LibreOffice, so it is skipped where it is not installed."""
 from __future__ import annotations
 
 import io

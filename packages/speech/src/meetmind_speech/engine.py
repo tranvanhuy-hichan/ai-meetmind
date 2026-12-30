@@ -13,11 +13,10 @@ MIN_AVG_LOGPROB = -1.0
 # The first language is the expected one. Another one has to be clearly more likely, because short or noisy speech
 # is easily taken for something else.
 OTHER_LANGUAGE_SHARE = 0.7
-MIN_DETECT_SECONDS = 3  # below this a guess says little, so the expected language is used
+MIN_DETECT_SECONDS = 3    # below this a guess says little, so the expected language is used
 
 
 def choose_language(languages: Sequence[str], probabilities: dict[str, float]) -> str:
-    """Picks among the languages of the meeting only, whatever else the model thinks it heard."""
     expected = languages[0]
     total = sum(probabilities.get(language, 0.0) for language in languages)
     if total <= 0:
@@ -33,15 +32,9 @@ def is_made_up(segment: Any) -> bool:
 
 
 class FasterWhisperEngine:
-    """Lazy, serialized faster-whisper decoding for files and PCM16 frames.
-
-    Speaker metadata and meeting identities belong to the caller."""
-
     def __init__(self, model: str = "small", device: str = "auto", compute_type: str = "int8", beam_size: int = 5,
                  condition_on_previous_text: bool = True, languages: Sequence[str] = (),
                  temperatures: Sequence[float] = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)):
-        """`languages`: what people may speak, the expected one first; empty = any language Whisper knows.
-        `temperatures`: retries for an uncertain result; a single value keeps the time per call short."""
         self._model_name = model
         self._device = device
         self._compute_type = compute_type
@@ -53,7 +46,6 @@ class FasterWhisperEngine:
         self._lock = threading.Lock()
 
     def load(self) -> None:
-        """Load once; also used to warm up the local transcription service."""
         with self._lock:
             if self._model is None:
                 from faster_whisper import WhisperModel
@@ -75,7 +67,6 @@ class FasterWhisperEngine:
             return self._transcribe_locked(audio, lang)
 
     def _detect_language(self, audio: Any) -> tuple[Any, str | None]:
-        """Returns the audio too: a file is decoded only once."""
         if not self._languages:
             return audio, None
         if len(self._languages) == 1:

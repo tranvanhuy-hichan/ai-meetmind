@@ -6,8 +6,6 @@ from meetmind.common.ports import LLM
 
 
 class LLMTranslator:
-    """Translates with the self-hosted LLM, using earlier segments and a glossary as context."""
-
     def __init__(self, llm: LLM, model_label: str = "llm"):
         self._llm = llm
         self._label = model_label

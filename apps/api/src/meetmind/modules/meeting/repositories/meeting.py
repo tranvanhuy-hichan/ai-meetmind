@@ -1,4 +1,3 @@
-"""Meetings and who is in them."""
 from __future__ import annotations
 
 import secrets
@@ -11,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from meetmind.common.database import Base, new_id as _id, save, to_model as _to, update_where, utc_now as _now
 from meetmind.common.text import fold
-from meetmind.modules.auth.repository import UserRow
+from meetmind.modules.auth.repositories.auth import UserRow
 from meetmind.modules.meeting.models.meeting import Meeting, MeetingStatus, Participant
 
 
@@ -20,7 +19,7 @@ class MeetingRow(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     title: Mapped[str] = mapped_column(String(255))
-    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)  # the title, folded
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)    # the title, folded
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     invite_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
     meet_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -104,7 +103,6 @@ class MeetingRepository:
         return [_to(Meeting, r) for r in rows]
 
     async def claim_starting_meetings(self, start: datetime, end: datetime) -> list[Meeting]:
-        """Meetings planned in that range and not reminded of yet. Each is returned only once, to one process."""
         is_waiting = [MeetingRow.status == MeetingStatus.CREATED.value, MeetingRow.reminded_at.is_(None)]
         planned = select(MeetingRow).where(*is_waiting, MeetingRow.scheduled_at >= start, MeetingRow.scheduled_at <= end)
         claimed = []
@@ -123,7 +121,7 @@ class MeetingRepository:
     # participants
     async def add_participant(self, meeting_id: str, user_id: str, role: str, display_lang: str | None) -> Participant:
         await save(self._session, ParticipantRow(meeting_id=meeting_id, user_id=user_id, role=role, display_lang=display_lang))
-        return await self.get_participant(meeting_id, user_id)  # type: ignore[return-value]
+        return await self.get_participant(meeting_id, user_id)    # type: ignore[return-value]
 
     async def get_participant(self, meeting_id: str, user_id: str) -> Participant | None:
         stmt = (

@@ -1,4 +1,3 @@
-"""Builds the adapters that the configuration file asks for."""
 from __future__ import annotations
 
 import os
@@ -6,7 +5,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from meetmind.modules.live.ports.live import ASR, MeetingBot, Translator, WorkerRegistry
-from meetmind.modules.question.ports import Embedder
+from meetmind.modules.question.ports.question import Embedder
 from meetmind.common.ports import LLM, EmailSender, ObjectStore
 from meetmind.modules.meeting.models.platform import LIVEKIT, MEET, ZOOM
 from meetmind.integrations.speech.faster_whisper_client import FasterWhisperASR
@@ -43,7 +42,6 @@ def transcription_key(cfg: dict[str, Any]) -> str:
 
 
 def build_transcription(cfg: dict[str, Any], workers: WorkerRegistry | None = None) -> TranscriptionPool:
-    """`cfg` is the bot section: it names the transcription service of this machine."""
     audio_url = cfg.get("whisper_ws_base_url") or os.environ.get("WHISPER_WS_BASE_URL", "ws://host.docker.internal:8178")
     local = TranscriptionServer(
         name="this machine",
@@ -59,7 +57,6 @@ def build_bot(
     transcription: TranscriptionPool | None = None,
     is_same_room: Callable[[str], Awaitable[bool]] | None = None,
 ) -> MeetingBot:
-    """Share the audio provider across Meet/Zoom. Caption mode keeps the legacy Zoom caption defaults."""
     zoom_defaults = (
         {"bot_options": {"zoom_settings": {"sdk": "web"}}}
         if cfg.get("transcript_source") == "whisper" else _ZOOM_DEFAULTS

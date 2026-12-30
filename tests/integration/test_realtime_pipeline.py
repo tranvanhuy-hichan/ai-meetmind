@@ -16,7 +16,7 @@ from meetmind_transcription.app import WhisperSettings, create_app
 from meetmind.modules.live.models.transcript import Segment
 from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool, TranscriptionServer
 
-PCM = struct.pack('<h', 4000) * 8000  # .5 seconds of non-silent PCM
+PCM = struct.pack('<h', 4000) * 8000    # .5 seconds of non-silent PCM
 
 
 def recognized(text):
@@ -44,7 +44,7 @@ async def test_words_update_before_silence_with_one_id_and_one_final():
         await eventually(lambda: session.seq == 2)
         second = session.read(1)['events'][0]['segment']
         assert second['text'] == 'Xin chào mọi người' and second['id'] == first['id']
-        assert not second['is_final']  # the speaker has not paused or ended the session
+        assert not second['is_final']    # the speaker has not paused or ended the session
         session.flush(finish=True)
         await eventually(lambda: session.finished)
         events = [e['segment'] for e in session.read(0)['events']]
@@ -225,6 +225,6 @@ async def test_empty_interim_does_not_erase_existing_words():
         session.flush(finish=True)
         await eventually(lambda: session.finished)
         assert session.events[-1]['segment']['is_final']
-        assert session.events[-1]['segment']['text'] == ''  # a final rejection retracts a false positive
+        assert session.events[-1]['segment']['text'] == ''    # a final rejection retracts a false positive
     finally:
         await session.close()

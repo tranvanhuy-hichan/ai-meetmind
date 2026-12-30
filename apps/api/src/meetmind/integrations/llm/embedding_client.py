@@ -10,8 +10,6 @@ _DEMO_SIZE = 64
 
 
 class OpenAICompatEmbedder:
-    """Any server that speaks /v1/embeddings."""
-
     def __init__(
         self,
         base_url: str,
@@ -31,8 +29,6 @@ class OpenAICompatEmbedder:
 
 
 class DemoEmbedder:
-    """Counts words into buckets, so the product and its tests run without a model."""
-
     model = "demo"
 
     async def embed(self, texts: list[str]) -> list[list[float]]:

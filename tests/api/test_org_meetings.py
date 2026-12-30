@@ -1,4 +1,3 @@
-"""Live meetings of an organization: who sees them, and who may walk in without a code."""
 from __future__ import annotations
 
 import asyncio
@@ -10,14 +9,13 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from meetmind.app.database import Database
 from meetmind.modules.meeting.repositories.meeting import MeetingRepository
 from meetmind.modules.organization.repositories.organization import OrganizationRepository
-from meetmind.modules.auth.repository import UserRepository
+from meetmind.modules.auth.repositories.auth import UserRepository
 
 MEET_LINK = "https://meet.google.com/abc-defg-hij"
 
 
 @pytest.fixture
 def team(client, make_user, make_org):
-    """An organization with its owner and one member, and somebody from outside."""
     owner = make_user("owner@example.com", "Chủ Trì")
     colleague = make_user("colleague@example.com", "Đồng Nghiệp")
     outsider = make_user("outsider@example.com", "Người Ngoài")
@@ -45,12 +43,12 @@ def listed(client, user) -> dict[str, dict]:
 def test_a_live_open_meeting_is_shown_to_the_organization_only(client, team):
     org, owner, colleague, outsider = team
     meeting_id = create(client, owner, org, invite_only=False)
-    assert meeting_id not in listed(client, colleague)  # nothing to join before it starts
+    assert meeting_id not in listed(client, colleague)    # nothing to join before it starts
 
     set_status(client, meeting_id, "live")
     seen = listed(client, colleague)[meeting_id]
     assert seen["role"] is None
-    assert seen["meet_url"] is None and seen["invite_code"] is None  # joining comes first
+    assert seen["meet_url"] is None and seen["invite_code"] is None    # joining comes first
     assert meeting_id not in listed(client, outsider)
     assert listed(client, owner)[meeting_id]["role"] == "host"
 
@@ -65,7 +63,7 @@ def test_a_member_joins_without_a_code(client, team):
     assert client.get(f"/api/meetings/{meeting_id}", headers=colleague.headers).status_code == 403
     assert client.post(f"/api/meetings/{meeting_id}/join", headers=outsider.headers).status_code == 403
 
-    for _ in range(2):  # a second click changes nothing
+    for _ in range(2):    # a second click changes nothing
         joined = client.post(f"/api/meetings/{meeting_id}/join", headers=colleague.headers)
         assert joined.status_code == 200 and joined.json()["role"] == "member"
         assert joined.json()["meet_url"] == MEET_LINK

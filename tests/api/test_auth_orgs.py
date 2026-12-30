@@ -1,4 +1,3 @@
-"""Sign-in by emailed code, organizations, and access granted through email invitations."""
 from __future__ import annotations
 
 import pytest
@@ -25,7 +24,7 @@ def test_wrong_code_is_rejected_and_locks_after_five_tries(client):
 def test_code_is_single_use_and_requests_are_throttled(client):
     sent = client.post("/api/auth/request-code", json={"email": "a@example.com"}).json()
     again = client.post("/api/auth/request-code", json={"email": "a@example.com"})
-    assert again.status_code == 400  # asked twice within seconds
+    assert again.status_code == 400    # asked twice within seconds
     assert _verify(client, "a@example.com", sent["dev_code"], "An").status_code == 200
     assert _verify(client, "a@example.com", sent["dev_code"]).status_code == 400
     assert client.post("/api/auth/request-code", json={"email": "not-an-email"}).status_code == 400
@@ -34,7 +33,7 @@ def test_code_is_single_use_and_requests_are_throttled(client):
 def test_email_is_case_insensitive_and_name_defaults_to_local_part(client):
     first = sign_in(client, "Lan.Pham@Example.com", None)
     assert first["user"]["email"] == "lan.pham@example.com" and first["user"]["name"] == "Lan.Pham".lower()
-    client.post("/api/auth/request-code", json={"email": "other@example.com"})  # unrelated pending code
+    client.post("/api/auth/request-code", json={"email": "other@example.com"})    # unrelated pending code
     assert sign_in(client, "LAN.PHAM@example.COM", "Ignored")["user"]["id"] == first["user"]["id"]
 
 
@@ -56,14 +55,14 @@ def test_organization_invites(client, make_user, make_org, outbox):
         headers=owner.headers,
     ).json()
     assert res["added"] == ["existing@example.com"]  # has an account: member right away
-    assert res["invited"] == ["new@example.com"]  # no account yet: waits for the first sign-in (duplicates collapsed)
+    assert res["invited"] == ["new@example.com"]    # no account yet: waits for the first sign-in (duplicates collapsed)
     assert res["skipped"] == ["owner@example.com"]
     assert {m.to for m in outbox} == {"existing@example.com", "new@example.com"}
     assert all("login?email=" in m.body for m in outbox)
 
     detail = client.get(f"/api/orgs/{org}", headers=owner.headers).json()
     assert [p["email"] for p in detail["pending"]] == ["new@example.com"]
-    assert client.get(f"/api/orgs/{org}", headers=existing.headers).json()["pending"] == []  # only managers see them
+    assert client.get(f"/api/orgs/{org}", headers=existing.headers).json()["pending"] == []    # only managers see them
 
     # the invited address becomes a member by signing in, nothing else needed
     newcomer = Session(client, "new@example.com", "Người mới")

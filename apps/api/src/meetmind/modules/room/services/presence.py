@@ -5,13 +5,10 @@ from meetmind.modules.room.models.room import Connection
 
 
 class PresenceRegistry:
-    """Who is connected to a meeting right now, and which language each person reads."""
-
     def __init__(self, store: PresenceStore) -> None:
         self._store = store
 
     async def save(self, conn: Connection) -> None:
-        """Call on joining, after a change, and regularly while the connection is open."""
         await self._store.save(conn)
 
     async def leave(self, conn: Connection) -> None:
