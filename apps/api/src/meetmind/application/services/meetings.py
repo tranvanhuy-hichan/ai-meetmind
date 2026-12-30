@@ -8,7 +8,7 @@ from meetmind.common.dates import as_utc
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.languages import LANGUAGES
 from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
-from meetmind.domain.guests import is_guest
+from meetmind.modules.guest.guest_model import is_guest
 from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
 from meetmind.common.ports import EventBus
 from meetmind.application.ports import Repository

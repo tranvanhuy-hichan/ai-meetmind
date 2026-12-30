@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import Connection, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation, User, VerifiedIdentity
+from meetmind.domain.models import Connection, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation, User, VerifiedIdentity
 from meetmind.domain.workers import Worker, WorkerKind
 from meetmind.modules.document.document_model import Document
 
@@ -52,26 +52,6 @@ class Translator(Protocol):
         context: list[Segment] | None = None,
         glossary: dict[str, str] | None = None,
     ) -> list[Translation]: ...
-
-
-class GuestStore(Protocol):
-    async def link(self, meeting_id: str) -> str | None: ...
-
-    async def meeting_of(self, code: str) -> str | None: ...
-
-    async def set_link(self, meeting_id: str, code: str) -> None: ...
-
-    async def remove_link(self, meeting_id: str) -> None:
-        """Also forgets whoever is still waiting."""
-        ...
-
-    async def add_request(self, meeting_id: str, name: str, secret_hash: str) -> GuestRequest: ...
-
-    async def get_request(self, request_id: str) -> GuestRequest | None: ...
-
-    async def requests(self, meeting_id: str) -> list[GuestRequest]: ...
-
-    async def decide(self, request_id: str, status: str, user_id: str | None) -> None: ...
 
 
 class IdentityVerifier(Protocol):

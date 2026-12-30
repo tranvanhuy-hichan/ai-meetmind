@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.api.security import create_token
-from meetmind.domain.models import GuestStatus, User
+from meetmind.modules.guest.guest_model import GuestStatus
+from meetmind.domain.models import User
 
 router = APIRouter(prefix="/api", tags=["guests"])
 

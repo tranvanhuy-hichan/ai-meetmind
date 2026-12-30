@@ -7,7 +7,7 @@ from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.api.security import create_token
 from meetmind.common.errors import Invalid
-from meetmind.domain.guests import is_guest
+from meetmind.modules.guest.guest_model import is_guest
 from meetmind.domain.models import User
 
 router = APIRouter(prefix="/api", tags=["auth"])

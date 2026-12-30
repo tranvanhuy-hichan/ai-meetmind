@@ -6,12 +6,14 @@ import hmac
 import secrets
 
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import GuestStore, Repository
+from meetmind.modules.guest.guest_ports import GuestRepository
+from meetmind.application.ports import Repository
 from meetmind.application.services.access import AccessService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid, NotFound
-from meetmind.domain.guests import GUEST_DOMAIN
-from meetmind.domain.models import GuestRequest, GuestStatus, Meeting, Role
+from meetmind.modules.guest.guest_model import GUEST_DOMAIN
+from meetmind.modules.guest.guest_model import GuestRequest, GuestStatus
+from meetmind.domain.models import Meeting, Role
 from meetmind.domain.platforms import LIVEKIT
 
 # the link is on a public address: whoever holds it can only fill a short queue
@@ -26,7 +28,7 @@ def _hash(secret: str) -> str:
 
 
 class GuestService:
-    def __init__(self, repo: Repository, access: AccessService, guests: GuestStore, bus: EventBus):
+    def __init__(self, repo: Repository, access: AccessService, guests: GuestRepository, bus: EventBus):
         self._repo = repo
         self._access = access
         self._guests = guests

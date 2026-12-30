@@ -143,24 +143,6 @@ class Segment:
     spoken_at_ms: int | None = None  # wall clock, to find the sentence in a recording
 
 
-class GuestStatus(str, Enum):
-    PENDING = "pending"
-    APPROVED = "approved"
-    REJECTED = "rejected"
-
-
-@dataclass
-class GuestRequest:
-    """Somebody at the door: they scanned the code and wait for the host."""
-
-    id: str
-    meeting_id: str
-    name: str
-    secret_hash: str
-    status: str = GuestStatus.PENDING.value
-    user_id: str | None = None
-
-
 @dataclass
 class Translation:
     segment_id: str

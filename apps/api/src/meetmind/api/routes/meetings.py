@@ -10,7 +10,7 @@ from meetmind.api.deps import current_user, get_container
 from meetmind.integrations.meet.zoom_client import sdk_signature
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import LANGUAGES
-from meetmind.domain.guests import is_guest
+from meetmind.modules.guest.guest_model import is_guest
 from meetmind.domain.models import ListedMeeting, Meeting, MeetingFilter, MeetingStatus, Participant, User
 from meetmind.domain.platforms import zoom_meeting_number
 from meetmind.modules.document.document_mapper import document_view

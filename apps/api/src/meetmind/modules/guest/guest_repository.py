@@ -7,7 +7,7 @@ from sqlalchemy import DateTime, ForeignKey, String, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.domain.models import GuestRequest, GuestStatus
+from meetmind.modules.guest.guest_model import GuestRequest, GuestStatus
 from meetmind.infrastructure.db.sql import Base, _id, _now, _to
 
 
@@ -28,7 +28,7 @@ class GuestRequestRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SqlGuestStore:
+class SqlGuestRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
