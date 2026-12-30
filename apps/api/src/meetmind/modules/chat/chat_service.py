@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import asdict
-
-from meetmind.application.ports import ChatStore
-from meetmind.common.ports import EventBus
 from meetmind.application.services.access import AccessService
-from meetmind.common.timestamps import utc_iso
-from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid
-from meetmind.domain.models import ChatMessage
+from meetmind.common.ports import EventBus
+from meetmind.common.topics import meeting_topic
+from meetmind.modules.chat.chat_mapper import message_view
+from meetmind.modules.chat.chat_model import ChatMessage
+from meetmind.modules.chat.chat_ports import ChatRepository
 
 MAX_LENGTH = 2000
 HISTORY = 200
@@ -17,7 +15,7 @@ HISTORY = 200
 class ChatService:
     """Text messages between the people of one meeting."""
 
-    def __init__(self, store: ChatStore, access: AccessService, bus: EventBus):
+    def __init__(self, store: ChatRepository, access: AccessService, bus: EventBus):
         self._store = store
         self._access = access
         self._bus = bus
@@ -37,7 +35,3 @@ class ChatService:
         message = await self._store.add(meeting_id, user_id, actor.name, text)
         await self._bus.publish(meeting_topic(meeting_id), {"type": "chat.message", "message": message_view(message)})
         return message
-
-
-def message_view(message: ChatMessage) -> dict:
-    return {**asdict(message), "created_at": utc_iso(message.created_at)}

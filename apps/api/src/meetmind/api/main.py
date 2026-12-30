@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from meetmind.api import ws
 from meetmind.api.container import build_container
 from meetmind.api.log_filter import hide_tokens_in_logs
-from meetmind.api.routes import auth, chat, documents, google, guests, meetings, minutes, orgs, questions, recordings, tasks, transcript, video, workers
+from meetmind.api.routes import auth, documents, google, guests, meetings, minutes, orgs, questions, recordings, tasks, transcript, video, workers
+from meetmind.modules.chat import chat_controller as chat
 from meetmind.api.settings import DEV_SECRET, Settings, load_config
 from meetmind.common.errors import DomainError, Invalid, NotFound, PermissionDenied
 from meetmind.modules.poll import poll_controller

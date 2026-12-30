@@ -1,4 +1,3 @@
-"""Tables and queries for what people do together in a meeting: chat."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -7,8 +6,8 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
-from meetmind.domain.models import ChatMessage
 from meetmind.infrastructure.db.sql import Base, _id, _now, _to
+from meetmind.modules.chat.chat_model import ChatMessage
 
 
 class ChatMessageRow(Base):
@@ -21,7 +20,7 @@ class ChatMessageRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SqlChatStore:
+class SqlChatRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 

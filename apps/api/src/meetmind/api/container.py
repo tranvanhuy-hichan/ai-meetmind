@@ -9,7 +9,7 @@ from typing import Any, Awaitable, Callable
 
 from meetmind.integrations.audio.ffmpeg_encoder import FfmpegEncoder
 from meetmind.integrations.auth.google_identity_client import GoogleIdentityVerifier
-from meetmind.infrastructure.db.collaboration import SqlChatStore
+from meetmind.modules.chat.chat_repository import SqlChatRepository
 from meetmind.infrastructure.db.guests import SqlGuestStore
 from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
 from meetmind.infrastructure.db.recordings import SqlRecordingStore
@@ -32,7 +32,7 @@ from meetmind.application.ports import IdentityVerifier, MinutesExporter
 from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.application.services.access import AccessService
 from meetmind.application.services.auth import AuthService
-from meetmind.application.services.chat import ChatService
+from meetmind.modules.chat.chat_service import ChatService
 from meetmind.application.services.invitations import InvitationService
 from meetmind.application.services.orgs import OrgService
 from meetmind.application.services.directory import MeetingDirectory
@@ -285,7 +285,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         presenter=PresenterService(repo, bus, shared.presenters, presence),
         hands=HandService(bus, shared.hands, presence),
         guests=GuestService(repo, access, SqlGuestStore(repo.session), bus),
-        chat=ChatService(SqlChatStore(repo.session), access, bus),
+        chat=ChatService(SqlChatRepository(repo.session), access, bus),
         questions=QuestionService(repo, access, report_llm, build_embedder(config["llm"]), SqlVectorStore(repo.session)),
         polls=PollService(SqlPollRepository(repo.session), access, bus),
         minutes=minutes,

@@ -290,16 +290,6 @@ class PresenterState:
 
 
 @dataclass
-class ChatMessage:
-    id: str
-    meeting_id: str
-    user_id: str
-    name: str
-    text: str
-    created_at: datetime
-
-
-@dataclass
 class Task:
     """An action item of some minutes, followed until it is done."""
 

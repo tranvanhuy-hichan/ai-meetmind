@@ -1,18 +1,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 
 from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
-from meetmind.application.services.chat import message_view
 from meetmind.domain.models import User
+from meetmind.modules.chat.chat_mapper import message_view
+from meetmind.modules.chat.chat_schema import MessageBody
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/messages", tags=["chat"])
-
-
-class MessageBody(BaseModel):
-    text: str
 
 
 @router.get("")

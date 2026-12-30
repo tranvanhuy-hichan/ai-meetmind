@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Protocol
 
 from meetmind.common.models import Page
-from meetmind.domain.models import ChatMessage, Connection, Document, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, ProcessedDocument, RaisedHand, Recording, Segment, Task, TextMatch, Translation, User, VerifiedIdentity
+from meetmind.domain.models import Connection, Document, GuestRequest, Invitation, LoginCode, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, OrgMember, Organization, Participant, PresenterState, ProcessedDocument, RaisedHand, Recording, Segment, Task, TextMatch, Translation, User, VerifiedIdentity
 from meetmind.domain.workers import Worker, WorkerKind
 
 
@@ -143,14 +143,6 @@ class DocumentProcessor(Protocol):
     """Turns an uploaded file into a PDF and counts its pages."""
 
     async def process(self, filename: str, data: bytes) -> ProcessedDocument: ...
-
-
-class ChatStore(Protocol):
-    async def add(self, meeting_id: str, user_id: str, name: str, text: str) -> ChatMessage: ...
-
-    async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
-        """The newest messages, oldest first."""
-        ...
 
 
 # State shared by every API process. Each port has an in-process adapter and a Redis one.
