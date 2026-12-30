@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
-from meetmind.api.container import Container
-from meetmind.api.deps import get_container
+from meetmind.app.container import Container
+from meetmind.app.deps import get_container
 from meetmind.modules.live.worker_model import WorkerKind, parse_worker
 
 _bearer = HTTPBearer(auto_error=False)

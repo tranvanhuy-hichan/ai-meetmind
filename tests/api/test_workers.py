@@ -10,8 +10,8 @@ import pytest
 from fakeredis import FakeAsyncRedis
 from starlette.testclient import TestClient
 
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
 from meetmind.common.errors import Invalid
 from meetmind.modules.live.worker_model import Worker, WorkerKind, parse_worker
 from meetmind.integrations.gateway_client import GatewayWorkers

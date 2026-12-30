@@ -5,8 +5,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import RedirectResponse
 
-from meetmind.api.container import Container
-from meetmind.api.deps import current_user, get_container
+from meetmind.app.container import Container
+from meetmind.app.deps import current_user, get_container
 from meetmind.common.errors import DomainError, Invalid
 from meetmind.modules.auth.auth_model import User
 from meetmind.modules.meeting.platform_model import LABEL, MEET, ZOOM

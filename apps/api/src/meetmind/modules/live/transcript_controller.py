@@ -4,8 +4,8 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
 
-from meetmind.api.container import Container
-from meetmind.api.deps import current_user, get_container
+from meetmind.app.container import Container
+from meetmind.app.deps import current_user, get_container
 from meetmind.modules.auth.auth_model import User
 from meetmind.modules.meeting.meeting_service import validate_lang
 

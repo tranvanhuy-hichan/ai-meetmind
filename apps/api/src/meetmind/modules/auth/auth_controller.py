@@ -3,9 +3,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from meetmind.api.container import Container
-from meetmind.api.deps import current_user, get_container
-from meetmind.api.security import create_token
+from meetmind.app.container import Container
+from meetmind.app.deps import current_user, get_container
+from meetmind.app.security import create_token
 from meetmind.common.errors import Invalid
 from meetmind.modules.auth.auth_mapper import user_view
 from meetmind.modules.auth.auth_model import User

@@ -5,8 +5,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
 
-from meetmind.api.container import Container
-from meetmind.api.deps import current_user, get_container
+from meetmind.app.container import Container
+from meetmind.app.deps import current_user, get_container
 from meetmind.modules.task.task_mapper import task_view
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.modules.minutes.minutes_model import MinutesRecord

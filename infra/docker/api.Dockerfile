@@ -28,4 +28,4 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['API_PORT'] + '/api/health', timeout=3)"
-CMD ["sh", "-c", "exec python -m uvicorn meetmind.api.main:create_app --factory --host \"$API_HOST\" --port \"$API_PORT\" --loop asyncio --timeout-graceful-shutdown 10"]
+CMD ["sh", "-c", "exec python -m uvicorn meetmind.app.main:create_app --factory --host \"$API_HOST\" --port \"$API_PORT\" --loop asyncio --timeout-graceful-shutdown 10"]

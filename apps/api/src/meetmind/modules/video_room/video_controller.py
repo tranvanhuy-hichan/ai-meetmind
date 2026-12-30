@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from meetmind.api.container import Container
-from meetmind.api.deps import current_user, get_container
+from meetmind.app.container import Container
+from meetmind.app.deps import current_user, get_container
 from meetmind.common.errors import Invalid
 from meetmind.modules.auth.auth_model import User
 

@@ -9,8 +9,8 @@ from pypdf import PdfWriter
 from starlette.testclient import TestClient
 
 from meetmind.app.database import Database
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
 
 
 def make_pdf(pages: int = 3) -> bytes:

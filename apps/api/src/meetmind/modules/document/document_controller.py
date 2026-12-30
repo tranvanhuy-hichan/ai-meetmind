@@ -5,8 +5,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Response, UploadFile
 from pydantic import BaseModel
 
-from meetmind.api.container import Container
-from meetmind.api.deps import current_user, get_container
+from meetmind.app.container import Container
+from meetmind.app.deps import current_user, get_container
 from meetmind.modules.auth.auth_model import User
 from meetmind.modules.document.document_mapper import document_view
 

@@ -9,8 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from meetmind.modules.room import room_socket_controller as ws
-from meetmind.api.container import build_container
-from meetmind.api.log_filter import hide_tokens_in_logs
+from meetmind.app.container import build_container
+from meetmind.app.log_filter import hide_tokens_in_logs
 from meetmind.modules.auth import auth_controller as auth
 from meetmind.modules.video_room import meet_account_controller as google, video_controller as video
 from meetmind.modules.meeting import meeting_controller as meetings
@@ -23,7 +23,7 @@ from meetmind.modules.recording import recording_controller as recordings
 from meetmind.modules.document import document_controller as documents
 from meetmind.modules.task import task_controller as tasks
 from meetmind.modules.chat import chat_controller as chat
-from meetmind.api.settings import DEV_SECRET, Settings, load_config
+from meetmind.app.settings import DEV_SECRET, Settings, load_config
 from meetmind.common.errors import DomainError, Invalid, NotFound, PermissionDenied
 from meetmind.modules.poll import poll_controller
 

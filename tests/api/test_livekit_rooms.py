@@ -7,8 +7,8 @@ import jwt
 import pytest
 from starlette.testclient import TestClient
 
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
 from meetmind.modules.live.transcript_model import Segment
 from meetmind.modules.meeting.platform_model import detect_platform, livekit_link
 from meetmind.integrations.bot import livekit_bot_client as livekit_bot

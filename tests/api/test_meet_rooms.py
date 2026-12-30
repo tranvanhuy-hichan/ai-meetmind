@@ -10,8 +10,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
 from meetmind.common.errors import Invalid
 from meetmind.modules.video_room.meet_room_service import MeetRoomService
 from tests.conftest import Session

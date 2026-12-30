@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from starlette.testclient import TestClient
 
-from meetmind.api.main import create_app
-from meetmind.api.settings import Settings, load_config
+from meetmind.app.main import create_app
+from meetmind.app.settings import Settings, load_config
 from meetmind.integrations.audio.audio_mixer import AudioMixer
 from tests.conftest import Session
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from meetmind.api.deps import AppContainer, CurrentUser
+from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.modules.poll.poll_schema import PollBody, VoteBody
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/polls", tags=["polls"])

@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from meetmind.api.log_filter import HideTokens
+from meetmind.app.log_filter import HideTokens
 from meetmind.modules.minutes.minutes_service import find_owner, identify_items
 from meetmind.common.dates import parse_due_date
 from meetmind.modules.minutes.minutes_model import ActionItem

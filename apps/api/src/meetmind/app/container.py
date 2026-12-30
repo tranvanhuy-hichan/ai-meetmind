@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from meetmind.api.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator, transcription_key
-from meetmind.api.settings import Settings
-from meetmind.api.shared_state import SharedState, build_shared_state
+from meetmind.app.adapters import build_asr, build_bot, build_embedder, build_llm, build_mailer, build_store, build_transcription, build_translator, transcription_key
+from meetmind.app.settings import Settings
+from meetmind.app.shared_state import SharedState, build_shared_state
 from meetmind.app.database import Database
 from meetmind.common.ports import EmailSender, EventBus, ObjectStore
 from meetmind.integrations.audio.ffmpeg_encoder import FfmpegEncoder

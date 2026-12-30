@@ -13,9 +13,9 @@ import jwt
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 
-from meetmind.api.container import Container
-from meetmind.api.guest_access import is_meeting_open
-from meetmind.api.security import decode_access
+from meetmind.app.container import Container
+from meetmind.app.guest_access import is_meeting_open
+from meetmind.app.security import decode_access
 from meetmind.common.errors import DomainError, PermissionDenied
 from meetmind.modules.room.room_model import Connection
 from meetmind.modules.meeting.access_service import Actor

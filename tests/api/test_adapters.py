@@ -189,7 +189,7 @@ async def test_minutes_cite_short_labels_and_map_them_back(tmp_path):
 
 
 def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_path):
-    from meetmind.api.settings import load_config
+    from meetmind.app.settings import load_config
 
     path = tmp_path / "c.yaml"
     path.write_text("bot:\n  adapter: ${BOT_X:-fake}\n  api_key: ${KEY_X:-}\n  nested:\n    lang: ${LANG_X:-vi-VN}\n  plain: ${NOT_SET}\n", encoding="utf-8")
@@ -206,7 +206,7 @@ def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_p
 
 
 def test_config_variables_also_come_from_the_dotenv_file(monkeypatch, tmp_path):
-    from meetmind.api.settings import load_config
+    from meetmind.app.settings import load_config
 
     (tmp_path / ".env").write_text("FROM_DOTENV=minio.local:9000\nBOTH=from-file\n", encoding="utf-8")
     (tmp_path / "c.yaml").write_text("storage:\n  endpoint: ${FROM_DOTENV}\n  both: ${BOTH}\n", encoding="utf-8")
