@@ -13,6 +13,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  /** Came in through the guest link: one meeting and no account. */
+  is_guest?: boolean;
 }
 
 export type OrgRole = "owner" | "admin" | "member";
@@ -70,6 +72,7 @@ export interface MeetingSummary {
   audio_only: boolean;
   /** LiveKit only: a microphone is open while its button is held. */
   push_to_talk: boolean;
+  same_room: boolean;
   /** Recording, or a LiveKit room with people inside. */
   is_live: boolean;
   /** Where a search found its words, when not in the title. */
@@ -84,6 +87,7 @@ export interface Participant {
   email: string;
   role: Role;
   display_lang: string | null;
+  is_guest?: boolean;
 }
 
 export interface DocumentInfo {
@@ -109,6 +113,14 @@ export interface Segment {
   is_final: boolean;
   source: string;
   translation?: string | null;
+  /** Wall clock; only sentences transcribed in a LiveKit room have it. */
+  spoken_at_ms?: number | null;
+}
+
+/** An answer about the meeting and the sentences it was taken from. */
+export interface Answer {
+  answer: string;
+  sources: Segment[];
 }
 
 /** Reading position: page (1-based) plus the fraction of that page above the top edge of the view. */

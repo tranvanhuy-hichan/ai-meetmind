@@ -14,8 +14,8 @@ interface Props {
   onError: (message: string) => void;
 }
 
-/** The corner window: a shared screen if there is one, otherwise whoever is talking. */
-export function MiniCall({ meetingId, title, onError }: Props) {
+/** A shared screen if there is one, otherwise whoever is talking. */
+export function MiniView() {
   const cameras = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screens = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
   const speakers = useSpeakingParticipants();
@@ -23,6 +23,13 @@ export function MiniCall({ meetingId, title, onError }: Props) {
   const shown = cameras.find((track) => track.participant.identity === talking?.identity)
     ?? cameras.find((track) => !track.participant.isLocal)
     ?? cameras[0];
+
+  if (screens.length > 0) return <ScreenTile track={screens[0]} />;
+  return shown ? <PersonTile track={shown} /> : null;
+}
+
+/** The corner window inside the page, on any page but that of the meeting. */
+export function MiniCall({ meetingId, title, onError }: Props) {
   const back = `/meetings/${meetingId}`;
 
   return (
@@ -32,7 +39,7 @@ export function MiniCall({ meetingId, title, onError }: Props) {
         <Link href={back} aria-label="Quay lại phòng họp" title="Quay lại phòng họp"><IconExternal size={16} /></Link>
       </div>
       <div className="mini-view">
-        {screens.length > 0 ? <ScreenTile track={screens[0]} /> : shown && <PersonTile track={shown} />}
+        <MiniView />
         <Link href={back} className="mini-open" aria-label="Mở phòng họp" tabIndex={-1} />
       </div>
       <MediaControls onError={onError} compact />

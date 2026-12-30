@@ -160,6 +160,7 @@ class RealtimeSession:
                     self.events.append({'seq': self.seq, 'segment': {
                         'id': utterance.id, 'meeting_id': '', 'speaker': utterance.speaker,
                         'start_ms': utterance.start_ms,
+                        'spoken_at_ms': self.base_ts + utterance.start_ms,
                         'end_ms': utterance.start_ms + len(pcm) * 1000 // BYTES_PER_SECOND,
                         'text': text, 'lang': lang, 'is_final': final, 'source': 'whisper',
                     }})

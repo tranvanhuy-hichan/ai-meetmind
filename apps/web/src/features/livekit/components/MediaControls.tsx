@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartAudio, useRoomContext, useTrackToggle } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { useCall } from "@/features/livekit/call/CallProvider";
+import { useFloatingWindowControl } from "@/features/livekit/call/pictureInPicture";
 import { PushToTalk } from "@/features/livekit/components/PushToTalk";
-import { IconClose, IconLeave, IconMore, IconMic, IconMicOff, IconScreenShare, IconVideo, IconVideoOff } from "@/components/ui/Icons";
+import { IconClose, IconLeave, IconMore, IconPictureInPicture, IconMic, IconMicOff, IconScreenShare, IconVideo, IconVideoOff } from "@/components/ui/Icons";
 
 /* this tab is left out of the choices: sharing the meeting itself repeats it without end */
 const SCREEN_OPTIONS = { selfBrowserSurface: "exclude", surfaceSwitching: "include" } as const;
@@ -21,6 +22,7 @@ function canShareScreen(): boolean {
 export function MediaControls({ onError, compact = false }: { onError: (message: string) => void; compact?: boolean }) {
   const room = useRoomContext();
   const { call, setBarSlot } = useCall();
+  const floating = useFloatingWindowControl();
   // over another tab only the microphone shows, until the rest is asked for
   const [isOpen, setIsOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -44,6 +46,11 @@ export function MediaControls({ onError, compact = false }: { onError: (message:
       )}
       {!compact && canShareScreen() && (
         <Toggle source={Track.Source.ScreenShare} name="chia sẻ màn hình" on={<IconScreenShare size={20} />} off={<IconScreenShare size={20} />} onError={onError} />
+      )}
+      {!compact && floating.isSupported && (
+        <button type="button" className={`lk-button ${floating.view ? "active" : ""}`} aria-pressed={floating.view !== null} aria-label="Cửa sổ nổi" title="Cửa sổ nổi trên mọi ứng dụng" onClick={floating.toggle}>
+          <IconPictureInPicture size={20} />
+        </button>
       )}
       <button type="button" className="lk-button leave" aria-label="Rời phòng" title="Rời phòng" onClick={() => room.disconnect()}>
         <IconLeave size={20} />

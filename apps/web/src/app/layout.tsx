@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
+import { GuestGate } from "@/features/guests/GuestGate";
 import { CallProvider } from "@/features/livekit/call/CallProvider";
 import { AuthProvider } from "@/lib/auth";
 
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="vi" className={`${bodyFont.variable} ${displayFont.variable}`}>
       <body>
         <AuthProvider>
-          <CallProvider>{children}</CallProvider>
+          <CallProvider><GuestGate>{children}</GuestGate></CallProvider>
         </AuthProvider>
       </body>
     </html>

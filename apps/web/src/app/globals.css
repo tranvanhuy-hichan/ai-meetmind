@@ -13,4 +13,6 @@
 @import "../features/minutes/styles/minutes.css";
 @import "../features/recordings/styles/recordings.css";
 @import "../features/hands/styles/hands.css";
+@import "../features/questions/questions.css";
+@import "../features/guests/guests.css";
 @import "../features/meetings/styles/live-captions.css";

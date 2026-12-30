@@ -1,5 +1,5 @@
 import { clearToken, getToken, loginUrl } from "./auth";
-import type {
+import type { Answer,
   ChatMessage,
   Poll,
   PollDraft,
@@ -116,6 +116,7 @@ interface NewMeeting {
   invite_only: boolean;
   audio_only: boolean;
   push_to_talk: boolean;
+  same_room: boolean;
   scheduled_at: string | null;
 }
 
@@ -184,6 +185,16 @@ export const api = {
   listMessages: (id: string) => json<ChatMessage[]>(`/api/meetings/${id}/messages`),
   sendMessage: (id: string, text: string) => json<ChatMessage>(`/api/meetings/${id}/messages`, { method: "POST", ...body({ text }) }),
   listPolls: (id: string) => json<Poll[]>(`/api/meetings/${id}/polls`),
+  guestDoor: (code: string) => json<{ title: string }>(`/api/guest/${encodeURIComponent(code)}`),
+  knock: (code: string, name: string) => json<{ id: string; secret: string }>(`/api/guest/${encodeURIComponent(code)}/requests`, { method: "POST", ...body({ name }) }),
+  guestStatus: (requestId: string, secret: string) =>
+    json<{ status: "pending" | "approved" | "rejected"; token: string | null; meeting_id: string | null }>(`/api/guest/requests/${requestId}/status`, { method: "POST", ...body({ secret }) }),
+  guests: (id: string) => json<{ code: string | null; waiting: { id: string; name: string }[] }>(`/api/meetings/${id}/guests`),
+  openGuestLink: (id: string) => json<{ code: string }>(`/api/meetings/${id}/guests/link`, { method: "POST" }),
+  closeGuestLink: (id: string) => raw(`/api/meetings/${id}/guests/link`, { method: "DELETE" }),
+  answerGuest: (id: string, requestId: string, approve: boolean) =>
+    raw(`/api/meetings/${id}/guests/requests/${requestId}`, { method: "POST", ...body({ approve }) }),
+  askQuestion: (id: string, question: string) => json<Answer>(`/api/meetings/${id}/questions`, { method: "POST", ...body({ question }) }),
   createPoll: (id: string, draft: PollDraft) => json<Poll>(`/api/meetings/${id}/polls`, { method: "POST", ...body(draft) }),
   vote: (id: string, pollId: string, choices: number[]) =>
     json<Poll>(`/api/meetings/${id}/polls/${pollId}/vote`, { method: "PUT", ...body({ choices }) }),

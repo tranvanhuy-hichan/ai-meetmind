@@ -1,13 +1,13 @@
 "use client";
 
-import { IconChat, IconDoc, IconFile, IconPlay, IconPoll, IconTranscript, IconUsers, IconVideo } from "@/components/ui/Icons";
+import { IconChat, IconDoc, IconFile, IconPlay, IconPoll, IconTranscript, IconUsers, IconVideo, IconSparkles } from "@/components/ui/Icons";
 import type { SideTab, StageTab } from "@/features/meetings/roomView";
 
 export type MobileTab = SideTab | StageTab;
 
 const ICONS: Partial<Record<MobileTab, typeof IconDoc>> = {
   video: IconVideo, minutes: IconFile, recordings: IconPlay, docs: IconDoc,
-  transcript: IconTranscript, chat: IconChat, polls: IconPoll, people: IconUsers,
+  transcript: IconTranscript, chat: IconChat, polls: IconPoll, people: IconUsers, ask: IconSparkles,
 };
 
 interface Props {
@@ -15,16 +15,19 @@ interface Props {
   stageTabs: StageTab[];
   hasPollPanel: boolean;
   unreadCount: number;
+  /** There is something said to ask about. */
+  canAsk: boolean;
   onTab: (tab: MobileTab) => void;
 }
 
 /** On a phone the room shows one pane at a time. */
-export function MobileRoomTabs({ tab, stageTabs, hasPollPanel, unreadCount, onTab }: Props) {
+export function MobileRoomTabs({ tab, stageTabs, hasPollPanel, unreadCount, canAsk, onTab }: Props) {
   const tabs: { id: MobileTab; label: string; badge?: number }[] = [
     { id: "transcript", label: "Hội thoại" },
     { id: "chat", label: "Chat", badge: unreadCount },
   ];
   if (hasPollPanel) tabs.push({ id: "polls", label: "Bỏ phiếu" });
+  if (canAsk) tabs.push({ id: "ask", label: "Hỏi đáp" });
   tabs.push({ id: "people", label: "Thành viên" });
   // poll results are in the poll panel already
   if (stageTabs.includes("recordings")) tabs.unshift({ id: "recordings", label: "Bản ghi" });

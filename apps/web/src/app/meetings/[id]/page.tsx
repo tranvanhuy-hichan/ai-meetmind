@@ -6,6 +6,11 @@ import { AppBar } from "@/components/layout/AppBar";
 import { ChatPanel } from "@/features/chat/components/ChatPanel";
 import { useChat } from "@/features/chat/hooks/useChat";
 import { DocumentPane } from "@/features/documents/components/DocumentPane";
+import { GuestQueue } from "@/features/guests/GuestQueue";
+import { useGuests } from "@/features/guests/useGuests";
+import { QuestionsPanel } from "@/features/questions/QuestionsPanel";
+import { useQuestions } from "@/features/questions/useQuestions";
+import { RecordingsProvider } from "@/features/recordings/clips";
 import { LiveCaptions } from "@/features/meetings/components/LiveCaptions";
 import { MobileRoomTabs, type MobileTab } from "@/features/meetings/components/MobileRoomTabs";
 import { ParticipantsPanel } from "@/features/meetings/components/ParticipantsPanel";
@@ -51,6 +56,10 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [stageTab, setStageTab] = useState<StageTab>("video");
   const { call, barSlot } = useCall();
   const chat = useChat(room.detail ? params.id : "", user?.id ?? "", room, side === "chat");
+  const questions = useQuestions(params.id);
+  const role = room.participants.find((p) => p.user_id === user?.id)?.role ?? room.detail?.me.role;
+  const canLetGuestsIn = !!role && canManageRole(role) && room.detail?.meeting.platform === "livekit";
+  const guests = useGuests(params.id, room, canLetGuestsIn);
   const polls = usePolls(room.detail ? params.id : "", room);
   const { recordings, reload: reloadRecordings } = useRecordings(room.detail ? params.id : "", room);
   const [captionsOn, setCaptionsOn] = useState(true);
@@ -133,6 +142,14 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const mobileTab: MobileTab = (mobilePane ?? firstPane) === "stage" && stageTabs.length > 0 ? shownStage : shownSide;
   const isStageOnMobile = mobileTab === shownStage;
 
+  if (user.is_guest && meetingOver) {
+    return (
+      <main className="guest-page">
+        <div className="card guest-card"><h1>Cuộc họp đã kết thúc</h1><p>Cảm ơn bạn đã tham gia.</p></div>
+      </main>
+    );
+  }
+
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
     setActionError("");
@@ -191,6 +208,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     participantCount: room.participants.length,
     documentCount: room.documents.length,
     side: openSide,
+    canAsk: room.segments.length > 0 && !user.is_guest,
     hasPollPanel: hasPollPanel,
     stageTab: shownStage,
     stageTabs: stageTabs,
@@ -224,7 +242,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         callBar,
       )}
 
-      <MobileRoomTabs tab={mobileTab} stageTabs={stageTabs} hasPollPanel={hasPollPanel} unreadCount={chat.unreadCount} onTab={showMobileTab} />
+      <MobileRoomTabs canAsk={room.segments.length > 0 && !user.is_guest} tab={mobileTab} stageTabs={stageTabs} hasPollPanel={hasPollPanel} unreadCount={chat.unreadCount} onTab={showMobileTab} />
 
       <div className="room-notes">
         {!room.connected && <div className="notice warn">Mất kết nối với máy chủ, đang thử kết nối lại…</div>}
@@ -236,50 +254,53 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
       <div className={`room-body ${openSide === null ? "side-closed" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
 
+        {!meetingOver && <GuestQueue guests={guests} />}
         {!meetingOver && <HandQueue hands={room.hands} meId={me.user_id} canManage={manage} onLower={room.lowerHand} onLowerAll={room.lowerAllHands} />}
-        <RoomStage
-          meeting={meeting}
-          userName={me.name}
-          hasVideo={hasVideo}
-          tab={shownStage}
-          results={<PollStage polls={shownPolls} />}
-          recordings={<RecordingStage title={meeting.title} recordings={recordings} canManage={manage} onDeleted={reloadRecordings} />}
-          minutes={
-            stageTabs.includes("minutes") && (
-              <MinutesStage
-                meeting={meeting}
-                status={room.status}
+        <RecordingsProvider recordings={recordings}>
+          <RoomStage
+            meeting={meeting}
+            userName={me.name}
+            hasVideo={hasVideo}
+            tab={shownStage}
+            results={<PollStage polls={shownPolls} />}
+            recordings={<RecordingStage title={meeting.title} recordings={recordings} canManage={manage} onDeleted={reloadRecordings} />}
+            minutes={
+              stageTabs.includes("minutes") && (
+                <MinutesStage
+                  meeting={meeting}
+                  status={room.status}
+                  canManage={manage}
+                  segments={room.segments}
+                  participants={room.participants}
+                  onEvent={room.onEvent}
+                />
+              )
+            }
+            hiddenOnMobile={!isStageOnMobile}
+            documents={
+              <DocumentPane
+                meetingId={meeting.id}
+                meId={me.user_id}
                 canManage={manage}
-                segments={room.segments}
+                documents={room.documents}
                 participants={room.participants}
-                onEvent={room.onEvent}
+                presenter={room.presenter}
+                position={room.position}
+                requests={room.requests}
+                onClaim={room.claim}
+                onRelease={room.release}
+                onGrant={room.grant}
+                onMove={room.move}
+                onDismissRequest={room.dismissRequest}
               />
-            )
-          }
-          hiddenOnMobile={!isStageOnMobile}
-          documents={
-            <DocumentPane
-              meetingId={meeting.id}
-              meId={me.user_id}
-              canManage={manage}
-              documents={room.documents}
-              participants={room.participants}
-              presenter={room.presenter}
-              position={room.position}
-              requests={room.requests}
-              onClaim={room.claim}
-              onRelease={room.release}
-              onGrant={room.grant}
-              onMove={room.move}
-              onDismissRequest={room.dismissRequest}
-            />
-          }
-          captions={
-            captionsOn && !meetingOver && (
-              <LiveCaptions captions={room.liveCaptions} translations={room.translations} lang={room.lang} connected={room.connected} />
-            )
-          }
-        />
+            }
+            captions={
+              captionsOn && !meetingOver && (
+                <LiveCaptions captions={room.liveCaptions} translations={room.translations} lang={room.lang} connected={room.connected} />
+              )
+            }
+          />
+        </RecordingsProvider>
 
         <div
           className="splitter"
@@ -305,6 +326,11 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               onLang={room.changeLang}
               speaking={room.speaking}
             />
+          )}
+          {shownSide === "ask" && (
+            <RecordingsProvider recordings={recordings}>
+              <QuestionsPanel questions={questions} />
+            </RecordingsProvider>
           )}
           {shownSide === "chat" && <ChatPanel messages={chat.messages} meId={me.user_id} isOver={meetingOver} onSend={chat.send} />}
           {shownSide === "polls" && (
@@ -334,6 +360,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               onUpdate={room.updateMeeting}
               meetRooms={meetRooms}
               speaking={room.speaking}
+              guests={guests}
             />
           )}
         </section>

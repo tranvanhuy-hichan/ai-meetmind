@@ -7,6 +7,8 @@ import { MeetingLink } from "@/features/meetings/components/MeetingLink";
 import { InviteBox } from "@/features/meetings/components/InviteBox";
 import { avatarClass, IconHand, initials } from "@/components/ui/Icons";
 import { ROLE_LABEL } from "@/lib/format";
+import { GuestInvite } from "@/features/guests/GuestInvite";
+import type { useGuests } from "@/features/guests/useGuests";
 import type { MeetingStatus, MeetingSummary, Participant, PresenterRef } from "@/lib/types";
 
 interface Props {
@@ -14,6 +16,7 @@ interface Props {
   status: MeetingStatus;
   meId: string;
   isHost: boolean;
+  guests: ReturnType<typeof useGuests>;
   canManage: boolean;
   isOver: boolean;
   participants: Participant[];
@@ -27,7 +30,7 @@ interface Props {
   speaking?: string[];
 }
 
-export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, isOver, participants, online, presenter, hands, onChanged, onUpdate, meetRooms, speaking = [] }: Props) {
+export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, isOver, participants, online, presenter, hands, onChanged, onUpdate, meetRooms, speaking = [], guests }: Props) {
   return (
     <div className="pp">
       {!isOver && meeting.platform !== "livekit" && (
@@ -54,6 +57,7 @@ export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, is
 
       {!isOver && canManage && <MeetingSettings meeting={meeting} status={status} onUpdate={onUpdate} />}
 
+      {canManage && !isOver && meeting.platform === "livekit" && <GuestInvite guests={guests} />}
       <div className="pp-title pp-people-head">
         <span>Người tham gia ({participants.length})</span>
         <span className="pp-online"><span className="dot on" />{online.size} trực tuyến</span>
@@ -75,7 +79,7 @@ export function ParticipantsPanel({ meeting, status, meId, isHost, canManage, is
             <span className="tag num" title="Đang chờ phát biểu"><IconHand size={13} /> {hands.findIndex((hand) => hand.user_id === p.user_id) + 1}</span>
           )}
           {presenter?.user_id === p.user_id && <span className="tag accent">Trình bày</span>}
-          {isHost && p.role !== "host" ? (
+          {isHost && p.role !== "host" && !p.is_guest ? (
             <select
               className="select"
               value={p.role}

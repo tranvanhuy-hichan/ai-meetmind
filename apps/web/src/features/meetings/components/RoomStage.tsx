@@ -52,7 +52,7 @@ export function RoomStage(props: Props) {
           {meeting.platform === "zoom" ? (
             <ZoomEmbed meetingId={meeting.id} url={meeting.meet_url ?? ""} />
           ) : (
-            <LiveKitStage meetingId={meeting.id} title={meeting.title} userName={props.userName} audioOnly={meeting.audio_only} pushToTalk={meeting.push_to_talk} />
+            <LiveKitStage meetingId={meeting.id} title={meeting.title} userName={props.userName} audioOnly={meeting.audio_only} pushToTalk={meeting.push_to_talk} sameRoom={meeting.same_room} />
           )}
         </section>
       )}
