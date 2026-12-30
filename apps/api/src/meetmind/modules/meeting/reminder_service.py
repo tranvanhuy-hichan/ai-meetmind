@@ -12,7 +12,7 @@ from meetmind.modules.organization.organization_service import login_link
 from meetmind.modules.guest.guest_model import is_guest
 from meetmind.common.dates import LOCAL_TIME
 from meetmind.common.models import EmailMessage
-from meetmind.domain.models import Meeting
+from meetmind.modules.meeting.meeting_model import Meeting
 from meetmind.modules.task.task_model import Task
 
 log = logging.getLogger(__name__)

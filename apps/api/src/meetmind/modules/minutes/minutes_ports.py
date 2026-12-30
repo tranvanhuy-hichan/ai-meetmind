@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from meetmind.domain.models import Meeting, Participant
+from meetmind.modules.meeting.meeting_model import Meeting, Participant
 from meetmind.modules.minutes.minutes_model import Minutes
 
 

@@ -9,7 +9,7 @@ from meetmind.api.log_filter import HideTokens
 from meetmind.modules.minutes.minutes_service import find_owner, identify_items
 from meetmind.common.dates import parse_due_date
 from meetmind.modules.minutes.minutes_model import ActionItem
-from meetmind.domain.models import Participant
+from meetmind.modules.meeting.meeting_model import Participant
 from meetmind.modules.task.task_model import Task
 from meetmind.common.text import fold
 

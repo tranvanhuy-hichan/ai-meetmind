@@ -5,8 +5,9 @@ import logging
 from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
-from meetmind.domain.models import MeetingStatus
-from meetmind.application.ports import MeetingLeases, Repository
+from meetmind.modules.meeting.meeting_model import MeetingStatus
+from meetmind.modules.meeting.meeting_ports import MeetingLeases
+from meetmind.application.ports import Repository
 
 log = logging.getLogger(__name__)
 

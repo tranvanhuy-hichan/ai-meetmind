@@ -8,11 +8,11 @@ import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
 from meetmind.modules.live.live_pipeline_service import LivePipeline
-from meetmind.application.services.presence import PresenceRegistry
-from meetmind.application.services.recovery import RecoveryService
+from meetmind.modules.meeting.presence_service import PresenceRegistry
+from meetmind.modules.meeting.recovery_service import RecoveryService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid
-from meetmind.domain.models import Connection, Meeting, PresenterState
+from meetmind.modules.meeting.meeting_model import Connection, Meeting, PresenterState
 from meetmind.modules.live.transcript_model import MeetingEvent
 from meetmind.integrations.bus.redis_bus_client import RedisBus
 from meetmind.integrations.state.redis_state_client import RedisHandStore, RedisMeetingLeases, RedisPresenceStore, RedisPresenterStore

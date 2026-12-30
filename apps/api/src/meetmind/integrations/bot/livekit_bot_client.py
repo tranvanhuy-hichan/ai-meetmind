@@ -11,7 +11,7 @@ from typing import AsyncIterator, Awaitable, Callable
 from livekit import rtc
 
 from meetmind.modules.live.transcript_model import MeetingEvent, Segment
-from meetmind.domain.platforms import livekit_room
+from meetmind.modules.meeting.platform_model import livekit_room
 from meetmind.integrations.audio.loudest_microphone import LoudestMicrophone
 from meetmind.integrations.audio.audio_mixer import AudioMixer
 from meetmind.integrations.meet.livekit_room_client import LiveKitRooms

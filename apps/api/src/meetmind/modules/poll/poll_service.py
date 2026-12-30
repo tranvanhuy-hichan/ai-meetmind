@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from meetmind.common.ports import EventBus
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.checks import require_found, require_text
 from meetmind.common.errors import Invalid

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.common.errors import Invalid
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic

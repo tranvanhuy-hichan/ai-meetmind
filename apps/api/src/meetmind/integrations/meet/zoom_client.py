@@ -7,7 +7,7 @@ import httpx
 import jwt
 
 from meetmind.common.errors import Invalid
-from meetmind.domain.platforms import MeetingLink
+from meetmind.modules.meeting.platform_model import MeetingLink
 
 AUTH_URL = "https://zoom.us/oauth/authorize"
 TOKEN_URL = "https://zoom.us/oauth/token"

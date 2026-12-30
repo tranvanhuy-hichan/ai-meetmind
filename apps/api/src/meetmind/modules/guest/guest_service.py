@@ -8,13 +8,13 @@ import secrets
 from meetmind.common.ports import EventBus
 from meetmind.modules.guest.guest_ports import GuestRepository
 from meetmind.application.ports import Repository
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.modules.guest.guest_model import GUEST_DOMAIN
 from meetmind.modules.guest.guest_model import GuestRequest, GuestStatus
-from meetmind.domain.models import Meeting, Role
-from meetmind.domain.platforms import LIVEKIT
+from meetmind.modules.meeting.meeting_model import Meeting, Role
+from meetmind.modules.meeting.platform_model import LIVEKIT
 
 # the link is on a public address: whoever holds it can only fill a short queue
 _MAX_WAITING = 20

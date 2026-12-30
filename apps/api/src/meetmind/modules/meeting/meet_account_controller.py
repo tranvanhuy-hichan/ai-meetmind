@@ -9,8 +9,8 @@ from meetmind.api.container import Container
 from meetmind.api.deps import current_user, get_container
 from meetmind.common.errors import DomainError, Invalid
 from meetmind.modules.auth.auth_model import User
-from meetmind.domain.platforms import LABEL, MEET, ZOOM
-from meetmind.application.services.meet_rooms import MeetRoomService
+from meetmind.modules.meeting.platform_model import LABEL, MEET, ZOOM
+from meetmind.modules.meeting.meet_room_service import MeetRoomService
 
 router = APIRouter(prefix="/api", tags=["google"])
 

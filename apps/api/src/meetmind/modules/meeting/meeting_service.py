@@ -7,12 +7,12 @@ from datetime import datetime, timedelta, timezone
 from meetmind.common.dates import as_utc
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.languages import LANGUAGES
-from meetmind.domain.platforms import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
+from meetmind.modules.meeting.platform_model import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
 from meetmind.modules.guest.guest_model import is_guest
-from meetmind.domain.models import Meeting, MeetingStatus, Participant, Role
+from meetmind.modules.meeting.meeting_model import Meeting, MeetingStatus, Participant, Role
 from meetmind.common.ports import EventBus
 from meetmind.application.ports import Repository
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.auth.auth_service import normalize_email
 from meetmind.modules.organization.invitation_service import InvitationService
 from meetmind.modules.organization.organization_model import InviteResult

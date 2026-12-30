@@ -8,11 +8,11 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from meetmind.api import ws
+from meetmind.modules.meeting import meeting_socket_controller as ws
 from meetmind.api.container import build_container
 from meetmind.api.log_filter import hide_tokens_in_logs
 from meetmind.modules.auth import auth_controller as auth
-from meetmind.api.routes import google, meetings, video
+from meetmind.modules.meeting import meet_account_controller as google, meeting_controller as meetings, video_controller as video
 from meetmind.modules.live import transcript_controller as transcript, worker_controller as workers
 from meetmind.modules.minutes import minutes_controller as minutes
 from meetmind.modules.organization import organization_controller as orgs

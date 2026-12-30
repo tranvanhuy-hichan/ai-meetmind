@@ -10,7 +10,7 @@ from starlette.testclient import TestClient
 from meetmind.api.main import create_app
 from meetmind.api.settings import Settings, load_config
 from meetmind.modules.live.transcript_model import Segment
-from meetmind.domain.platforms import detect_platform, livekit_link
+from meetmind.modules.meeting.platform_model import detect_platform, livekit_link
 from meetmind.integrations.bot import livekit_bot_client as livekit_bot
 from meetmind.integrations.bot.livekit_bot_client import LiveKitBot
 from meetmind.integrations.meet.livekit_room_client import LiveKitRooms

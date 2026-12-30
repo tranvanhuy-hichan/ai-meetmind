@@ -4,7 +4,7 @@ import uuid
 from pathlib import PurePath
 
 from meetmind.application.ports import Repository
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic

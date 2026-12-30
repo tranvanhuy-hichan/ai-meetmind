@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from meetmind.common.errors import Invalid, PermissionDenied
-from meetmind.domain.models import PresenterState
+from meetmind.modules.meeting.meeting_model import PresenterState
 from meetmind.common.ports import EventBus
-from meetmind.application.ports import PresenterStore, Repository
-from meetmind.application.services.access import Actor
-from meetmind.application.services.presence import PresenceRegistry
+from meetmind.modules.meeting.meeting_ports import PresenterStore
+from meetmind.application.ports import Repository
+from meetmind.modules.meeting.access_service import Actor
+from meetmind.modules.meeting.presence_service import PresenceRegistry
 from meetmind.common.topics import meeting_topic
 
 

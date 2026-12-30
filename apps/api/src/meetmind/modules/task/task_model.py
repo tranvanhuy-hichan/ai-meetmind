@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from meetmind.domain.models import Role
+from meetmind.modules.meeting.meeting_model import Role
 
 
 @dataclass

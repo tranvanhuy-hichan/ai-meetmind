@@ -8,7 +8,7 @@ from typing import Any, Awaitable, Callable
 from meetmind.modules.live.live_ports import ASR, MeetingBot, Translator, WorkerRegistry
 from meetmind.modules.question.question_ports import Embedder
 from meetmind.common.ports import LLM, EmailSender, ObjectStore
-from meetmind.domain.platforms import LIVEKIT, MEET, ZOOM
+from meetmind.modules.meeting.platform_model import LIVEKIT, MEET, ZOOM
 from meetmind.integrations.speech.faster_whisper_client import FasterWhisperASR
 from meetmind.integrations.bot.attendee_bot_client import AttendeeBot
 from meetmind.integrations.bot.fake_bot_client import FakeBot

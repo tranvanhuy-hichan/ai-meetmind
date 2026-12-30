@@ -7,13 +7,13 @@ import logging
 from pathlib import Path
 
 from meetmind.modules.recording.recording_ports import AudioEncoder, RecordingRepository
-from meetmind.application.ports import MeetingLeases
+from meetmind.modules.meeting.meeting_ports import MeetingLeases
 from meetmind.common.ports import EventBus, ObjectStore
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.modules.live.live_pipeline_service import LivePipeline
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid, NotFound
-from meetmind.domain.models import MeetingStatus
+from meetmind.modules.meeting.meeting_model import MeetingStatus
 from meetmind.modules.recording.recording_model import Recording, RecordingStatus
 
 log = logging.getLogger(__name__)

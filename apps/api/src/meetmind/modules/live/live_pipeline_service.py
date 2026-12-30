@@ -11,11 +11,12 @@ from typing import Awaitable, Callable
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import guess_lang
 from meetmind.modules.live.transcript_model import MeetingEvent, Segment
-from meetmind.domain.models import MeetingStatus
+from meetmind.modules.meeting.meeting_model import MeetingStatus
 from meetmind.common.ports import EventBus
 from meetmind.modules.live.live_ports import MeetingBot
-from meetmind.application.ports import MeetingLeases, Repository
-from meetmind.application.services.presence import PresenceRegistry
+from meetmind.modules.meeting.meeting_ports import MeetingLeases
+from meetmind.application.ports import Repository
+from meetmind.modules.meeting.presence_service import PresenceRegistry
 from meetmind.common.topics import PIPELINE_COMMANDS, meeting_topic
 from meetmind.modules.live.translation_service import TranslationService
 

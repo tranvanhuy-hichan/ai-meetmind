@@ -1,4 +1,3 @@
-"""Domain models. Plain dataclasses: no framework or infrastructure imports."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

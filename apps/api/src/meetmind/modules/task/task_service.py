@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from meetmind.application.services.access import AccessService
+from meetmind.modules.meeting.access_service import AccessService
 from meetmind.common.errors import NotFound, PermissionDenied
 from meetmind.common.models import Page
 from meetmind.modules.task.task_model import Task, can_update

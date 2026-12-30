@@ -6,10 +6,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, case, exists, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from meetmind.domain.models import (
-    ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch,
-)
-from meetmind.domain.platforms import LIVEKIT
+from meetmind.modules.meeting.meeting_model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.platform_model import LIVEKIT
 from meetmind.infrastructure.db.sql import MeetingRow, MinutesRow, OrgMemberRow, ParticipantRow, SegmentRow, _to
 
 _LIVE = [status.value for status in MeetingStatus if status.is_live]

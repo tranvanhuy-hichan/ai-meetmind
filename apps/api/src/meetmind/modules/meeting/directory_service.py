@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from meetmind.application.ports import MeetingIndex, Repository
+from meetmind.modules.meeting.meeting_ports import MeetingIndex
+from meetmind.application.ports import Repository
 from meetmind.modules.minutes.minutes_mapper import minutes_lines
-from meetmind.application.services.presence import PresenceRegistry
-from meetmind.domain.models import (
-    ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch,
-)
-from meetmind.domain.platforms import LIVEKIT
+from meetmind.modules.meeting.presence_service import PresenceRegistry
+from meetmind.modules.meeting.meeting_model import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.platform_model import LIVEKIT
 from meetmind.common.text import fold
 
 MAX_ROOMS_TO_CHECK = 50
