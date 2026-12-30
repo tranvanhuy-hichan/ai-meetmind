@@ -7,11 +7,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, AsyncIterator, Protocol
 
-from meetmind.domain.models import Connection, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Minutes, MinutesRecord, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation
-from meetmind.modules.organization.organization_model import Invitation, OrgMember, Organization
+from meetmind.domain.models import Connection, Meeting, MeetingEvent, MeetingPage, MeetingQuery, Participant, PresenterState, RaisedHand, Segment, TextMatch, Translation
 from meetmind.domain.workers import Worker, WorkerKind
 from meetmind.modules.auth.auth_model import LoginCode, User
 from meetmind.modules.document.document_model import Document
+from meetmind.modules.minutes.minutes_model import Minutes, MinutesRecord
+from meetmind.modules.organization.organization_model import Invitation, OrgMember, Organization
 
 
 class MeetingBot(Protocol):
@@ -147,13 +148,6 @@ class WorkerRegistry(Protocol):
     async def withdraw(self, kind: WorkerKind, worker: Worker) -> None: ...
 
     async def alive(self, kind: WorkerKind) -> list[Worker]: ...
-
-
-class MinutesExporter(Protocol):
-    content_type: str
-    extension: str
-
-    def export(self, meeting: Meeting, minutes: Minutes, participants: list[Participant]) -> bytes: ...
 
 
 class MeetingIndex(Protocol):

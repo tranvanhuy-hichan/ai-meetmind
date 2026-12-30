@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from meetmind.application.ports import MeetingIndex, Repository
-from meetmind.application.services.minutes import minutes_lines
+from meetmind.modules.minutes.minutes_mapper import minutes_lines
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.domain.models import (
     ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch,

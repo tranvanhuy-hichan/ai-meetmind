@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from meetmind.domain.models import Meeting, Minutes, Participant
+from meetmind.domain.models import Meeting, Participant
+from meetmind.modules.minutes.minutes_model import Minutes
 
 
 class MarkdownExporter:

@@ -29,7 +29,7 @@ from meetmind.api.settings import Settings
 from meetmind.api.shared_state import SharedState, build_shared_state
 from meetmind.common.ports import EmailSender, EventBus, ObjectStore
 from meetmind.modules.auth.auth_ports import IdentityVerifier
-from meetmind.application.ports import MinutesExporter
+from meetmind.modules.minutes.minutes_ports import MinutesExporter
 from meetmind.integrations.llm.prompt_library import PromptLibrary
 from meetmind.application.services.access import AccessService
 from meetmind.modules.auth.auth_service import AuthService
@@ -42,11 +42,11 @@ from meetmind.modules.document.document_service import DocumentService
 from meetmind.application.services.live_pipeline import LivePipeline
 from meetmind.application.services.meetings import MeetingService
 from meetmind.application.services.meet_rooms import MeetRoomService
-from meetmind.application.services.minutes import MinutesService
+from meetmind.modules.minutes.minutes_service import MinutesService
 from meetmind.modules.poll.poll_repository import SqlPollRepository
 from meetmind.modules.poll.poll_service import PollService
 from meetmind.modules.question.question_service import QuestionService
-from meetmind.application.services.post_meeting import PostMeetingService
+from meetmind.modules.minutes.post_meeting_service import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.hands import HandService
 from meetmind.application.services.presenter import PresenterService

@@ -8,7 +8,8 @@ from meetmind.common.ports import LLM
 from meetmind.modules.question.question_ports import Embedder, VectorRepository
 from meetmind.application.ports import Repository
 from meetmind.application.services.access import AccessService
-from meetmind.application.services.minutes import format_transcript, label_segments, minutes_lines
+from meetmind.modules.minutes.minutes_service import format_transcript, label_segments
+from meetmind.modules.minutes.minutes_mapper import minutes_lines
 from meetmind.common.errors import Invalid
 from meetmind.modules.question.question_model import Answer
 from meetmind.domain.models import Segment

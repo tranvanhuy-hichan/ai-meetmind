@@ -3,17 +3,19 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from dataclasses import asdict, replace
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
 
-from meetmind.common.errors import Invalid
-from meetmind.common.dates import local_date, parse_due_date
-from meetmind.domain.models import ActionItem, Decision, Minutes, MinutesRecord, Participant, Segment
-from meetmind.modules.task.task_model import Task
-from meetmind.common.text import fold
-from meetmind.common.ports import LLM
 from meetmind.application.ports import Repository
+from meetmind.common.dates import local_date, parse_due_date
+from meetmind.common.errors import Invalid
+from meetmind.common.ports import LLM
+from meetmind.common.text import fold
+from meetmind.domain.models import Participant, Segment
+from meetmind.modules.minutes.minutes_mapper import minutes_from_dict
+from meetmind.modules.minutes.minutes_model import ActionItem, Minutes, MinutesRecord
+from meetmind.modules.task.task_model import Task
 from meetmind.modules.task.task_ports import TaskRepository
 
 log = logging.getLogger(__name__)
@@ -62,48 +64,6 @@ def _restore_ids(raw: dict[str, Any], ids: dict[str, str]) -> dict[str, Any]:
         return out
 
     return {**raw, "decisions": fix(raw.get("decisions")), "action_items": fix(raw.get("action_items"))}
-
-
-def minutes_from_dict(data: dict[str, Any], valid_ids: set[str] | None = None) -> Minutes:
-    """Tolerant conversion from LLM or client JSON. Evidence ids that do not exist are dropped."""
-
-    def evidence(value: Any) -> str | None:
-        value = str(value) if value else None
-        return value if value and (valid_ids is None or value in valid_ids) else None
-
-    def text(value: Any) -> str:
-        return str(value).strip() if value else ""
-
-    return Minutes(
-        summary=text(data.get("summary")),
-        topics=[text(t) for t in data.get("topics") or [] if text(t)],
-        decisions=[
-            Decision(text=text(d.get("text")), evidence_segment_id=evidence(d.get("evidence_segment_id")))
-            for d in data.get("decisions") or []
-            if isinstance(d, dict) and text(d.get("text"))
-        ],
-        action_items=[
-            ActionItem(
-                task=text(a.get("task")),
-                owner=text(a.get("owner")),
-                due_date=text(a.get("due_date")),
-                evidence_segment_id=evidence(a.get("evidence_segment_id")),
-                id=text(a.get("id")),
-            )
-            for a in data.get("action_items") or []
-            if isinstance(a, dict) and text(a.get("task"))
-        ],
-    )
-
-
-def minutes_to_dict(minutes: Minutes) -> dict[str, Any]:
-    return asdict(minutes)
-
-
-def minutes_lines(minutes: Minutes) -> list[str]:
-    """Everything a reader sees, in reading order. Searched, and quoted in the results."""
-    tasks = [" · ".join(part for part in (a.task, a.owner, a.due_date) if part) for a in minutes.action_items]
-    return [minutes.summary, *[d.text for d in minutes.decisions], *tasks, *minutes.topics]
 
 
 def find_owner(owner: str, participants: list[Participant]) -> str | None:
