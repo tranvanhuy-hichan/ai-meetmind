@@ -1,4 +1,3 @@
-"""Shared state in Redis, so several API processes behave like one."""
 from __future__ import annotations
 
 import json
@@ -45,9 +44,6 @@ return 0
 
 
 class RedisPresenceStore:
-    """One hash per meeting, one field per connection. Each field carries its own expiry time, because the
-    connections of a process that died must disappear while those of the others stay."""
-
     def __init__(self, redis: Redis, ttl_s: int = PRESENCE_TTL_S, clock: Callable[[], float] = time.time):
         self._redis = redis
         self._ttl = ttl_s
@@ -120,8 +116,6 @@ class RedisPresenterStore:
 
 
 class RedisHandStore:
-    """One hash per meeting. HSETNX keeps the first time of a hand that is pressed twice."""
-
     def __init__(self, redis: Redis, clock: Callable[[], float] = time.time):
         self._redis = redis
         self._clock = clock
@@ -173,8 +167,6 @@ class RedisMeetingLeases:
 
 
 class RedisWorkerRegistry:
-    """One key per worker. Redis does the counting down, because the clocks of the machines may differ."""
-
     def __init__(self, redis: Redis, ttl_ms: int = WORKER_TTL_MS):
         self._redis = redis
         self._ttl = ttl_ms
@@ -190,7 +182,7 @@ class RedisWorkerRegistry:
         workers = []
         async for key in self._redis.scan_iter(match=f"{prefix}*"):
             name = await self._redis.get(key)
-            if name is not None:  # it may have expired since the scan
+            if name is not None:    # it may have expired since the scan
                 workers.append(Worker(name, key.removeprefix(prefix)))
         return sorted(workers, key=lambda worker: worker.address)
 

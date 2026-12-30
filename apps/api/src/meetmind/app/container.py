@@ -1,4 +1,3 @@
-"""Composition root: the only place that knows which adapter implements which port."""
 from __future__ import annotations
 
 import asyncio
@@ -34,15 +33,15 @@ from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
 from meetmind.integrations.meet.livekit_room_client import LiveKitRooms
 from meetmind.integrations.meet.zoom_client import ZoomMeetRooms
 from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool
-from meetmind.modules.auth.ports import IdentityVerifier
-from meetmind.modules.auth.repository import UserRepository
-from meetmind.modules.auth.service import AuthService
-from meetmind.modules.chat.repository import ChatRepository
-from meetmind.modules.chat.service import ChatService
-from meetmind.modules.document.repository import DocumentRepository
-from meetmind.modules.document.service import DocumentService
-from meetmind.modules.guest.repository import GuestRepository
-from meetmind.modules.guest.service import GuestService
+from meetmind.modules.auth.ports.auth import IdentityVerifier
+from meetmind.modules.auth.repositories.auth import UserRepository
+from meetmind.modules.auth.services.auth import AuthService
+from meetmind.modules.chat.repositories.chat import ChatRepository
+from meetmind.modules.chat.services.chat import ChatService
+from meetmind.modules.document.repositories.document import DocumentRepository
+from meetmind.modules.document.services.document import DocumentService
+from meetmind.modules.guest.repositories.guest import GuestRepository
+from meetmind.modules.guest.services.guest import GuestService
 from meetmind.modules.live.models.worker import parse_worker
 from meetmind.modules.live.repositories.transcript import TranscriptRepository
 from meetmind.modules.live.services.pipeline import LivePipeline
@@ -61,24 +60,24 @@ from meetmind.modules.minutes.services.post_meeting import PostMeetingService
 from meetmind.modules.organization.repositories.organization import OrganizationRepository
 from meetmind.modules.organization.services.invitation import InvitationService
 from meetmind.modules.organization.services.organization import OrgService
-from meetmind.modules.poll.repository import PollRepository
-from meetmind.modules.poll.service import PollService
-from meetmind.modules.question.repository import VectorRepository
-from meetmind.modules.question.service import QuestionService
-from meetmind.modules.recording.repository import RecordingRepository
-from meetmind.modules.recording.service import RecordingArchive, RecordingControl
-from meetmind.modules.reminder.service import ReminderService
+from meetmind.modules.poll.repositories.poll import PollRepository
+from meetmind.modules.poll.services.poll import PollService
+from meetmind.modules.question.repositories.question import VectorRepository
+from meetmind.modules.question.services.question import QuestionService
+from meetmind.modules.recording.repositories.recording import RecordingRepository
+from meetmind.modules.recording.services.recording import RecordingArchive, RecordingControl
+from meetmind.modules.reminder.services.reminder import ReminderService
 from meetmind.modules.room.services.hand import HandService
 from meetmind.modules.room.services.presence import PresenceRegistry
 from meetmind.modules.room.services.presenter import PresenterService
-from meetmind.modules.task.repository import TaskRepository
-from meetmind.modules.task.service import TaskService
+from meetmind.modules.task.repositories.task import TaskRepository
+from meetmind.modules.task.services.task import TaskService
 from meetmind.modules.video_room.services.meet_room import MeetRoomService
 from meetmind.modules.video_room.services.video_room import VideoRoomService
 
 log = logging.getLogger(__name__)
 
-_TRACKING_LEASE = "older-minutes"  # leases are named by meeting id; this name cannot be one
+_TRACKING_LEASE = "older-minutes"    # leases are named by meeting id; this name cannot be one
 
 
 @dataclass
@@ -132,7 +131,6 @@ class Container:
 
     @property
     def shows_dev_codes(self) -> bool:
-        """With the console mailer nothing is delivered, so the sign-in code is shown on screen instead."""
         return isinstance(self.mailer, ConsoleEmailSender)
 
     def spawn(self, coro) -> None:
@@ -156,7 +154,7 @@ class Container:
 
     async def _track_older_minutes(self) -> None:
         if not await self.shared.leases.acquire(_TRACKING_LEASE):
-            return  # another process is doing it
+            return    # another process is doing it
         try:
             await self.minutes.track_older_minutes()
         finally:

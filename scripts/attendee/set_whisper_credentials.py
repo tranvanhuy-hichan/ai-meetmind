@@ -1,4 +1,3 @@
-"""Run inside Attendee after create_api_key.py. This is a local service token, not an OpenAI key."""
 import os
 
 from accounts.models import User

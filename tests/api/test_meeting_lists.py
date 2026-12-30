@@ -1,4 +1,3 @@
-"""Lists of meetings: pages, search, rooms with people inside, planning and reminders."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -46,7 +45,7 @@ def test_pages_and_counts(client, host, org):
     client.portal.call(lambda: repo.update_meeting(ids[1], status="ready"))
 
     first, second = find(client, host, page_size=3), find(client, host, page_size=3, page=2)
-    assert first["total"] == 5 and first["items"][0]["id"] == ids[0]  # live ones come first
+    assert first["total"] == 5 and first["items"][0]["id"] == ids[0]    # live ones come first
     assert len(first["items"]) == 3 and len(second["items"]) == 2
     assert {m["id"] for m in first["items"] + second["items"]} == set(ids)
     assert first["counts"] == {"all": 5, "live": 1, "upcoming": 0, "ready": 1, "recent": 4}
@@ -66,7 +65,7 @@ def test_search_reads_titles_organizations_speech_and_minutes(client, host, org,
         return [m["id"] for m in find(client, host, q=text)["items"]]
 
     assert ids("doi soat") == [plain] and ids("ke toan") == [plain] and ids("100%") == [plain]
-    assert ids("%") == [plain]  # a wildcard is an ordinary character
+    assert ids("%") == [plain]    # a wildcard is an ordinary character
     said = find(client, host, q="ngan sach")["items"][0]
     assert said["id"] == spoken and said["match"] == {"kind": "transcript", "text": line.text, "speaker": "Trần Văn B"}
     assert find(client, host, q="nhà cung cấp")["items"][0]["match"]["text"] == "Đổi nhà cung cấp"
@@ -113,8 +112,8 @@ def test_access_can_be_changed_later_by_managers_only(client, host, org, make_us
     client.post(f"{path}/join", headers=colleague.headers)
     assert client.patch(path, json={"invite_only": True}, headers=colleague.headers).status_code == 403
     changed = client.patch(path, json={"invite_only": True}, headers=host.headers).json()
-    assert changed["invite_only"] is True and changed["meet_url"] == link  # what was not sent stays
-    assert client.get(path, headers=colleague.headers).status_code == 200  # those already in stay in
+    assert changed["invite_only"] is True and changed["meet_url"] == link    # what was not sent stays
+    assert client.get(path, headers=colleague.headers).status_code == 200    # those already in stay in
 
 
 def test_planning_a_meeting_and_one_reminder(client, host, org, outbox):
@@ -135,6 +134,6 @@ def test_planning_a_meeting_and_one_reminder(client, host, org, outbox):
 
     client.patch(f"/api/meetings/{soon}", json={"scheduled_at": in_minutes(12)}, headers=host.headers)
     client.portal.call(lambda: reminders.send_due(datetime.now(timezone.utc)))
-    assert len(outbox) == 4  # a new time is a new reminder
+    assert len(outbox) == 4    # a new time is a new reminder
     client.portal.call(lambda: container(client).meeting_repository.update_meeting(soon, status="live"))
     assert client.patch(f"/api/meetings/{soon}", json={"scheduled_at": None}, headers=host.headers).status_code == 400

@@ -23,8 +23,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 
 class Settings(BaseSettings):
-    """Deployment settings (secrets, paths). Which adapters run is chosen in config.yaml."""
-
     model_config = SettingsConfigDict(env_prefix="MEETMIND_", env_file=(".env", "config/env/api.env"), extra="ignore")
 
     config_path: Path = Path("config/api/local.yaml")
@@ -42,11 +40,11 @@ class Settings(BaseSettings):
     # Creating Meet rooms from MeetMind needs the client secret as well, and the address the browser uses to reach
     # this API: Google sends the user back to <public_api_url>/api/google/callback (register it in the Google console).
     google_client_secret: str = ""
-    zoom_client_id: str = ""  # a Zoom General app; Zoom sends the user back to <public_api_url>/api/zoom/callback
+    zoom_client_id: str = ""      # a Zoom General app; Zoom sends the user back to <public_api_url>/api/zoom/callback
     zoom_client_secret: str = ""
-    zoom_redirect_uri: str = ""  # Zoom refuses "localhost", so locally this is http://127.0.0.1:8000/api/zoom/callback
+    zoom_redirect_uri: str = ""   # Zoom refuses "localhost", so locally this is http://127.0.0.1:8000/api/zoom/callback
     # LiveKit: MeetMind's own video rooms. All three are needed; empty = LiveKit cannot be chosen.
-    livekit_url: str = ""  # wss://<project>.livekit.cloud
+    livekit_url: str = ""         # wss://<project>.livekit.cloud
     livekit_api_key: str = ""
     livekit_api_secret: str = ""
     # State shared by several API processes. Empty = kept in this process, so only one may run.
@@ -66,7 +64,6 @@ _VAR = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
 
 
 def _variables() -> dict[str, str]:
-    """Shared root .env, optional API local overrides, then process environment (highest priority)."""
     from dotenv import dotenv_values
 
     return {
@@ -77,8 +74,6 @@ def _variables() -> dict[str, str]:
 
 
 def _expand(value: Any, variables: dict[str, str]) -> Any:
-    """`${NAME}` inside a config string is replaced by the variable NAME, `${NAME:-fallback}` by the fallback
-    when NAME is unset or empty. An unknown name without a fallback is left as written, so the mistake is visible."""
     if isinstance(value, str):
         return _VAR.sub(lambda m: variables.get(m.group(1)) or (m.group(2) if m.group(2) is not None else m.group(0)), value)
     if isinstance(value, dict):
@@ -87,7 +82,6 @@ def _expand(value: Any, variables: dict[str, str]) -> Any:
 
 
 def load_config(path: Path) -> dict[str, Any]:
-    """config.yaml overrides the demo defaults section by section."""
     config = {k: dict(v) for k, v in DEFAULT_CONFIG.items()}
     if path.exists():
         variables = _variables()

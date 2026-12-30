@@ -22,8 +22,6 @@ OVERVIEW_SIZES = {MeetingFilter.LIVE: 12, MeetingFilter.UPCOMING: 4, MeetingFilt
 
 
 class MeetingDirectory:
-    """Every list of meetings. A LiveKit room with people inside counts as live, even when nobody started recording."""
-
     def __init__(
         self,
         index: MeetingIndexRepository,
@@ -56,7 +54,6 @@ class MeetingDirectory:
         return found
 
     async def overview(self, user_id: str) -> dict[str, list[ListedMeeting]]:
-        """What the home page shows."""
         occupied = await self._occupied_rooms(user_id)
         lists = {}
         for show, size in OVERVIEW_SIZES.items():
@@ -69,7 +66,6 @@ class MeetingDirectory:
         return [meeting_id for meeting_id in waiting if await self._presence.online(meeting_id)]
 
     async def _add_matches(self, items: list[ListedMeeting], text: str) -> None:
-        """Says where the words are, for meetings that were not found by their title. Only for those who are in them."""
         unexplained = [item for item in items if item.role is not None and text not in fold(item.meeting.title)]
         if not unexplained:
             return

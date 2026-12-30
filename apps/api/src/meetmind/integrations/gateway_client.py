@@ -1,5 +1,3 @@
-"""Keeps the list of API workers that nginx includes in its upstream. nginx reloads itself when the file changes
-(infra/nginx/watch-workers.sh)."""
 from __future__ import annotations
 
 import asyncio
@@ -15,7 +13,7 @@ log = logging.getLogger(__name__)
 
 _CHECK_EVERY_S = 3
 _CHECK_TIMEOUT_S = 2
-_FAILURES_ALLOWED = 2  # one slow answer of a busy worker is no reason to take it out
+_FAILURES_ALLOWED = 2    # one slow answer of a busy worker is no reason to take it out
 
 
 class GatewayWorkers:
@@ -23,8 +21,8 @@ class GatewayWorkers:
         self._registry = registry
         self._path = path
         self._http = http or httpx.AsyncClient(timeout=_CHECK_TIMEOUT_S)
-        self._listed: dict[Worker, int] = {}  # worker -> failed checks in a row
-        self._refused: set[Worker] = set()  # so a problem is logged once, not every few seconds
+        self._listed: dict[Worker, int] = {}    # worker -> failed checks in a row
+        self._refused: set[Worker] = set()      # so a problem is logged once, not every few seconds
 
     async def run(self) -> None:
         while True:
@@ -48,7 +46,6 @@ class GatewayWorkers:
         self._write(render_servers(list(listed)))
 
     async def _answers(self, worker: Worker) -> bool:
-        """Announced is not enough: a firewall may be in between, or something else may answer on that port."""
         try:
             body = (await self._http.get(f"http://{worker.address}/api/health")).raise_for_status().json()
             return body["node"] == worker.name and body["shared_state"] is True
@@ -65,7 +62,7 @@ class GatewayWorkers:
             return
         draft = self._path.with_suffix(".tmp")
         draft.write_text(text)
-        draft.replace(self._path)  # nginx never sees half a file
+        draft.replace(self._path)    # nginx never sees half a file
         log.warning("gateway: %d API worker(s) besides this machine", len(self._listed))
 
 

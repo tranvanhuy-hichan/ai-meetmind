@@ -18,8 +18,8 @@ from meetmind.modules.meeting.repositories.meeting import MeetingRepository
 from meetmind.modules.minutes.mappers.minutes import minutes_from_dict
 from meetmind.modules.minutes.models.minutes import ActionItem, Minutes, MinutesRecord
 from meetmind.modules.minutes.repositories.minutes import MinutesRepository
-from meetmind.modules.task.model import Task
-from meetmind.modules.task.repository import TaskRepository
+from meetmind.modules.task.models.task import Task
+from meetmind.modules.task.repositories.task import TaskRepository
 
 log = logging.getLogger(__name__)
 
@@ -30,12 +30,10 @@ Labelled = list[tuple[str, Segment]]
 
 
 def label_segments(segments: list[Segment]) -> Labelled:
-    """Short ids (L1, L2, ...) for the prompt: a small model cites these reliably, unlike long random ids."""
     return [(f"L{i}", s) for i, s in enumerate(segments, 1)]
 
 
 def format_transcript(labelled: Labelled) -> str:
-    """One line per segment. No timestamps: a model tends to mistake them for deadlines."""
     return "\n".join(f"[{label}] {s.speaker}: {s.text}" for label, s in labelled)
 
 
@@ -56,7 +54,6 @@ def _chunk(labelled: Labelled, max_chars: int) -> list[Labelled]:
 
 
 def _restore_ids(raw: dict[str, Any], ids: dict[str, str]) -> dict[str, Any]:
-    """Swap the labels the model cited back to real segment ids; anything it made up is dropped."""
 
     def fix(items: Any) -> list[Any]:
         out = []
@@ -70,7 +67,6 @@ def _restore_ids(raw: dict[str, Any], ids: dict[str, str]) -> dict[str, Any]:
 
 
 def find_owner(owner: str, participants: list[Participant]) -> str | None:
-    """The participant a name stands for: the full name, or its last words when only one person fits ('Huy')."""
     wanted = fold(owner)
     if not wanted:
         return None
@@ -81,7 +77,6 @@ def find_owner(owner: str, participants: list[Participant]) -> str | None:
 
 
 def identify_items(items: list[ActionItem], known: list[Task]) -> list[ActionItem]:
-    """Gives every item the id of the task it continues: by id, then by the same words; otherwise a new one."""
     unclaimed = {task.id: fold(task.task) for task in known}
     identified = []
     for item in items:
@@ -149,7 +144,6 @@ class MinutesService:
         return await self._save(meeting_id, minutes, status)
 
     async def track_older_minutes(self) -> None:
-        """Once per database: makes tasks out of the minutes written before tasks existed."""
         for record in await self._minutes_repository.list_untracked_minutes():
             try:
                 await self._save(record.meeting_id, record.minutes, record.status, record.updated_at)

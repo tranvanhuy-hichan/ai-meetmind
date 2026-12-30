@@ -22,8 +22,6 @@ def _rooms(c: Container, platform: str) -> MeetRoomService | None:
 
 @router.post("/meetings/{meeting_id}/meet-room")
 async def start_meet_room(meeting_id: str, user: CurrentUser, c: AppContainer, host: bool = Query(False)) -> dict:
-    """Returns the consent URL (Google or Zoom, by the meeting's platform); the browser goes there and the platform
-    sends it back to /api/google/callback or /api/zoom/callback."""
     platform = (await c.access.meeting(meeting_id)).platform
     rooms = _rooms(c, platform)
     if rooms is None:
@@ -34,7 +32,6 @@ async def start_meet_room(meeting_id: str, user: CurrentUser, c: AppContainer, h
 
 
 async def _callback(c: Container, platform: str, state: str, code: str, error: str, detail: str = "") -> RedirectResponse:
-    """The user comes back from the platform here. Whatever happens, they end up on the meeting page with a short message."""
     app = c.settings.app_url.rstrip("/")
     rooms = _rooms(c, platform)
     if rooms is None:
@@ -70,7 +67,6 @@ async def zoom_callback(
 
 
 def _meeting_of(rooms: MeetRoomService, state: str) -> str | None:
-    """The meeting named in a (valid) state, so an error can be shown where the user started."""
     try:
         return rooms._verify(state)["m"]
     except DomainError:

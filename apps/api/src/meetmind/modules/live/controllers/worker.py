@@ -1,4 +1,3 @@
-"""Transcription workers report here. They hold the transcription key and nothing else, so they cannot use Redis."""
 from __future__ import annotations
 
 import secrets
@@ -32,7 +31,6 @@ class WorkerBody(BaseModel):
 
 @router.post("")
 async def announce(body: WorkerBody, c: AppContainer) -> dict:
-    """`reachable: false` tells the worker that this machine cannot connect to it, so it gets no work."""
     worker = parse_worker(body.name, body.address)
     if not await c.transcription.is_reachable(worker):
         return {"reachable": False}

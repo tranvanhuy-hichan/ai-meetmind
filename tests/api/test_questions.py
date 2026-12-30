@@ -1,6 +1,6 @@
 import pytest
 
-from meetmind.modules.question.service import NOT_FOUND, _checked
+from meetmind.modules.question.services.question import NOT_FOUND, _checked
 from meetmind.modules.live.models.transcript import Segment
 
 

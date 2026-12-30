@@ -1,4 +1,3 @@
-"""Chooses which machine transcribes a meeting: the least busy worker, or this machine when there is none."""
 from __future__ import annotations
 
 import asyncio
@@ -20,8 +19,8 @@ _NOT_READY = "Dịch vụ phiên âm chưa sẵn sàng. Chạy make whisper-star
 @dataclass(frozen=True)
 class TranscriptionServer:
     name: str
-    url: str  # as this process reaches it
-    audio_url: str  # as Attendee reaches it, which may be from inside a container
+    url: str          # as this process reaches it
+    audio_url: str    # as Attendee reaches it, which may be from inside a container
 
 
 @dataclass(frozen=True)
@@ -54,7 +53,6 @@ class TranscriptionPool:
         self._clients: dict[str, httpx.AsyncClient] = {}
 
     async def open(self, language: str | None = None) -> TranscriptionSession:
-        """A session stays on the machine that opened it until the meeting is over."""
         if not self._key:
             raise RuntimeError("Thiếu WHISPER_API_KEY. Chạy make whisper-setup và khởi động lại backend.")
         for server in [*await self._free_workers(), self._local]:
@@ -78,7 +76,6 @@ class TranscriptionPool:
         return await self._load(_as_server(worker)) is not None
 
     async def _free_workers(self) -> list[TranscriptionServer]:
-        """Their load is asked for now: what they said when they announced themselves may be out of date."""
         if self._workers is None:
             return []
         try:
@@ -92,7 +89,6 @@ class TranscriptionPool:
         return [server for _, server in free]
 
     async def _load(self, server: TranscriptionServer) -> float | None:
-        """From 0 (idle) to 1 (full); None when it cannot be used."""
         try:
             response = await self._client(server).get("/health", timeout=_HEALTH_TIMEOUT_S)
             body = response.raise_for_status().json()

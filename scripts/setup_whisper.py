@@ -1,4 +1,3 @@
-"""Generate a shared local Whisper token without printing it or overwriting an existing token."""
 from pathlib import Path
 import secrets
 

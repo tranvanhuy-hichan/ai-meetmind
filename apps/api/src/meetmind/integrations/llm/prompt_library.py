@@ -4,8 +4,6 @@ from typing import Any
 
 
 class PromptLibrary:
-    """Loads versioned prompt files: `<id>.v<N>.md`. The highest version wins."""
-
     def __init__(self, directory: Path):
         self._dir = Path(directory)
 

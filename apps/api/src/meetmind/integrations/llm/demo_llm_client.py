@@ -11,10 +11,6 @@ _TOPIC = re.compile(r"(?:họp về|bàn về|thảo luận về)\s+(.+?)[.?!]?$
 
 
 class DemoLLM:
-    """Rule-based stand-in for the LLM so the product runs without a model.
-
-    It only understands the demo script. Real minutes need the OpenAI-compatible adapter."""
-
     async def complete_text(self, prompt_id: str, variables: dict[str, Any]) -> str:
         return str(variables.get("text", ""))
 
@@ -28,7 +24,6 @@ class DemoLLM:
         return self._minutes(variables["transcript"])
 
     def _answer(self, question: str, transcript: str) -> dict:
-        """The line that shares the most words with the question."""
         lines = [m.groupdict() for raw in transcript.splitlines() if (m := _LINE.match(raw))]
         wanted = set(re.findall(r"\w+", question.lower()))
         best = max(lines, key=lambda line: len(wanted & set(re.findall(r"\w+", line["text"].lower()))), default=None)

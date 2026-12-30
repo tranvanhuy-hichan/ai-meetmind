@@ -1,4 +1,3 @@
-"""What every repository needs: the declarative base and the small things repeated around it."""
 from __future__ import annotations
 
 import uuid
@@ -26,14 +25,12 @@ def new_id() -> str:
 
 
 def to_model(cls: type[T], row: Any, **extra: Any) -> T:
-    """Row -> dataclass by matching field names."""
-    values = {f.name: getattr(row, f.name) for f in fields(cls) if hasattr(row, f.name)}  # type: ignore[arg-type]
+    values = {f.name: getattr(row, f.name) for f in fields(cls) if hasattr(row, f.name)}    # type: ignore[arg-type]
     values.update(extra)
     return cls(**values)
 
 
 async def save(session: async_sessionmaker[AsyncSession], row: T) -> T:
-    """Inserts one new row."""
     async with session() as s:
         s.add(row)
         await s.commit()
@@ -41,7 +38,6 @@ async def save(session: async_sessionmaker[AsyncSession], row: T) -> T:
 
 
 async def update_where(session: async_sessionmaker[AsyncSession], model: Any, where: list, values: dict[str, Any]) -> None:
-    """Changes the named columns of the matching rows; nothing to change is not an error."""
     if not values:
         return
     async with session() as s:

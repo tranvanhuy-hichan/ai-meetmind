@@ -1,4 +1,3 @@
-"""Guard against YAML flow lists splitting comma-separated tmpfs options."""
 from pathlib import Path
 
 import yaml

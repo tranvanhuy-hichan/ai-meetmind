@@ -6,7 +6,7 @@ import os
 from accounts.models import User
 from bots.models import Credentials, Project
 
-user = User.objects.get(email="meetmind@localhost")  # created by create_api_key.py
+user = User.objects.get(email="meetmind@localhost")    # created by create_api_key.py
 project = Project.objects.filter(organization=user.organization).first()
 cred, _ = Credentials.objects.get_or_create(project=project, credential_type=Credentials.CredentialTypes.ZOOM_OAUTH)
 cred.set_credentials({"client_id": os.environ["ZC_ID"], "client_secret": os.environ["ZC_SECRET"]})

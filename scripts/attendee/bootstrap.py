@@ -1,4 +1,3 @@
-"""Prepare self-hosted Attendee settings and its recording bucket without overwriting existing keys."""
 from pathlib import Path
 import base64
 import os

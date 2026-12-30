@@ -1,4 +1,3 @@
-"""Set KEY=VALUE in a .env file, replacing an existing line or appending one. Usage: set_env.py FILE KEY VALUE"""
 import pathlib
 import sys
 

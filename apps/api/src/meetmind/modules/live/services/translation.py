@@ -14,12 +14,6 @@ log = logging.getLogger(__name__)
 
 
 class TranslationService:
-    """Translates segments, stores the final result and tells connected clients.
-
-    While somebody is still speaking, the growing text is translated too (`translate_partial`) so the reader sees
-    the translation build up with the speech. Those live translations are shown but never stored, and at most one
-    is in flight per segment and language: while it runs, newer text just replaces the one waiting."""
-
     def __init__(
         self,
         translator: Translator,
@@ -35,8 +29,8 @@ class TranslationService:
         self._sem = asyncio.Semaphore(max_concurrency)
         self._partials = partials
         self._min_partial = min_partial_chars
-        self._waiting: dict[tuple[str, str], Segment] = {}  # (segment, language) -> newest text not yet translated
-        self._finished: set[str] = set()  # segments whose final translation has started
+        self._waiting: dict[tuple[str, str], Segment] = {}    # (segment, language) -> newest text not yet translated
+        self._finished: set[str] = set()                      # segments whose final translation has started
         self._finished_order: deque[str] = deque(maxlen=1000)
 
     async def translate_partial(self, seg: Segment, lang: str, context: list[Segment] | None = None) -> None:
@@ -44,7 +38,7 @@ class TranslationService:
             return
         key = (seg.id, lang)
         if key in self._waiting:
-            self._waiting[key] = seg  # the running call comes back for this newer text
+            self._waiting[key] = seg    # the running call comes back for this newer text
             return
         self._waiting[key] = seg
         try:
@@ -53,7 +47,7 @@ class TranslationService:
                 async with self._sem:
                     result = (await self._translator.translate([current], lang, context))[0]
                 if seg.id in self._finished:
-                    return  # the sentence is complete: its final translation owns the display now
+                    return              # the sentence is complete: its final translation owns the display now
                 await self._publish(current, lang, result.text, partial=True)
                 if self._waiting[key] is current:
                     return
@@ -77,7 +71,6 @@ class TranslationService:
             log.exception("translation failed for %s -> %s", seg.id, lang)
 
     async def backfill(self, meeting_id: str, lang: str, limit: int = 50) -> None:
-        """Translate the most recent segments a reader who just switched language is missing."""
         segments = await self._transcript_repository.list_segments(meeting_id)
         have = await self._transcript_repository.list_translations(meeting_id, lang)
         missing = [s for s in segments if s.lang != lang and s.id not in have][-limit:]

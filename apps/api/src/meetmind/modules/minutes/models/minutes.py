@@ -4,32 +4,36 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 
+# Một quyết định trong biên bản.
 @dataclass
 class Decision:
-    text: str
-    evidence_segment_id: str | None = None
+    text: str                                 # nội dung
+    evidence_segment_id: str | None = None    # câu nói làm căn cứ
 
 
+# Một việc cần làm trong biên bản.
 @dataclass
 class ActionItem:
-    task: str
-    owner: str = ""
-    due_date: str = ""
-    evidence_segment_id: str | None = None
-    id: str = ""  # of the task that follows it; empty until the minutes are saved
+    task: str                                 # việc gì
+    owner: str = ""                           # ai làm
+    due_date: str = ""                        # hạn, ghi như lời nói
+    evidence_segment_id: str | None = None    # câu nói làm căn cứ
+    id: str = ""                              # mã công việc theo dõi, rỗng khi chưa lưu
 
 
+# Nội dung biên bản.
 @dataclass
 class Minutes:
-    summary: str = ""
-    topics: list[str] = field(default_factory=list)
-    decisions: list[Decision] = field(default_factory=list)
-    action_items: list[ActionItem] = field(default_factory=list)
+    summary: str = ""                                               # tóm tắt
+    topics: list[str] = field(default_factory=list)                 # các chủ đề
+    decisions: list[Decision] = field(default_factory=list)         # các quyết định
+    action_items: list[ActionItem] = field(default_factory=list)    # các việc cần làm
 
 
+# Biên bản đã lưu của một phiên.
 @dataclass
 class MinutesRecord:
-    meeting_id: str
-    minutes: Minutes
-    status: str = "draft"  # draft | final
-    updated_at: datetime | None = None
+    meeting_id: str                       # của phiên nào
+    minutes: Minutes                      # nội dung
+    status: str = "draft"                 # draft: nháp | final: đã chốt
+    updated_at: datetime | None = None    # lần sửa cuối

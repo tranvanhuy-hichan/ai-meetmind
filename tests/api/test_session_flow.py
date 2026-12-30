@@ -1,4 +1,3 @@
-"""End to end: a whole meeting session through the HTTP API and the socket, with the demo adapters."""
 from __future__ import annotations
 
 import pytest
@@ -37,7 +36,7 @@ def test_full_session(client, make_user, make_org):
 
     joined = client.post("/api/meetings/join", json={"invite_code": meeting["invite_code"]}, headers=member.headers)
     assert joined.status_code == 200 and joined.json()["role"] == "member"
-    assert joined.json()["invite_code"] is None  # members never see the invite code
+    assert joined.json()["invite_code"] is None    # members never see the invite code
 
     # documents: only a host or co-host may upload
     denied = client.post(f"/api/meetings/{mid}/documents", files={"file": ("a.pdf", make_pdf(), "application/pdf")}, headers=member.headers)
@@ -103,7 +102,7 @@ def test_access_rules(client, make_user, make_org):
     mid = meeting["id"]
 
     assert client.get(f"/api/meetings/{mid}", headers=outsider.headers).status_code == 403
-    assert client.get("/api/meetings").status_code == 401  # no auth header
+    assert client.get("/api/meetings").status_code == 401    # no auth header
     assert client.post("/api/meetings/join", json={"invite_code": "NOPE"}, headers=outsider.headers).status_code == 404
     assert client.post("/api/meetings", json={"org_id": org, "title": "x", "meet_url": "http://insecure"}, headers=host.headers).status_code == 400
 
@@ -126,10 +125,10 @@ def test_meeting_platform(client, make_user, make_org):
         return client.post("/api/meetings", json={"org_id": org, "title": "Họp", **extra}, headers=host.headers)
 
     assert create(meet_url="https://meet.google.com/abc-defg-hij").json()["platform"] == "meet"
-    assert create().json()["platform"] == "meet"  # default
+    assert create().json()["platform"] == "meet"                                          # default
     zoom = create(platform="zoom", meet_url="https://us02web.zoom.us/j/123456789?pwd=x")
     assert zoom.status_code == 200 and zoom.json()["platform"] == "zoom"
-    assert create(meet_url="https://us02web.zoom.us/j/1").json()["platform"] == "zoom"  # taken from the link
+    assert create(meet_url="https://us02web.zoom.us/j/1").json()["platform"] == "zoom"    # taken from the link
 
     wrong = create(platform="zoom", meet_url="https://meet.google.com/abc-defg-hij")
     assert wrong.status_code >= 400 and "Zoom" in wrong.text

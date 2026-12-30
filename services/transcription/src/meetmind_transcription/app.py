@@ -1,8 +1,3 @@
-"""Local Whisper service for Attendee's OpenAI-compatible transcription provider.
-
-Run separately from the main API: uvicorn meetmind_transcription.app:create_app --factory --port 8178
-No OpenAI account or external transcription API is involved.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -39,11 +34,11 @@ class WhisperSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="WHISPER_", env_file=(".env", "config/env/transcription.env"), extra="ignore")
 
     api_key: str = ""
-    model: str = "small"  # a model name or a local faster-whisper/CTranslate2 model directory
-    realtime_model: str = "base"  # fast drafts; the main model above corrects the final sentence
+    model: str = "small"                           # a model name or a local faster-whisper/CTranslate2 model directory
+    realtime_model: str = "base"                   # fast drafts; the main model above corrects the final sentence
     device: str = "cpu"
     compute_type: str = "int8"
-    languages: str = "vi,en"  # what people may speak, the expected one first; empty = any language
+    languages: str = "vi,en"                       # what people may speak, the expected one first; empty = any language
     beam_size: int = Field(default=1, ge=1, le=10)
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     max_pending: int = Field(default=8, ge=1, le=64)
@@ -201,7 +196,7 @@ def create_app(settings: WhisperSettings | None = None, asr: FasterWhisperEngine
         finally:
             session.connections -= 1
             if not session.finishing and not session.error:
-                session.flush()  # close the current utterance; a reconnect may continue the session
+                session.flush()    # close the current utterance; a reconnect may continue the session
 
     @app.post("/v1/audio/transcriptions", dependencies=[Depends(authenticate)])
     async def transcribe(

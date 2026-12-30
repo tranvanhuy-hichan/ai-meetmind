@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from meetmind.modules.guest.model import is_guest
+from meetmind.modules.guest.models.guest import is_guest
 from meetmind.modules.meeting.models.meeting import ListedMeeting, Meeting, MeetingStatus, Participant
 
 
 def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None) -> dict:
-    """`role` is None for someone who may join but has not: they do not get the link to the call."""
     can_manage = role in ("host", "cohost")
     return {
         "id": meeting.id,

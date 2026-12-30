@@ -8,8 +8,6 @@ BOT_IDENTITY = "meetmind-bot"
 
 
 class LiveKitRooms:
-    """Rooms on a LiveKit server or LiveKit Cloud. LiveKit creates a room when the first person enters it."""
-
     def __init__(self, url: str, api_key: str, api_secret: str, token_ttl_s: int = 600):
         self.url = url
         self._key = api_key
@@ -25,7 +23,6 @@ class LiveKitRooms:
         return self._sign(identity, name, grants)
 
     def issue_bot_token(self, room: str) -> str:
-        """The bot only listens. It is hidden so it takes no tile; the page itself says that speech is recorded."""
         grants = api.VideoGrants(
             room_join=True, room=room, can_publish=False, can_subscribe=True, can_publish_data=False, hidden=True
         )

@@ -1,4 +1,3 @@
-"""Dates as people say them in a meeting, and the clock they live by."""
 from __future__ import annotations
 
 import re
@@ -6,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from meetmind.common.text import fold
 
-LOCAL_TIME = timezone(timedelta(hours=7))  # Vietnam has no summer time
+LOCAL_TIME = timezone(timedelta(hours=7))    # Vietnam has no summer time
 
 _ISO = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 _DAY_MONTH = re.compile(r"\b(\d{1,2})\s*(?:/|-|\.|thang)\s*(\d{1,2})(?:\s*(?:/|-|\.|nam)\s*(\d{4}|\d{2}))?\b")
@@ -23,7 +22,6 @@ _LONG_PAST = timedelta(days=60)
 
 
 def as_utc(moment: datetime) -> datetime:
-    """A time without a zone is UTC: SQLite drops the zone of what it stores."""
     if moment.tzinfo is None:
         return moment.replace(tzinfo=timezone.utc)
     return moment.astimezone(timezone.utc)
@@ -38,7 +36,6 @@ def format_local(moment: datetime) -> str:
 
 
 def parse_due_date(spoken: str, said_on: date) -> date | None:
-    """'15/11', '2026-12-30', 'thứ Sáu tuần sau', 'ngày mai' -> a date; None when it names no particular day."""
     text = fold(spoken)
     iso = _ISO.search(text)
     if iso:
@@ -61,7 +58,7 @@ def _from_day_and_month(day: int, month: int, year: str | None, said_on: date) -
         return _date(int(year) if len(year) == 4 else 2000 + int(year), month, day)
     due = _date(said_on.year, month, day)
     if due and due < said_on - _LONG_PAST:
-        return _date(said_on.year + 1, month, day)  # "10/1" said in December
+        return _date(said_on.year + 1, month, day)    # "10/1" said in December
     return due
 
 

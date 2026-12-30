@@ -12,19 +12,19 @@ from meetmind.app.container import build_container
 from meetmind.app.log_filter import hide_tokens_in_logs
 from meetmind.app.settings import DEV_SECRET, Settings, load_config
 from meetmind.common.errors import DomainError, Invalid, NotFound, PermissionDenied
-from meetmind.modules.auth import controller as auth_controller
-from meetmind.modules.chat import controller as chat_controller
-from meetmind.modules.document import controller as document_controller
-from meetmind.modules.guest import controller as guest_controller
+from meetmind.modules.auth.controllers import auth as auth_controller
+from meetmind.modules.chat.controllers import chat as chat_controller
+from meetmind.modules.document.controllers import document as document_controller
+from meetmind.modules.guest.controllers import guest as guest_controller
 from meetmind.modules.live.controllers import transcript as transcript_controller, worker as worker_controller
 from meetmind.modules.meeting.controllers import meeting as meeting_controller
 from meetmind.modules.minutes.controllers import minutes as minutes_controller
 from meetmind.modules.organization.controllers import organization as organization_controller
-from meetmind.modules.poll import controller as poll_controller
-from meetmind.modules.question import controller as question_controller
-from meetmind.modules.recording import controller as recording_controller
+from meetmind.modules.poll.controllers import poll as poll_controller
+from meetmind.modules.question.controllers import question as question_controller
+from meetmind.modules.recording.controllers import recording as recording_controller
 from meetmind.modules.room.controllers import socket as socket_controller
-from meetmind.modules.task import controller as task_controller
+from meetmind.modules.task.controllers import task as task_controller
 from meetmind.modules.video_room.controllers import meet_account as meet_account_controller, video as video_controller
 
 log = logging.getLogger("meetmind")
@@ -71,7 +71,6 @@ def create_app(settings: Settings | None = None, config: dict[str, Any] | None =
 
     @app.get("/api/health")
     async def health() -> dict:
-        """`node` tells which API process answered; behind the load balancer it changes between requests."""
         return {"ok": True, "node": settings.node_id, "shared_state": await app.state.container.shared.is_healthy()}
 
     return app

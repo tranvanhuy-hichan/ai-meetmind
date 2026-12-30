@@ -1,4 +1,3 @@
-"""What a guest token opens. Everything that is not listed here is closed to guests."""
 from __future__ import annotations
 
 import re

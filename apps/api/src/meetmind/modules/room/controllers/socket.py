@@ -1,8 +1,3 @@
-"""WebSocket gateway: one socket per browser tab per meeting.
-
-Server -> client: everything published on the meeting topic (filtered per connection) plus `hello`.
-Client -> server: set_lang, presenter.claim|release|grant|move, hand.raise|lower|lower_all.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +21,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 _PROTOCOL = "meetmind"
-_KEEP_PRESENT_S = 20  # a connection that is not confirmed for 60 seconds counts as gone
+_KEEP_PRESENT_S = 20    # a connection that is not confirmed for 60 seconds counts as gone
 
 
 async def _publish_presence(c: Container, meeting_id: str) -> None:
@@ -43,7 +38,6 @@ async def _keep_present(c: Container, conn: Connection) -> None:
 
 
 async def _pump(ws: WebSocket, c: Container, sub, conn: Connection) -> None:
-    """Forward bus events to this socket, dropping the ones meant for other readers."""
     while True:
         event = await sub.get()
         try:
@@ -55,11 +49,11 @@ async def _pump(ws: WebSocket, c: Container, sub, conn: Connection) -> None:
                 presenter = await c.presenter.state(conn.meeting_id)
                 if not (actor.can_manage or (presenter and presenter["user_id"] == conn.user_id)):
                     continue
-            await ws.send_json(jsonable_encoder(event))  # events may carry datetimes
+            await ws.send_json(jsonable_encoder(event))                             # events may carry datetimes
         except (WebSocketDisconnect, RuntimeError):
-            return  # the socket is gone
+            return                                                                  # the socket is gone
         except Exception:
-            log.exception("could not deliver %s to a client", event.get("type"))  # keep serving the rest
+            log.exception("could not deliver %s to a client", event.get("type"))    # keep serving the rest
 
 
 async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> None:
@@ -89,8 +83,6 @@ async def _handle(c: Container, conn: Connection, actor: Actor, msg: dict) -> No
 
 
 def _get_token(ws: WebSocket) -> str:
-    """The browser offers two subprotocols, "meetmind" and its token: a socket cannot carry an Authorization header,
-    and a token in the address would end up in the logs of every server on the way."""
     offered = ws.scope.get("subprotocols") or []
     if len(offered) != 2 or offered[0] != _PROTOCOL:
         return ""
@@ -126,15 +118,15 @@ async def meeting_socket(ws: WebSocket, meeting_id: str) -> None:
                 "hands": await c.hands.queue(meeting_id),
             }
         )
-        tasks.append(asyncio.create_task(_pump(ws, c, sub, conn)))  # after hello, which has to come first
+        tasks.append(asyncio.create_task(_pump(ws, c, sub, conn)))    # after hello, which has to come first
         await _publish_presence(c, meeting_id)
-        await c.hands.announce(meeting_id)  # a returning hand takes its place again
+        await c.hands.announce(meeting_id)                            # a returning hand takes its place again
         if mine and mine.display_lang:
             c.spawn(c.translation.backfill(meeting_id, mine.display_lang))
         while True:
             msg = await ws.receive_json()
             try:
-                actor = await c.access.member(meeting_id, user_id)  # role may have changed meanwhile
+                actor = await c.access.member(meeting_id, user_id)    # role may have changed meanwhile
                 await _handle(c, conn, actor, msg)
             except DomainError as exc:
                 await ws.send_json({"type": "error", "message": str(exc)})

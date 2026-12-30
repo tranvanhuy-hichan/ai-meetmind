@@ -18,8 +18,6 @@ def language_name(code: str) -> str:
 
 
 def guess_lang(text: str) -> str:
-    """Cheap fallback used only when the source gives no language: Vietnamese
-    diacritics vs. everything else. Real language ID belongs in the ASR adapter."""
     letters = [c for c in text.lower() if c.isalpha()]
     if not letters:
         return "en"

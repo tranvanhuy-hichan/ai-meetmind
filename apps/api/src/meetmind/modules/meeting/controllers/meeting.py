@@ -9,13 +9,13 @@ from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.common.errors import Invalid
 from meetmind.common.languages import LANGUAGES
 from meetmind.integrations.meet.zoom_client import sdk_signature
-from meetmind.modules.document.mapper import document_view
-from meetmind.modules.guest.model import is_guest
+from meetmind.modules.document.mappers.document import document_view
+from meetmind.modules.guest.models.guest import is_guest
 from meetmind.modules.meeting.mappers.meeting import listed_view, meeting_view, participant_view
 from meetmind.modules.meeting.models.meeting import MeetingFilter
 from meetmind.modules.meeting.models.platform import zoom_meeting_number
 
-_ZAK_TTL_S = 105 * 60  # a Zoom host token lasts about two hours; stop using it a little earlier
+_ZAK_TTL_S = 105 * 60    # a Zoom host token lasts about two hours; stop using it a little earlier
 
 router = APIRouter(prefix="/api/meetings", tags=["meetings"])
 
@@ -37,8 +37,6 @@ class JoinBody(BaseModel):
 
 
 class UpdateBody(BaseModel):
-    """Only the fields that are sent are changed."""
-
     meet_url: str | None = None
     invite_only: bool | None = None
     scheduled_at: datetime | None = None
@@ -131,7 +129,6 @@ async def update_meeting(meeting_id: str, body: UpdateBody, user: CurrentUser, c
 
 @router.get("/{meeting_id}/zoom-sdk")
 async def zoom_sdk(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
-    """What the browser needs to put a Zoom meeting inside the room page."""
     await c.access.member(meeting_id, user.id)
     meeting = await c.access.meeting(meeting_id)
     number = zoom_meeting_number(meeting.meet_url) if meeting.platform == "zoom" else None

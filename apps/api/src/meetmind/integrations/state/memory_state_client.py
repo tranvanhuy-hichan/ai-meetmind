@@ -1,4 +1,3 @@
-"""Shared state inside one process. Right for tests, the demo and a single API process."""
 from __future__ import annotations
 
 import time

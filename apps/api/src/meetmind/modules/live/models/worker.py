@@ -1,4 +1,3 @@
-"""Other machines that take work off this one."""
 from __future__ import annotations
 
 import ipaddress
@@ -11,20 +10,20 @@ from meetmind.common.errors import Invalid
 _NAME = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
+# Loại máy phụ.
 class WorkerKind(StrEnum):
-    API = "api"
-    TRANSCRIPTION = "transcription"
+    API = "api"                        # máy chạy thêm API
+    TRANSCRIPTION = "transcription"    # máy chạy thêm phiên âm
 
 
+# Một máy phụ đã đăng ký.
 @dataclass(frozen=True)
 class Worker:
-    name: str
-    address: str  # "192.168.1.20:8001"
+    name: str       # tên máy
+    address: str    # IP:cổng, ví dụ 192.168.1.20:8001
 
 
 def parse_worker(name: str, address: str) -> Worker:
-    """The address ends up in the nginx configuration and receives the audio of meetings, so it has to be a plain
-    IPv4 address of a private network."""
     if _NAME.fullmatch(name) is None:
         raise Invalid("Tên worker chỉ gồm chữ không dấu, số, dấu chấm, gạch ngang, tối đa 64 ký tự")
     host, _, port = address.partition(":")

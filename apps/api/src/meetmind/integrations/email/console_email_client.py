@@ -8,8 +8,6 @@ log = logging.getLogger("meetmind.mail")
 
 
 class ConsoleEmailSender:
-    """Development sender: prints each email to the log and keeps it in `outbox`. Nothing leaves the machine."""
-
     def __init__(self) -> None:
         self.outbox: list[EmailMessage] = []
 

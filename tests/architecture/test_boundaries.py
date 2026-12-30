@@ -1,4 +1,3 @@
-"""Keep the dependency direction explicit as the monorepo grows."""
 import ast
 from pathlib import Path
 
@@ -17,9 +16,8 @@ def imported_modules(path):
 _OUTSIDE = ('fastapi', 'sqlalchemy', 'httpx')
 _INNER = ('meetmind.app', 'meetmind.integrations') + _OUTSIDE
 
-# A small module keeps one file per layer (service.py). Once it needs a folder, every layer is one (services/access.py).
+# In modules/<feature>/ every layer is a folder (services/access.py).
 # The rules say what each layer must never import.
-# A rule starting with "_" means "a file of that layer, in any module".
 _MODULE_RULES = {
     'controller': ('sqlalchemy', '_repository'),
     'service': _INNER + ('_controller',),
@@ -37,11 +35,10 @@ _LAYER_FOLDERS = {'controllers': 'controller', 'services': 'service',
 
 
 def layer_of(name):
-    parts = name.split('.')
-    for part in parts:
+    for part in name.split('.'):
         if part in _LAYER_FOLDERS:
             return _LAYER_FOLDERS[part]
-    return parts[-1].rsplit('_', 1)[-1]
+    return ''
 
 
 def breaks(name, rule):
@@ -57,7 +54,7 @@ def test_module_files_are_placed_by_layer_and_keep_to_it():
             continue
         layer = layer_of('.'.join(path.relative_to(API).with_suffix('').parts))
         if layer not in _MODULE_RULES:
-            violations.append(f'{path.relative_to(ROOT)}: no known layer, expected one of {sorted(_MODULE_RULES)}')
+            violations.append(f'{path.relative_to(ROOT)}: put it in one of {sorted(_LAYER_FOLDERS)}')
             continue
         for name in imported_modules(path):
             if any(breaks(name, rule) for rule in _MODULE_RULES[layer]):
@@ -65,14 +62,10 @@ def test_module_files_are_placed_by_layer_and_keep_to_it():
     assert not violations, '\n'.join(violations)
 
 
-def test_a_module_is_either_flat_or_all_folders():
+def test_a_module_holds_only_layer_folders():
     for module in (API / 'modules').iterdir():
-        files = [path.stem for path in module.glob('*.py') if path.name != '__init__.py']
-        if any((module / folder).is_dir() for folder in _LAYER_FOLDERS):
-            assert not files, f'{module.name}: move {files} into layer folders'
-        layers = [layer_of(name) for name in files]
-        repeated = sorted({layer for layer in layers if layers.count(layer) > 1})
-        assert not repeated, f'{module.name}: move the {repeated} files into a folder'
+        loose = [path.name for path in module.glob('*.py') if path.name != '__init__.py']
+        assert not loose, f'{module.name}: move {loose} into layer folders'
 
 
 def test_common_knows_no_feature():

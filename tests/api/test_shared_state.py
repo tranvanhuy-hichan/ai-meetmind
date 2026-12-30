@@ -1,4 +1,3 @@
-"""Two API processes that share one Redis must behave like one."""
 from __future__ import annotations
 
 import asyncio
@@ -44,8 +43,6 @@ class Repo:
 
 
 class Bot:
-    """Stays in the meeting until it is told to leave."""
-
     def __init__(self):
         self.left = asyncio.Event()
 
@@ -133,10 +130,10 @@ async def test_only_meetings_without_a_living_owner_are_closed(server):
 
     recovery = RecoveryService(repo, other, finalize)
     assert await owner.acquire("m")
-    assert await recovery.close_abandoned_meetings() == []  # api-1 is alive and listening
+    assert await recovery.close_abandoned_meetings() == []    # api-1 is alive and listening
     assert repo.status == "live"
 
-    await owner.release("m")  # what the expiry does when api-1 is killed
+    await owner.release("m")    # what the expiry does when api-1 is killed
     assert await recovery.close_abandoned_meetings() == ["m"]
     assert repo.status == "ended" and finalized == ["m"]
 
@@ -145,11 +142,11 @@ async def test_a_lease_expires_and_belongs_to_one_process_only(server):
     first = RedisMeetingLeases(connect(server), "api-1", ttl_ms=60)
     second = RedisMeetingLeases(connect(server), "api-2", ttl_ms=5000)
     assert await first.acquire("m") and not await second.acquire("m")
-    await second.release("m")  # not its lease
+    await second.release("m")        # not its lease
     assert await first.is_held("m") and await first.renew("m")
     await asyncio.sleep(0.1)
     assert not await second.is_held("m")
-    assert await first.renew("m")  # nobody took it: the owner simply goes on
+    assert await first.renew("m")    # nobody took it: the owner simply goes on
     await asyncio.sleep(0.1)
     assert await second.acquire("m") and not await first.renew("m")
 
@@ -166,7 +163,7 @@ async def test_presence_is_shared_and_forgets_a_process_that_died(server):
     assert await second.languages("m") == {"en"}
 
     now += 50
-    await first.save(duc)  # only this connection is still confirmed
+    await first.save(duc)    # only this connection is still confirmed
     now += 30
     assert await second.online("m") == [{"user_id": "u2", "name": "Đức"}]
 
@@ -193,7 +190,7 @@ def test_raised_hands_are_one_queue_for_every_process(server):
         here, there = RedisHandStore(connect(server), clock), RedisHandStore(connect(server), clock)
         await there.add("m", "lan", "Lan")
         await here.add("m", "duc", "Đức")
-        await here.add("m", "lan", "Lan")  # keeps the first time
+        await here.add("m", "lan", "Lan")    # keeps the first time
         assert [hand.user_id for hand in await here.list("m")] == ["lan", "duc"]
         await there.remove("m", "lan")
         assert [hand.name for hand in await here.list("m")] == ["Đức"]

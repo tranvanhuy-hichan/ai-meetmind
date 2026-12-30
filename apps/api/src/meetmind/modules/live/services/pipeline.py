@@ -23,17 +23,12 @@ from meetmind.modules.room.services.presence import PresenceRegistry
 
 log = logging.getLogger(__name__)
 
-RENEW_EVERY_S = 10  # a lease lasts 30 seconds, so two renewals may fail before it is lost
+RENEW_EVERY_S = 10    # a lease lasts 30 seconds, so two renewals may fail before it is lost
 
 FinalizeHook = Callable[[str], Awaitable[None]]
 
 
 class LivePipeline:
-    """bot -> segments -> store -> broadcast -> translate for whoever is reading another language.
-
-    One API process listens to the bot of a meeting and holds its lease. A request to stop may reach any process;
-    it is passed on to the owner over the event bus."""
-
     def __init__(
         self,
         bot: MeetingBot,
@@ -63,7 +58,6 @@ class LivePipeline:
         self._background: set[asyncio.Task] = set()
 
     def open(self) -> None:
-        """Starts the housekeeping of this process; call once when the application starts."""
         self._spawn(self._listen_for_commands())
         self._spawn(self._keep_leases())
 
@@ -100,7 +94,6 @@ class LivePipeline:
         await self._record(meeting_id, None)
 
     async def _record(self, meeting_id: str, recording_id: str | None) -> None:
-        """Starts writing the sound down under `recording_id`, or stops when it is None."""
         if not self.is_running(meeting_id):
             if not await self._leases.is_held(meeting_id):
                 raise Invalid("Bot chưa ở trong cuộc họp")
@@ -115,7 +108,7 @@ class LivePipeline:
         tasks.extend(self._background)
         for task in tasks:
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)  # each event task gives its lease back on the way out
+        await asyncio.gather(*tasks, return_exceptions=True)    # each event task gives its lease back on the way out
         self._runs.clear()
 
     async def _listen_for_commands(self) -> None:
@@ -146,7 +139,6 @@ class LivePipeline:
                     self._abandon(meeting_id)
 
     def _abandon(self, meeting_id: str) -> None:
-        """This process was cut off for so long that another one took the meeting over."""
         run = self._runs.pop(meeting_id, None)
         if run is None:
             return
@@ -178,7 +170,6 @@ class LivePipeline:
             await self._leases.release(meeting_id)
 
     async def _on_event(self, meeting_id: str, event: MeetingEvent, seg_task: asyncio.Task) -> bool:
-        """Returns True when the meeting is over and the event loop should stop."""
         if event.type == "joined":
             await self._meeting_repository.update_meeting(meeting_id, started_at=datetime.now(timezone.utc))
             await self._set_status(meeting_id, MeetingStatus.LIVE)
@@ -191,7 +182,7 @@ class LivePipeline:
             await self._set_status(meeting_id, MeetingStatus.BOT_FAILED)
             return True
         elif event.type == "ended":
-            await asyncio.wait({seg_task}, timeout=30)  # let the last segments drain
+            await asyncio.wait({seg_task}, timeout=30)    # let the last segments drain
             await self._meeting_repository.update_meeting(meeting_id, ended_at=datetime.now(timezone.utc))
             await self._set_status(meeting_id, MeetingStatus.ENDED)
             if self._on_ended:

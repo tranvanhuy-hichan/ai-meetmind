@@ -10,8 +10,8 @@ from meetmind.common.languages import LANGUAGES
 from meetmind.common.mail import meeting_invite_mail
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.auth.service import normalize_email
-from meetmind.modules.guest.model import is_guest
+from meetmind.modules.auth.services.auth import normalize_email
+from meetmind.modules.guest.models.guest import is_guest
 from meetmind.modules.live.services.pipeline import LivePipeline
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.meeting.models.meeting import Meeting, MeetingStatus, Participant, Role
@@ -29,7 +29,7 @@ from meetmind.modules.organization.models.organization import InviteResult
 from meetmind.modules.organization.repositories.organization import OrganizationRepository
 from meetmind.modules.organization.services.organization import MAX_INVITES_AT_ONCE, login_link
 
-MAX_TITLE_LENGTH = 200  # the column holds 255
+MAX_TITLE_LENGTH = 200    # the column holds 255
 
 
 def validate_schedule(scheduled_at: datetime | None) -> datetime | None:
@@ -100,7 +100,6 @@ class MeetingService:
         return meeting
 
     async def invite_by_email(self, meeting_id: str, actor_id: str, emails: list[str]) -> InviteResult:
-        """Add people by email: now if they already have an account, otherwise at their first sign-in."""
         actor = await self._access.manager(meeting_id, actor_id)
         meeting = await self._access.open_meeting(meeting_id)
         cleaned = list(dict.fromkeys(normalize_email(e) for e in emails if e.strip()))
@@ -134,7 +133,6 @@ class MeetingService:
         return meeting
 
     async def join_from_org(self, user_id: str, meeting_id: str) -> Meeting:
-        """A member of the organization walks in without a code, unless the meeting is for invited people only."""
         meeting = await self._access.meeting(meeting_id)
         if await self._meeting_repository.get_participant(meeting_id, user_id) is not None:
             return meeting
@@ -146,7 +144,7 @@ class MeetingService:
 
     async def _add_member(self, meeting_id: str, user_id: str) -> None:
         if await self._meeting_repository.get_participant(meeting_id, user_id) is not None:
-            return  # those already in may still come back to a finished meeting
+            return    # those already in may still come back to a finished meeting
         await self._access.open_meeting(meeting_id)
         await self._meeting_repository.add_participant(meeting_id, user_id, Role.MEMBER.value, None)
         await self._publish_participants(meeting_id)
@@ -157,7 +155,6 @@ class MeetingService:
         await self._meeting_repository.update_meeting(meeting_id, meet_url=check_url(meet_url, meeting.platform))
 
     async def set_invite_only(self, meeting_id: str, user_id: str, invite_only: bool) -> None:
-        """Closing the meeting keeps those already in it."""
         await self._access.manager(meeting_id, user_id)
         await self._access.open_meeting(meeting_id)
         await self._meeting_repository.update_meeting(meeting_id, invite_only=invite_only)
@@ -181,15 +178,12 @@ class MeetingService:
         await self._pipeline.start(meeting_id, link)
 
     async def start_on_entry(self, meeting_id: str) -> None:
-        """A LiveKit meeting is transcribed from when the first person enters its room; nobody has to press anything.
-
-        One that failed is left to the host to start again, so that entering does not retry over and over."""
         meeting = await self._access.meeting(meeting_id)
         if meeting.platform != LIVEKIT or meeting.status != MeetingStatus.CREATED.value:
             return
         try:
             await self._pipeline.start(meeting_id, livekit_link(meeting_id))
-        except Invalid as exc:  # somebody else was first, or it failed: the meeting shows which
+        except Invalid as exc:    # somebody else was first, or it failed: the meeting shows which
             log.info("transcript of %s not started on entry: %s", meeting_id, exc)
 
     async def end(self, meeting_id: str, user_id: str) -> None:

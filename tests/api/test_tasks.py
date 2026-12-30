@@ -1,4 +1,3 @@
-"""Tasks: from the minutes to done."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -6,7 +5,7 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy import text
 
-NOON = datetime(2026, 11, 14, 5, 0, tzinfo=timezone.utc)  # 12:00 in Vietnam
+NOON = datetime(2026, 11, 14, 5, 0, tzinfo=timezone.utc)    # 12:00 in Vietnam
 
 
 @pytest.fixture
@@ -62,7 +61,7 @@ def test_the_owner_is_reminded_once_the_day_before(client, meeting, outbox):
     save(client, path, host, [item("Viết báo cáo", "Huy", "15/11/2026"), item("Việc xa", "Huy", "20/11/2026"), item("Chưa giao", "", "15/11/2026")])
     outbox.clear()
     reminders = client.app.state.container.reminders
-    client.portal.call(lambda: reminders.send_due(NOON.replace(hour=18)))  # one in the morning
+    client.portal.call(lambda: reminders.send_due(NOON.replace(hour=18)))    # one in the morning
     assert outbox == []
     for _ in range(2):
         client.portal.call(lambda: reminders.send_due(NOON))
@@ -84,4 +83,4 @@ def test_minutes_from_before_tasks_are_tracked_once(client, meeting):
     client.portal.call(forget)
     after = client.get(f"{path}/minutes", headers=host.headers).json()
     assert [t["task"] for t in tasks(client, huy, scope="mine")] == ["Viết báo cáo"]
-    assert after["updated_at"][:19] == before["updated_at"][:19]  # reading them again is not an edit
+    assert after["updated_at"][:19] == before["updated_at"][:19]    # reading them again is not an edit

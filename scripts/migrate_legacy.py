@@ -1,4 +1,3 @@
-"""Move ignored local state from an older checkout; never overwrite an existing destination."""
 from pathlib import Path
 import argparse
 
@@ -32,6 +31,6 @@ def migrate(apply: bool = False) -> int:
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Move ignored local state from an older checkout; never overwrite an existing destination.')
     parser.add_argument('--apply', action='store_true')
     migrate(parser.parse_args().apply)

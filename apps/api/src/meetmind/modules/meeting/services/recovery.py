@@ -18,12 +18,6 @@ IsActive = Callable[[str], Awaitable[bool]]
 
 
 class RecoveryService:
-    """Closes meetings whose API process is gone.
-
-    A meeting that looks live but that nobody holds a lease for has lost the process that listened to its bot. It is
-    closed as ended and goes through the normal after-meeting step, so whatever was transcribed still becomes
-    minutes. Bots left behind in rooms are told to leave."""
-
     def __init__(
         self,
         meeting_repository: MeetingRepository,
@@ -37,7 +31,6 @@ class RecoveryService:
         self._release_bots = release_bots
 
     async def run(self) -> None:
-        """Checks once at start-up and then regularly, because another process can die at any time."""
         await self._release_orphaned_bots()
         while True:
             try:
@@ -48,7 +41,6 @@ class RecoveryService:
             await asyncio.sleep(CHECK_EVERY_S)
 
     async def close_abandoned_meetings(self) -> list[str]:
-        """Returns the ids of the meetings this process closed."""
         closed = []
         for meeting in await self._meeting_repository.list_meetings_by_status(_RUNNING):
             if await self._close(meeting.id):
@@ -63,11 +55,11 @@ class RecoveryService:
 
     async def _close(self, meeting_id: str) -> bool:
         if not await self._leases.acquire(meeting_id):
-            return False  # somebody is looking after it, or is closing it right now
+            return False        # somebody is looking after it, or is closing it right now
         try:
             current = await self._meeting_repository.get_meeting(meeting_id)
             if current is None or current.status not in _RUNNING:
-                return False  # it ended normally between the listing and the lease
+                return False    # it ended normally between the listing and the lease
             await self._meeting_repository.update_meeting(
                 meeting_id, status=MeetingStatus.ENDED.value, ended_at=datetime.now(timezone.utc)
             )

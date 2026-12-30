@@ -1,4 +1,3 @@
-"""Optional local recording ASR: translate engine output into domain segments."""
 import uuid
 
 from meetmind.modules.live.models.transcript import Segment

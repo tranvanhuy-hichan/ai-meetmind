@@ -10,8 +10,6 @@ from meetmind.common.models import EmailMessage
 
 
 class SmtpEmailSender:
-    """Sends through any SMTP server (STARTTLS on port 587, or implicit TLS with `use_ssl`)."""
-
     def __init__(
         self,
         host: str,

@@ -1,4 +1,3 @@
-"""Client of the transcription service for audio this process captures itself (see `LiveKitBot`)."""
 from __future__ import annotations
 
 import asyncio
@@ -19,8 +18,6 @@ SAMPLE_RATE = 16000
 
 
 class WhisperStream:
-    """One transcription session: audio of every speaker goes in, segments come out."""
-
     def __init__(self, http: httpx.AsyncClient, socket_url: str, path: str):
         self._http = http
         self._socket_url = socket_url
@@ -30,7 +27,6 @@ class WhisperStream:
         self._cursor = 0
 
     async def send(self, speaker_id: str, speaker_name: str, pcm: bytes, timestamp_ms: int) -> None:
-        """Audio that cannot be delivered is dropped: live captions are worth more than late ones."""
         message = json.dumps(
             {
                 "trigger": "realtime_audio.per_participant",
@@ -51,7 +47,6 @@ class WhisperStream:
             self._socket = None
 
     async def read(self, meeting_id: str) -> tuple[list[Segment], bool]:
-        """New segments since the last call, and whether everything has been transcribed after `finish`."""
         response = await self._http.get(self._path, params={"after": self._cursor})
         response.raise_for_status()
         body = response.json()
@@ -62,7 +57,6 @@ class WhisperStream:
         return segments, bool(body["finished"])
 
     async def finish(self) -> None:
-        """No more audio will come; what is still queued gets transcribed."""
         response = await self._http.post(f"{self._path}/finish")
         response.raise_for_status()
 

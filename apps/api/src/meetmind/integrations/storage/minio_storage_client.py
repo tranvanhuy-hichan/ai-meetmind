@@ -8,8 +8,6 @@ from minio.error import S3Error
 
 
 class MinioStore:
-    """Object store on MinIO (or any S3-compatible server). Keys look like paths."""
-
     def __init__(self, endpoint: str, access_key: str, secret_key: str, bucket: str, secure: bool = False):
         self._client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
         self._bucket = bucket
@@ -20,7 +18,7 @@ class MinioStore:
                 try:
                     self._client.make_bucket(self._bucket)
                 except S3Error as exc:
-                    if exc.code != "BucketAlreadyOwnedByYou":  # another API process was faster
+                    if exc.code != "BucketAlreadyOwnedByYou":    # another API process was faster
                         raise
 
         await asyncio.to_thread(make)
@@ -46,6 +44,6 @@ class MinioStore:
             try:
                 self._client.remove_object(self._bucket, key)
             except S3Error:
-                pass  # already gone
+                pass    # already gone
 
         await asyncio.to_thread(remove)

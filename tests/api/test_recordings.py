@@ -17,7 +17,6 @@ needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg
 
 @pytest.fixture
 def client(tmp_path):
-    """LiveKit set up, and a demo bot that joins quickly and then stays in the meeting."""
     settings = Settings(
         _env_file=None,
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}",
@@ -41,8 +40,8 @@ def samples(value: int, seconds: float) -> bytes:
 def test_mixer_adds_voices_keeps_silence_and_never_overflows(tmp_path):
     mixer = AudioMixer(tmp_path / "m.pcm")
     mixer.add("a", samples(1000, 1), at_s=1.0)
-    mixer.add("b", samples(500, 1), at_s=1.0)  # speaks at the same time
-    mixer.add("a", samples(30000, 1), at_s=4.0)  # came back after two quiet seconds
+    mixer.add("b", samples(500, 1), at_s=1.0)      # speaks at the same time
+    mixer.add("a", samples(30000, 1), at_s=4.0)    # came back after two quiet seconds
     mixer.add("b", samples(30000, 1), at_s=4.0)
     mixer.close(at_s=5.0)
     heard = np.fromfile(tmp_path / "m.pcm", dtype=np.int16)
@@ -56,7 +55,7 @@ def test_mixer_adds_voices_keeps_silence_and_never_overflows(tmp_path):
 def test_chunks_of_one_microphone_follow_each_other_despite_late_arrival(tmp_path):
     mixer = AudioMixer(tmp_path / "m.pcm")
     mixer.add("a", samples(7, 0.1), at_s=0.1)
-    mixer.add("a", samples(7, 0.1), at_s=0.35)  # arrived late, but is not a pause
+    mixer.add("a", samples(7, 0.1), at_s=0.35)    # arrived late, but is not a pause
     mixer.close(at_s=0.0)
     assert np.fromfile(tmp_path / "m.pcm", dtype=np.int16).tolist() == [7] * 3200
 
@@ -85,7 +84,7 @@ def test_host_records_and_the_meeting_can_listen_afterwards(client):
     meeting_id, host, member, outsider = live_meeting(client)
     path = f"/api/meetings/{meeting_id}/recordings"
 
-    assert client.post(path, headers=host).status_code == 400  # not live yet
+    assert client.post(path, headers=host).status_code == 400    # not live yet
     assert client.post(f"/api/meetings/{meeting_id}/start", headers=host).status_code == 202
     for _ in range(200):
         if client.get(f"/api/meetings/{meeting_id}", headers=host).json()["meeting"]["status"] == "live":
@@ -95,7 +94,7 @@ def test_host_records_and_the_meeting_can_listen_afterwards(client):
     assert client.post(path, headers=member).status_code == 403
     started = client.post(path, headers=host)
     assert started.status_code == 201, started.text
-    assert client.post(path, headers=host).status_code == 400  # already recording
+    assert client.post(path, headers=host).status_code == 400    # already recording
     assert client.delete(f"/api/recordings/{started.json()['id']}", headers=host).status_code == 400
     assert client.post(f"{path}/stop", headers=host).status_code == 202
 
@@ -123,7 +122,7 @@ def test_entering_the_room_starts_the_transcript_without_any_button(client):
     meeting_id, host, member, _ = live_meeting(client)
     status = lambda: client.get(f"/api/meetings/{meeting_id}", headers=host).json()["meeting"]["status"]
     assert status() == "created"
-    assert client.post(f"/api/meetings/{meeting_id}/video-token", headers=member).status_code == 200  # not the host
+    assert client.post(f"/api/meetings/{meeting_id}/video-token", headers=member).status_code == 200    # not the host
     assert client.post(f"/api/meetings/{meeting_id}/video-token", headers=host).status_code == 200
     for _ in range(200):
         if status() == "live":

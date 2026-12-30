@@ -25,5 +25,5 @@ def test_repeated_or_uncertain_text_is_made_up():
 
 
 def test_a_short_clip_is_not_guessed():
-    engine = FasterWhisperEngine(languages=["vi", "en"])  # no model is loaded, so guessing would fail
+    engine = FasterWhisperEngine(languages=["vi", "en"])    # no model is loaded, so guessing would fail
     assert engine._detect_language([0.0] * 16000)[1] == "vi"

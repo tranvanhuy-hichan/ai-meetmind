@@ -7,30 +7,23 @@ from meetmind.modules.live.models.worker import Worker, WorkerKind
 
 
 class MeetingBot(Protocol):
-    """Joins a meeting on an external platform and reports what is said."""
-
     async def join(self, meeting_id: str, meet_url: str) -> None: ...
 
     async def leave(self, meeting_id: str) -> None: ...
 
     def segments(self, meeting_id: str) -> AsyncIterator[Segment]:
-        """Live transcript segments. Finishes when the meeting is over."""
         ...
 
     def events(self, meeting_id: str) -> AsyncIterator[MeetingEvent]: ...
 
     async def get_recording(self, meeting_id: str) -> str | None:
-        """Local path of the recording after the meeting, if available."""
         ...
 
 
 class RecordingBot(Protocol):
-    """A bot that hears the sound itself and so can write it down."""
-
     async def start_recording(self, meeting_id: str, path: str) -> None: ...
 
     async def stop_recording(self, meeting_id: str) -> None:
-        """A `recorded` event follows, with the path, once the file is complete."""
         ...
 
 
@@ -49,8 +42,6 @@ class Translator(Protocol):
 
 
 class WorkerRegistry(Protocol):
-    """The worker machines that are there now. One that is not announced again within 30 seconds is forgotten."""
-
     async def announce(self, kind: WorkerKind, worker: Worker) -> None: ...
 
     async def withdraw(self, kind: WorkerKind, worker: Worker) -> None: ...

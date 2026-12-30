@@ -1,4 +1,3 @@
-"""Smoke-test built runtime images without touching the deployment database or credentials."""
 from __future__ import annotations
 import argparse
 import io
@@ -26,7 +25,7 @@ def wait(url: str, timeout: int = 90):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Smoke-test built runtime images without touching the deployment database or credentials.')
     parser.add_argument('--model-cache', type=Path, help='Existing Hugging Face cache; mounted read-only, offline')
     options = parser.parse_args()
     containers = []

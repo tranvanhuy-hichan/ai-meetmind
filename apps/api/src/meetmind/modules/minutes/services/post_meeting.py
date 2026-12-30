@@ -15,8 +15,6 @@ log = logging.getLogger(__name__)
 
 
 class PostMeetingService:
-    """After the meeting: make sure a transcript exists, then draft the minutes."""
-
     def __init__(
         self,
         meeting_repository: MeetingRepository, transcript_repository: TranscriptRepository,
@@ -46,7 +44,6 @@ class PostMeetingService:
         await self._set_status(meeting_id, MeetingStatus.READY)
 
     async def _ensure_transcript(self, meeting_id: str) -> None:
-        """The live transcript is kept as is. Only when it is empty do we fall back to the recording."""
         if await self._transcript_repository.list_segments(meeting_id) or self._asr is None:
             return
         path = await self._bot.get_recording(meeting_id)

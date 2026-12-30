@@ -23,7 +23,6 @@ def make_pdf(pages: int = 3) -> bytes:
 
 
 def _fresh_database(tmp_path) -> str:
-    """SQLite file per test; or an empty schema in the server named by MEETMIND_TEST_DATABASE_URL (e.g. Postgres)."""
     url = os.environ.get("MEETMIND_TEST_DATABASE_URL")
     if not url:
         return f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
@@ -40,7 +39,7 @@ def _fresh_database(tmp_path) -> str:
 @pytest.fixture
 def client(tmp_path):
     settings = Settings(
-        _env_file=None,  # tests must not depend on a developer's local .env
+        _env_file=None,    # tests must not depend on a developer's local .env
         database_url=_fresh_database(tmp_path),
         data_dir=tmp_path / "data",
         jwt_secret="test-secret-test-secret-test-secret-123",
@@ -53,7 +52,6 @@ def client(tmp_path):
 
 
 def sign_in(client: TestClient, email: str, name: str | None = None) -> dict:
-    """Email sign-in as the product does it: ask for a code, then confirm it (the console mailer reveals the code)."""
     sent = client.post("/api/auth/request-code", json={"email": email})
     assert sent.status_code == 200, sent.text
     resp = client.post("/api/auth/verify", json={"email": email, "code": sent.json()["dev_code"], "name": name})
@@ -62,15 +60,13 @@ def sign_in(client: TestClient, email: str, name: str | None = None) -> dict:
 
 
 class Session:
-    """A signed-in user for tests."""
-
     def __init__(self, client: TestClient, email: str, name: str):
         body = sign_in(client, email, name)
         self.token = body["token"]
         self.user_id = body["user"]["id"]
         self.email = email
         self.headers = {"Authorization": f"Bearer {self.token}"}
-        self.socket = ["meetmind", self.token]  # what the browser offers when it opens the meeting socket
+        self.socket = ["meetmind", self.token]    # what the browser offers when it opens the meeting socket
 
 
 @pytest.fixture

@@ -3,7 +3,7 @@ from __future__ import annotations
 from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.document.repository import DocumentRepository
+from meetmind.modules.document.repositories.document import DocumentRepository
 from meetmind.modules.meeting.services.access import Actor
 from meetmind.modules.room.models.room import PresenterState
 from meetmind.modules.meeting.repositories.meeting import MeetingRepository
@@ -12,15 +12,6 @@ from meetmind.modules.room.services.presence import PresenceRegistry
 
 
 class PresenterService:
-    """One presenter per meeting. Everybody else can follow the presenter's reading position.
-
-    Rules:
-    - host/co-host can take over at any time;
-    - a member can take over only if nobody is presenting, otherwise they send a request;
-    - the presenter or a host/co-host can hand the role to any participant.
-    Positions are page + fraction of the page, so they hold on any screen size.
-    """
-
     def __init__(
         self,
         meeting_repository: MeetingRepository,
@@ -88,7 +79,7 @@ class PresenterService:
         clamped = {"doc_id": doc.id, "page": page, "y_ratio": y_ratio, "zoom": zoom}
         seq = await self._store.move(meeting_id, actor.user_id, clamped)
         if seq is None:
-            return  # somebody took over while the document was being looked up
+            return    # somebody took over while the document was being looked up
         await self._publish(meeting_id, {"type": "presenter.position", "position": clamped, "seq": seq})
 
     async def clear(self, meeting_id: str) -> None:
@@ -105,7 +96,6 @@ class PresenterService:
         await self._announce(meeting_id, state)
 
     async def _is_abandoned(self, meeting_id: str, current: PresenterState | None) -> bool:
-        """The API process of the presenter died before it could take the role back."""
         return current is not None and not await self._presence.has_user(meeting_id, current.user_id)
 
     async def _announce(self, meeting_id: str, state: PresenterState) -> None:

@@ -5,7 +5,7 @@ from urllib.parse import quote
 from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.mail import org_invite_mail
-from meetmind.modules.auth.service import normalize_email
+from meetmind.modules.auth.services.auth import normalize_email
 from meetmind.modules.organization.services.invitation import InvitationService
 from meetmind.modules.organization.models.organization import Invitation, InviteResult, OrgMember, OrgRole, Organization
 from meetmind.modules.organization.repositories.organization import OrganizationRepository
@@ -18,8 +18,6 @@ def login_link(app_url: str, email: str, next_path: str = "/") -> str:
 
 
 class OrgService:
-    """An organization groups people and meetings. Access is always tied to an email address."""
-
     def __init__(self, organization_repository: OrganizationRepository, invitations: InvitationService, app_url: str):
         self._organization_repository = organization_repository
         self._invitations = invitations
@@ -38,7 +36,7 @@ class OrgService:
         org = await self._organization_repository.get_org(org_id)
         member = await self._organization_repository.get_org_member(org_id, user_id)
         if org is None or member is None:
-            raise NotFound("Không tìm thấy tổ chức")  # same answer for outsiders: do not reveal it exists
+            raise NotFound("Không tìm thấy tổ chức")    # same answer for outsiders: do not reveal it exists
         return org, member
 
     async def rename(self, org_id: str, actor_id: str, name: str) -> Organization:
