@@ -15,7 +15,8 @@ from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.meeting.models.meeting import MeetingStatus
 from meetmind.modules.meeting.ports.meeting import MeetingLeases
 from meetmind.modules.recording.model import Recording, RecordingStatus
-from meetmind.modules.recording.ports import AudioEncoder, RecordingRepository
+from meetmind.modules.recording.ports import AudioEncoder
+from meetmind.modules.recording.repository import RecordingRepository
 
 log = logging.getLogger(__name__)
 

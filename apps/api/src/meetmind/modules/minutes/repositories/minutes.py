@@ -22,7 +22,7 @@ class MinutesRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SqlMinutesRepository:
+class MinutesRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -45,6 +45,7 @@ class SqlMinutesRepository:
         return MinutesRecord(meeting_id, minutes, status, now)
 
     async def list_untracked_minutes(self) -> list[MinutesRecord]:
+        """Minutes from before tasks and search existed: they have to be saved once more."""
         async with self._session() as s:
             rows = (await s.execute(select(MinutesRow).where(MinutesRow.search_text.is_(None)))).scalars().all()
         return [MinutesRecord(r.meeting_id, minutes_from_dict(r.data), r.status, r.updated_at) for r in rows]

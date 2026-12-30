@@ -5,7 +5,7 @@ from meetmind.common.errors import PermissionDenied
 from meetmind.common.models import Page
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.task.model import Task, can_update
-from meetmind.modules.task.ports import TaskRepository
+from meetmind.modules.task.repository import TaskRepository
 
 
 class TaskService:

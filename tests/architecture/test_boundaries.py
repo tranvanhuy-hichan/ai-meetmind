@@ -22,7 +22,7 @@ _INNER = ('meetmind.app', 'meetmind.integrations') + _OUTSIDE
 # A rule starting with "_" means "a file of that layer, in any module".
 _MODULE_RULES = {
     'controller': ('sqlalchemy', '_repository'),
-    'service': _INNER + ('_controller', '_repository'),
+    'service': _INNER + ('_controller',),
     'model': _INNER + ('_controller', '_repository', '_service'),
     'mapper': _INNER + ('_controller', '_repository', '_service'),
     'ports': _INNER + ('_controller', '_repository', '_service'),

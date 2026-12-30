@@ -28,7 +28,7 @@ class GuestRequestRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SqlGuestRepository:
+class GuestRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -48,6 +48,7 @@ class SqlGuestRepository:
             await s.commit()
 
     async def remove_link(self, meeting_id: str) -> None:
+        """Also forgets whoever is still waiting."""
         waiting = GuestRequestRow.status == GuestStatus.PENDING.value
         async with self._session() as s:
             await s.execute(delete(GuestLinkRow).where(GuestLinkRow.meeting_id == meeting_id))

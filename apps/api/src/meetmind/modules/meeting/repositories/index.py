@@ -8,7 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from meetmind.common.database import to_model as _to
 from meetmind.modules.live.repositories.transcript import SegmentRow
-from meetmind.modules.meeting.models.meeting import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.models.meeting import (
+    ListedMeeting,
+    Meeting,
+    MeetingFilter,
+    MeetingPage,
+    MeetingQuery,
+    MeetingStatus,
+    TextMatch,
+)
 from meetmind.modules.meeting.repositories.meeting import MeetingRow, ParticipantRow
 from meetmind.modules.meeting.models.platform import LIVEKIT
 from meetmind.modules.minutes.repositories.minutes import MinutesRow
@@ -19,7 +27,7 @@ _WAITING = [MeetingStatus.CREATED.value, MeetingStatus.BOT_FAILED.value]
 _LATE = timedelta(hours=1)  # a planned meeting that has not started stays on the agenda this long
 
 
-class SqlMeetingIndex:
+class MeetingIndexRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -64,6 +72,7 @@ class SqlMeetingIndex:
         return MeetingPage([ListedMeeting(_to(Meeting, row), role, bool(live)) for row, role, live in rows], counts)
 
     async def list_waiting_livekit(self, user_id: str, limit: int) -> list[str]:
+        """Ids of LiveKit meetings, visible to the user once live, whose recording is not running."""
         is_mine = exists().where(ParticipantRow.meeting_id == MeetingRow.id, ParticipantRow.user_id == user_id)
         stmt = (
             select(MeetingRow.id)
@@ -75,6 +84,7 @@ class SqlMeetingIndex:
             return list((await s.execute(stmt)).scalars().all())
 
     async def match_transcripts(self, meeting_ids: list[str], text: str) -> dict[str, TextMatch]:
+        """The first line of each meeting that contains the folded text."""
         place = func.row_number().over(partition_by=SegmentRow.meeting_id, order_by=SegmentRow.start_ms).label("place")
         found = (
             select(SegmentRow.meeting_id, SegmentRow.speaker, SegmentRow.text, place)

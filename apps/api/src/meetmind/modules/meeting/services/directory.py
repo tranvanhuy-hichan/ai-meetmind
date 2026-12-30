@@ -1,13 +1,21 @@
 from __future__ import annotations
 
 from meetmind.common.text import fold
-from meetmind.modules.meeting.models.meeting import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
-from meetmind.modules.meeting.ports.meeting import MeetingIndex
+from meetmind.modules.meeting.models.meeting import (
+    ListedMeeting,
+    Meeting,
+    MeetingFilter,
+    MeetingPage,
+    MeetingQuery,
+    MeetingStatus,
+    TextMatch,
+)
+from meetmind.modules.meeting.repositories.index import MeetingIndexRepository
 from meetmind.modules.meeting.models.platform import LIVEKIT
 from meetmind.modules.room.services.presence import PresenceRegistry
 from meetmind.modules.minutes.mappers.minutes import minutes_lines
-from meetmind.modules.minutes.ports.minutes import MinutesRepository
-from meetmind.modules.organization.ports.organization import OrganizationRepository
+from meetmind.modules.minutes.repositories.minutes import MinutesRepository
+from meetmind.modules.organization.repositories.organization import OrganizationRepository
 
 MAX_ROOMS_TO_CHECK = 50
 OVERVIEW_SIZES = {MeetingFilter.LIVE: 12, MeetingFilter.UPCOMING: 4, MeetingFilter.RECENT: 4, MeetingFilter.READY: 4}
@@ -18,7 +26,7 @@ class MeetingDirectory:
 
     def __init__(
         self,
-        index: MeetingIndex,
+        index: MeetingIndexRepository,
         organization_repository: OrganizationRepository,
         minutes_repository: MinutesRepository,
         presence: PresenceRegistry,

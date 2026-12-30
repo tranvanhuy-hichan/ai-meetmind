@@ -20,7 +20,7 @@ class RecordingRow(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
 
 
-class SqlRecordingRepository:
+class RecordingRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -37,6 +37,7 @@ class SqlRecordingRepository:
         return _to(Recording, row) if row else None
 
     async def list_for(self, meeting_id: str) -> list[Recording]:
+        """Oldest first."""
         stmt = select(RecordingRow).where(RecordingRow.meeting_id == meeting_id).order_by(RecordingRow.started_at)
         async with self._session() as s:
             rows = (await s.scalars(stmt)).all()

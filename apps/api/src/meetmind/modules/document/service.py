@@ -9,7 +9,8 @@ from meetmind.common.ports import EventBus, ObjectStore
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.document.mapper import document_view
 from meetmind.modules.document.model import Document
-from meetmind.modules.document.ports import DocumentProcessor, DocumentRepository
+from meetmind.modules.document.ports import DocumentProcessor
+from meetmind.modules.document.repository import DocumentRepository
 from meetmind.modules.meeting.services.access import AccessService
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".odt", ".odp"}

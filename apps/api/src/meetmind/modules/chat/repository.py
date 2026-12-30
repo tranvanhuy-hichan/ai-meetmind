@@ -20,7 +20,7 @@ class ChatMessageRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class SqlChatRepository:
+class ChatRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
@@ -32,6 +32,7 @@ class SqlChatRepository:
         return _to(ChatMessage, row)
 
     async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
+        """The newest messages, oldest first."""
         stmt = (
             select(ChatMessageRow)
             .where(ChatMessageRow.meeting_id == meeting_id)

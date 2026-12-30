@@ -9,13 +9,13 @@ from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, NotFound
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.auth.ports import UserRepository
+from meetmind.modules.auth.repository import UserRepository
 from meetmind.modules.guest.model import GUEST_DOMAIN, GuestRequest, GuestStatus
-from meetmind.modules.guest.ports import GuestRepository
+from meetmind.modules.guest.repository import GuestRepository
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.meeting.models.meeting import Meeting, Role
 from meetmind.modules.meeting.models.platform import LIVEKIT
-from meetmind.modules.meeting.ports.meeting import MeetingRepository
+from meetmind.modules.meeting.repositories.meeting import MeetingRepository
 
 
 # the link is on a public address: whoever holds it can only fill a short queue

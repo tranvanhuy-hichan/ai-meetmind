@@ -5,9 +5,10 @@ from dataclasses import replace
 
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
-from meetmind.modules.live.ports.live import ASR, MeetingBot, TranscriptRepository
+from meetmind.modules.live.ports.live import ASR, MeetingBot
+from meetmind.modules.live.repositories.transcript import TranscriptRepository
 from meetmind.modules.meeting.models.meeting import MeetingStatus
-from meetmind.modules.meeting.ports.meeting import MeetingRepository
+from meetmind.modules.meeting.repositories.meeting import MeetingRepository
 from meetmind.modules.minutes.services.minutes import MinutesService
 
 log = logging.getLogger(__name__)
