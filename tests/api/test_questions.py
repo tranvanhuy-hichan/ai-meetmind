@@ -1,6 +1,6 @@
 import pytest
 
-from meetmind.modules.question.services.question import NOT_FOUND, _checked
+from meetmind.modules.question.services.question import NOT_FOUND, _read_answer
 from meetmind.modules.live.models.transcript import Segment
 
 
@@ -10,13 +10,13 @@ def segment(number: int, text: str) -> Segment:
 
 def test_made_up_sources_are_dropped():
     labelled = {"L1": segment(1, "giá là hai mươi triệu")}
-    answer = _checked({"answer": "20 triệu", "evidence": ["[L1]", "L9", "L1"]}, labelled)
+    answer = _read_answer({"answer": "20 triệu", "evidence": ["[L1]", "L9", "L1"]}, labelled)
     assert [s.id for s in answer.sources] == ["s1"]
 
 
 @pytest.mark.parametrize("raw", [{"answer": "20 triệu", "evidence": ["L9"]}, {"answer": "", "evidence": ["L1"]}, {}])
 def test_an_answer_without_a_source_is_no_answer(raw):
-    assert _checked(raw, {"L1": segment(1, "xin chào")}).text == NOT_FOUND
+    assert _read_answer(raw, {"L1": segment(1, "xin chào")}).text == NOT_FOUND
 
 
 def test_a_member_asks_and_gets_the_sentence_back(client, make_user, make_org):

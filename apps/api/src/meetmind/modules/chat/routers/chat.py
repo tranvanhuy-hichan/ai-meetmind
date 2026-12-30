@@ -10,9 +10,11 @@ router = APIRouter(prefix="/api/meetings/{meeting_id}/messages", tags=["chat"])
 
 @router.get("")
 async def list_messages(meeting_id: str, user: CurrentUser, c: AppContainer) -> list[dict]:
-    return [message_view(message) for message in await c.chat.history(meeting_id, user.id)]
+    messages = await c.chat.history(meeting_id, user.id)
+    return [message_view(message) for message in messages]
 
 
 @router.post("")
 async def send_message(meeting_id: str, body: MessageBody, user: CurrentUser, c: AppContainer) -> dict:
-    return message_view(await c.chat.send(meeting_id, user.id, body.text))
+    message = await c.chat.send(meeting_id, user.id, body.text)
+    return message_view(message)

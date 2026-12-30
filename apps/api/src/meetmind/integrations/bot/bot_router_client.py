@@ -14,7 +14,10 @@ class PlatformBotRouter:
         self._by_meeting: dict[str, MeetingBot] = {}
 
     async def join(self, meeting_id: str, meet_url: str) -> None:
-        bot = self._bots.get(detect_platform(meet_url) or MEET)
+        platform = detect_platform(meet_url)
+        if not platform:
+            platform = MEET
+        bot = self._bots.get(platform)
         if bot is None:
             raise ValueError("Chưa cấu hình bot cho nền tảng của link này")
         await bot.join(meeting_id, meet_url)
@@ -45,9 +48,12 @@ class PlatformBotRouter:
         return await self._by_meeting[meeting_id].get_recording(meeting_id)
 
     async def release_orphans(self, is_active: Callable[[str], Awaitable[bool]]) -> int:
+        unique_bots = {id(bot): bot for bot in self._bots.values()}
+
         released = 0
-        for bot in {id(b): b for b in self._bots.values()}.values():
+        for bot in unique_bots.values():
             release = getattr(bot, "release_orphans", None)
-            if release:
-                released += await release(is_active)
+            if release is None:
+                continue
+            released += await release(is_active)
         return released

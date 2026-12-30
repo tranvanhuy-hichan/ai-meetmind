@@ -56,16 +56,20 @@ class MemoryHandStore:
         self._hands: dict[str, dict[str, RaisedHand]] = {}
 
     async def add(self, meeting_id: str, user_id: str, name: str) -> None:
-        self._hands.setdefault(meeting_id, {}).setdefault(user_id, RaisedHand(user_id, name, self._clock()))
+        hands = self._hands.setdefault(meeting_id, {})
+        hand = RaisedHand(user_id, name, self._clock())
+        hands.setdefault(user_id, hand)
 
     async def remove(self, meeting_id: str, user_id: str) -> None:
-        self._hands.get(meeting_id, {}).pop(user_id, None)
+        hands = self._hands.get(meeting_id, {})
+        hands.pop(user_id, None)
 
     async def clear(self, meeting_id: str) -> None:
         self._hands.pop(meeting_id, None)
 
     async def list(self, meeting_id: str) -> list[RaisedHand]:
-        return sorted(self._hands.get(meeting_id, {}).values(), key=lambda hand: hand.raised_at)
+        hands = self._hands.get(meeting_id, {})
+        return sorted(hands.values(), key=_raised_at)
 
 
 class MemoryMeetingLeases:
@@ -101,6 +105,18 @@ class MemoryWorkerRegistry:
         self._expiry.pop((kind, worker), None)
 
     async def alive(self, kind: WorkerKind) -> list[Worker]:
+        self._drop_expired()
+        workers = [worker for worker_kind, worker in self._expiry if worker_kind == kind]
+        return sorted(workers, key=_address)
+
+    def _drop_expired(self) -> None:
         now = self._clock()
         self._expiry = {key: expiry for key, expiry in self._expiry.items() if expiry > now}
-        return sorted((worker for of_kind, worker in self._expiry if of_kind == kind), key=lambda worker: worker.address)
+
+
+def _raised_at(hand: RaisedHand) -> float:
+    return hand.raised_at
+
+
+def _address(worker: Worker) -> str:
+    return worker.address

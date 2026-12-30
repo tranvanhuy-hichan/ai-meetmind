@@ -4,7 +4,9 @@
 from accounts.models import Organization, User
 from bots.models import ApiKey, Project
 
-user = User.objects.filter(email="meetmind@localhost").first() or User.objects.create(email="meetmind@localhost", is_active=True)
+user = User.objects.filter(email="meetmind@localhost").first()
+if user is None:
+    user = User.objects.create(email="meetmind@localhost", is_active=True)
 project = Project.objects.filter(organization=user.organization).first()
 # Credits are a hosted-billing notion: when they run out Attendee refuses to start bots.
 Organization.objects.filter(pk=user.organization_id).update(centicredits=10**9)

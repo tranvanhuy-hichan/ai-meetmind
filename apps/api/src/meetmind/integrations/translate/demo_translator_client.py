@@ -3,7 +3,16 @@ from __future__ import annotations
 from meetmind.integrations.bot.demo_script import SCRIPT
 from meetmind.modules.live.models.transcript import Segment, Translation
 
-_TABLE = {(line["text"], lang): text for line in SCRIPT for lang, text in line["tr"].items()}
+
+def _build_table() -> dict[tuple[str, str], str]:
+    table = {}
+    for line in SCRIPT:
+        for lang, translated_text in line["tr"].items():
+            table[(line["text"], lang)] = translated_text
+    return table
+
+
+_TABLE = _build_table()
 
 
 class DemoTranslator:
@@ -14,12 +23,10 @@ class DemoTranslator:
         context: list[Segment] | None = None,
         glossary: dict[str, str] | None = None,
     ) -> list[Translation]:
-        return [
-            Translation(
-                segment_id=s.id,
-                target_lang=target_lang,
-                text=_TABLE.get((s.text, target_lang), f"[{target_lang}] {s.text}"),
-                model="demo",
-            )
-            for s in segments
-        ]
+        translations = []
+        for segment in segments:
+            untranslated = f"[{target_lang}] {segment.text}"
+            text = _TABLE.get((segment.text, target_lang), untranslated)
+            translation = Translation(segment_id=segment.id, target_lang=target_lang, text=text, model="demo")
+            translations.append(translation)
+        return translations

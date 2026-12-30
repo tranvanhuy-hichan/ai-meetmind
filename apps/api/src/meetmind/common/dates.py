@@ -37,12 +37,21 @@ def format_local(moment: datetime) -> str:
 
 def parse_due_date(spoken: str, said_on: date) -> date | None:
     text = fold(spoken)
-    iso = _ISO.search(text)
-    if iso:
-        return _date(int(iso[1]), int(iso[2]), int(iso[3]))
-    numbers = _DAY_MONTH.search(text)
-    if numbers:
-        return _from_day_and_month(int(numbers[1]), int(numbers[2]), numbers[3], said_on)
+
+    iso_match = _ISO.search(text)
+    if iso_match:
+        year = int(iso_match[1])
+        month = int(iso_match[2])
+        day = int(iso_match[3])
+        return _date(year, month, day)
+
+    day_month_match = _DAY_MONTH.search(text)
+    if day_month_match:
+        day = int(day_month_match[1])
+        month = int(day_month_match[2])
+        written_year = day_month_match[3]
+        return _from_day_and_month(day, month, written_year, said_on)
+
     if re.search(r"\bhom nay\b|\btoday\b", text):
         return said_on
     if re.search(r"\bngay mai\b|\btomorrow\b", text):
@@ -55,9 +64,15 @@ def parse_due_date(spoken: str, said_on: date) -> date | None:
 
 def _from_day_and_month(day: int, month: int, year: str | None, said_on: date) -> date | None:
     if year:
-        return _date(int(year) if len(year) == 4 else 2000 + int(year), month, day)
+        full_year = int(year)
+        if len(year) != 4:
+            full_year += 2000
+        return _date(full_year, month, day)
+
     due = _date(said_on.year, month, day)
-    if due and due < said_on - _LONG_PAST:
+    if due is None:
+        return None
+    if due < said_on - _LONG_PAST:
         return _date(said_on.year + 1, month, day)    # "10/1" said in December
     return due
 
@@ -66,8 +81,11 @@ def _from_weekday(weekday: int, text: str, said_on: date) -> date:
     if re.search(r"\btuan (?:sau|toi)\b|\bnext week\b", text):
         next_monday = said_on + timedelta(days=7 - said_on.weekday())
         return next_monday + timedelta(days=weekday)
+
     days_ahead = (weekday - said_on.weekday()) % 7
-    return said_on + timedelta(days=days_ahead or 7)
+    if days_ahead == 0:
+        days_ahead = 7
+    return said_on + timedelta(days=days_ahead)
 
 
 def _date(year: int, month: int, day: int) -> date | None:

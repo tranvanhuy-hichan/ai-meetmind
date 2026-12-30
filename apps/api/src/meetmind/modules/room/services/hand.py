@@ -15,9 +15,15 @@ class HandService:
         self._presence = presence
 
     async def queue(self, meeting_id: str) -> list[dict]:
-        online = {person["user_id"] for person in await self._presence.online(meeting_id)}
+        people = await self._presence.online(meeting_id)
+        online_ids = {person["user_id"] for person in people}
         hands = await self._store.list(meeting_id)
-        return [{"user_id": hand.user_id, "name": hand.name} for hand in hands if hand.user_id in online]
+
+        queue = []
+        for hand in hands:
+            if hand.user_id in online_ids:
+                queue.append({"user_id": hand.user_id, "name": hand.name})
+        return queue
 
     async def raise_hand(self, meeting_id: str, actor: Actor) -> None:
         await self._store.add(meeting_id, actor.user_id, actor.name)
@@ -36,4 +42,6 @@ class HandService:
         await self.announce(meeting_id)
 
     async def announce(self, meeting_id: str) -> None:
-        await self._bus.publish(meeting_topic(meeting_id), {"type": "hands", "hands": await self.queue(meeting_id)})
+        hands = await self.queue(meeting_id)
+        topic = meeting_topic(meeting_id)
+        await self._bus.publish(topic, {"type": "hands", "hands": hands})

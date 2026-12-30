@@ -19,7 +19,9 @@ async def list_tasks(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
 ) -> dict:
-    found = await c.tasks.page(user.id, scope == "mine", state == "done", page, page_size)
+    only_mine = scope == "mine"
+    is_done = state == "done"
+    found = await c.tasks.page(user.id, only_mine, is_done, page, page_size)
     items = [listed_task_view(listed, user.id) for listed in found.items]
     return {"items": items, "page": page, "page_size": page_size, "total": found.total}
 

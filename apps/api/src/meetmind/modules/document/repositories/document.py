@@ -10,7 +10,6 @@ class DocumentRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 
-    # documents
     async def add_document(self, doc: Document) -> Document:
         async with self._session() as session:
             session.add(doc)
@@ -18,15 +17,16 @@ class DocumentRepository:
         return doc
 
     async def get_document(self, doc_id: str) -> Document | None:
-        async with self._session() as s:
-            row = await s.get(Document, doc_id)
-        return row if row else None
+        async with self._session() as session:
+            document = await session.get(Document, doc_id)
+        return document
 
     async def list_documents(self, meeting_id: str) -> list[Document]:
-        stmt = select(Document).where(Document.meeting_id == meeting_id).order_by(Document.order_idx)
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).scalars().all()
-        return [r for r in rows]
+        statement = select(Document).where(Document.meeting_id == meeting_id).order_by(Document.order_idx)
+        async with self._session() as session:
+            result = await session.execute(statement)
+            documents = result.scalars().all()
+        return list(documents)
 
     async def set_allow_download(self, doc_id: str, allow_download: bool) -> None:
         statement = update(Document).where(Document.id == doc_id).values(allow_download=allow_download)
@@ -35,6 +35,7 @@ class DocumentRepository:
             await session.commit()
 
     async def delete_document(self, doc_id: str) -> None:
-        async with self._session() as s:
-            await s.execute(delete(Document).where(Document.id == doc_id))
-            await s.commit()
+        statement = delete(Document).where(Document.id == doc_id)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()

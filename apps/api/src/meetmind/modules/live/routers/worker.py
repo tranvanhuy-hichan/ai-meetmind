@@ -17,8 +17,7 @@ _bearer = HTTPBearer(auto_error=False)
 def require_worker_key(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer), c: Container = Depends(get_container)
 ) -> None:
-    key = c.transcription_key
-    if not key or credentials is None or not secrets.compare_digest(credentials.credentials.encode(), key.encode()):
+    if not _is_worker_key(credentials, c.transcription_key):
         raise HTTPException(401, "Khóa worker không đúng")
 
 
@@ -28,7 +27,8 @@ router = APIRouter(prefix="/api/workers/transcription", tags=["workers"], depend
 @router.post("")
 async def announce(body: WorkerBody, c: AppContainer) -> dict:
     worker = parse_worker(body.name, body.address)
-    if not await c.transcription.is_reachable(worker):
+    is_reachable = await c.transcription.is_reachable(worker)
+    if not is_reachable:
         return {"reachable": False}
     await c.shared.workers.announce(WorkerKind.TRANSCRIPTION, worker)
     return {"reachable": True}
@@ -36,4 +36,13 @@ async def announce(body: WorkerBody, c: AppContainer) -> dict:
 
 @router.post("/leave", status_code=204)
 async def leave(body: WorkerBody, c: AppContainer) -> None:
-    await c.shared.workers.withdraw(WorkerKind.TRANSCRIPTION, parse_worker(body.name, body.address))
+    worker = parse_worker(body.name, body.address)
+    await c.shared.workers.withdraw(WorkerKind.TRANSCRIPTION, worker)
+
+
+def _is_worker_key(credentials: HTTPAuthorizationCredentials | None, key: str | None) -> bool:
+    if not key or credentials is None:
+        return False
+    given = credentials.credentials.encode()
+    expected = key.encode()
+    return secrets.compare_digest(given, expected)

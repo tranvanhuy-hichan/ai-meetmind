@@ -47,15 +47,17 @@ class TranscriptionPool:
         transport: httpx.AsyncBaseTransport | None = None,
     ):
         self._local = local
-        self._key = api_key
+        self._api_key = api_key
         self._workers = workers
         self._transport = transport
         self._clients: dict[str, httpx.AsyncClient] = {}
 
     async def open(self, language: str | None = None) -> TranscriptionSession:
-        if not self._key:
+        if not self._api_key:
             raise RuntimeError("Thiếu WHISPER_API_KEY. Chạy make whisper-setup và khởi động lại backend.")
-        for server in [*await self._free_workers(), self._local]:
+        servers = await self._free_workers()
+        servers.append(self._local)
+        for server in servers:
             http = self._client(server)
             try:
                 response = await http.post("/v1/realtime/sessions", json={"language": language})
@@ -73,25 +75,36 @@ class TranscriptionPool:
             raise RuntimeError(_NOT_READY)
 
     async def is_reachable(self, worker: Worker) -> bool:
-        return await self._load(_as_server(worker)) is not None
+        server = _as_server(worker)
+        load = await self._load(server)
+        return load is not None
 
     async def _free_workers(self) -> list[TranscriptionServer]:
         if self._workers is None:
             return []
         try:
-            servers = [_as_server(worker) for worker in await self._workers.alive(WorkerKind.TRANSCRIPTION)]
+            workers = await self._workers.alive(WorkerKind.TRANSCRIPTION)
+            servers = [_as_server(worker) for worker in workers]
         except Exception:
             log.exception("could not read the transcription workers, using this machine")
             return []
-        loads = await asyncio.gather(*(self._load(server) for server in servers))
-        free = [(load, server) for load, server in zip(loads, servers) if load is not None and load < 1]
-        free.sort(key=lambda pair: (pair[0], pair[1].name))
+
+        checks = [self._load(server) for server in servers]
+        loads = await asyncio.gather(*checks)
+
+        free = []
+        for load, server in zip(loads, servers):
+            if load is not None and load < 1:
+                free.append((load, server))
+        free.sort(key=_by_load_then_name)
         return [server for _, server in free]
 
     async def _load(self, server: TranscriptionServer) -> float | None:
+        client = self._client(server)
         try:
-            response = await self._client(server).get("/health", timeout=_HEALTH_TIMEOUT_S)
-            body = response.raise_for_status().json()
+            response = await client.get("/health", timeout=_HEALTH_TIMEOUT_S)
+            response.raise_for_status()
+            body = response.json()
             if body["engine"] != "faster-whisper" or not body["streaming"]:
                 return None
             return body["sessions"] / body["max_sessions"]
@@ -100,7 +113,7 @@ class TranscriptionPool:
 
     def _client(self, server: TranscriptionServer) -> httpx.AsyncClient:
         if server.url not in self._clients:
-            headers = {"Authorization": f"Bearer {self._key}"}
+            headers = {"Authorization": f"Bearer {self._api_key}"}
             self._clients[server.url] = httpx.AsyncClient(
                 base_url=server.url, headers=headers, timeout=60, transport=self._transport
             )
@@ -109,3 +122,8 @@ class TranscriptionPool:
 
 def _as_server(worker: Worker) -> TranscriptionServer:
     return TranscriptionServer(worker.name, f"http://{worker.address}", f"ws://{worker.address}")
+
+
+def _by_load_then_name(candidate: tuple[float, TranscriptionServer]) -> tuple[float, str]:
+    load, server = candidate
+    return load, server.name

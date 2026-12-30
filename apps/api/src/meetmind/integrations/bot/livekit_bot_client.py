@@ -53,9 +53,12 @@ class LiveKitBot:
         self._runs: dict[str, _Run] = {}
 
     async def join(self, meeting_id: str, meet_url: str) -> None:
-        run = _Run(room=rtc.Room(), transcript=await self._whisper.open())
-        if self._is_same_room is not None and await self._is_same_room(meeting_id):
-            run.gate = LoudestMicrophone()
+        room = rtc.Room()
+        transcript = await self._whisper.open()
+        run = _Run(room=room, transcript=transcript)
+        if self._is_same_room is not None:
+            if await self._is_same_room(meeting_id):
+                run.gate = LoudestMicrophone()
         self._listen(run)
         token = self._rooms.issue_bot_token(livekit_room(meeting_id))
         try:
@@ -63,9 +66,7 @@ class LiveKitBot:
         except Exception:
             await run.transcript.close()
             raise
-        for participant in run.room.remote_participants.values():
-            for publication in participant.track_publications.values():
-                self._subscribe_microphone(publication)
+        self._subscribe_present_microphones(run)
         self._runs[meeting_id] = run
         run.events.put_nowait(MeetingEvent("joined"))
         run.watcher = asyncio.create_task(self._watch(meeting_id, run))
@@ -84,14 +85,6 @@ class LiveKitBot:
     async def stop_recording(self, meeting_id: str) -> None:
         self._finish_recording(self._runs[meeting_id])
 
-    @staticmethod
-    def _finish_recording(run: _Run) -> None:
-        mixer, run.mixer = run.mixer, None
-        if mixer is None:
-            return
-        mixer.close(time.monotonic() - run.recording_since)
-        run.events.put_nowait(MeetingEvent("recorded", str(mixer.path)))
-
     def segments(self, meeting_id: str) -> AsyncIterator[Segment]:
         return self._drain(self._runs[meeting_id].segments)
 
@@ -101,10 +94,7 @@ class LiveKitBot:
     async def get_recording(self, meeting_id: str) -> str | None:
         return None    # only the transcript is kept
 
-    # --- audio in ---------------------------------------------------------------------------------------------
-
     def _listen(self, run: _Run) -> None:
-
         @run.room.on("track_published")
         def on_published(publication: rtc.RemoteTrackPublication, _: rtc.RemoteParticipant) -> None:
             self._subscribe_microphone(publication)
@@ -126,6 +116,21 @@ class LiveKitBot:
         @run.room.on("disconnected")
         def on_disconnected(_: object) -> None:
             run.stopping = True
+
+    def _subscribe_present_microphones(self, run: _Run) -> None:
+        for participant in run.room.remote_participants.values():
+            for publication in participant.track_publications.values():
+                self._subscribe_microphone(publication)
+
+    @staticmethod
+    def _finish_recording(run: _Run) -> None:
+        mixer = run.mixer
+        run.mixer = None
+        if mixer is None:
+            return
+        duration_s = time.monotonic() - run.recording_since
+        mixer.close(duration_s)
+        run.events.put_nowait(MeetingEvent("recorded", str(mixer.path)))
 
     @staticmethod
     def _subscribe_microphone(publication: rtc.RemoteTrackPublication) -> None:
@@ -149,8 +154,6 @@ class LiveKitBot:
                 await run.transcript.send(participant.identity, name, pcm, now_ms)
         finally:
             await stream.aclose()
-
-    # --- transcript out ---------------------------------------------------------------------------------------
 
     async def _watch(self, meeting_id: str, run: _Run) -> None:
         outcome = MeetingEvent("ended")
@@ -199,7 +202,10 @@ class LiveKitBot:
         return finished
 
     async def _read_until_finished(self, meeting_id: str, run: _Run) -> None:
-        while not await self._read_transcript(meeting_id, run):
+        while True:
+            finished = await self._read_transcript(meeting_id, run)
+            if finished:
+                return
             await asyncio.sleep(_READ_EVERY_S)
 
     def _is_empty_for_too_long(self, run: _Run) -> bool:
@@ -221,5 +227,8 @@ class LiveKitBot:
 
     @staticmethod
     async def _drain(queue: asyncio.Queue):
-        while (item := await queue.get()) is not None:
+        while True:
+            item = await queue.get()
+            if item is None:
+                return
             yield item

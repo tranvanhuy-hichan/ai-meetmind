@@ -51,7 +51,8 @@ class SharedState:
         if self.redis is None:
             return True
         try:
-            return bool(await self.redis.ping())
+            reply = await self.redis.ping()
+            return bool(reply)
         except Exception:
             return False
 
@@ -59,7 +60,12 @@ class SharedState:
 def build_shared_state(settings: Settings) -> SharedState:
     if not settings.redis_url:
         return SharedState(
-            MemoryBus(), MemoryPresenceStore(), MemoryPresenterStore(), MemoryHandStore(), MemoryMeetingLeases(), MemoryWorkerRegistry()
+            bus=MemoryBus(),
+            presence=MemoryPresenceStore(),
+            presenters=MemoryPresenterStore(),
+            hands=MemoryHandStore(),
+            leases=MemoryMeetingLeases(),
+            workers=MemoryWorkerRegistry(),
         )
     redis = Redis.from_url(settings.redis_url, decode_responses=True, health_check_interval=30)
     return SharedState(

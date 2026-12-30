@@ -14,18 +14,18 @@ class MemorySubscription:
         return await self.queue.get()
 
     def close(self) -> None:
-        self._bus._subs[self._topic].discard(self)
+        self._bus._subscriptions[self._topic].discard(self)
 
 
 class MemoryBus:
     def __init__(self) -> None:
-        self._subs: dict[str, set[MemorySubscription]] = defaultdict(set)
+        self._subscriptions: dict[str, set[MemorySubscription]] = defaultdict(set)
 
     async def publish(self, topic: str, payload: dict) -> None:
-        for sub in list(self._subs[topic]):
-            sub.queue.put_nowait(payload)
+        for subscription in list(self._subscriptions[topic]):
+            subscription.queue.put_nowait(payload)
 
     def subscribe(self, topic: str) -> MemorySubscription:
-        sub = MemorySubscription(self, topic)
-        self._subs[topic].add(sub)
-        return sub
+        subscription = MemorySubscription(self, topic)
+        self._subscriptions[topic].add(subscription)
+        return subscription

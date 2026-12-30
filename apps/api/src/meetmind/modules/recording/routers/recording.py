@@ -10,12 +10,14 @@ router = APIRouter(prefix="/api", tags=["recordings"])
 
 @router.get("/meetings/{meeting_id}/recordings")
 async def list_recordings(meeting_id: str, user: CurrentUser, c: AppContainer) -> list[dict]:
-    return [recording_view(r) for r in await c.recordings.list_for(meeting_id, user.id)]
+    recordings = await c.recordings.list_for(meeting_id, user.id)
+    return [recording_view(recording) for recording in recordings]
 
 
 @router.post("/meetings/{meeting_id}/recordings", status_code=201)
 async def start_recording(meeting_id: str, user: CurrentUser, c: AppContainer) -> dict:
-    return recording_view(await c.recorder.start(meeting_id, user.id))
+    recording = await c.recorder.start(meeting_id, user.id)
+    return recording_view(recording)
 
 
 @router.post("/meetings/{meeting_id}/recordings/stop", status_code=202)
@@ -27,7 +29,8 @@ async def stop_recording(meeting_id: str, user: CurrentUser, c: AppContainer) ->
 @router.get("/recordings/{recording_id}/file")
 async def recording_file(recording_id: str, user: CurrentUser, c: AppContainer) -> Response:
     _, data = await c.recordings.read(recording_id, user.id)
-    return Response(data, media_type="audio/mp4", headers={"Cache-Control": "private, max-age=3600"})
+    headers = {"Cache-Control": "private, max-age=3600"}
+    return Response(data, media_type="audio/mp4", headers=headers)
 
 
 @router.delete("/recordings/{recording_id}", status_code=204)

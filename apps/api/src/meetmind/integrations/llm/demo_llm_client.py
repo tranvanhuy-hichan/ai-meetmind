@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -24,35 +25,42 @@ class DemoLLM:
         return self._minutes(variables["transcript"])
 
     def _answer(self, question: str, transcript: str) -> dict:
-        lines = [m.groupdict() for raw in transcript.splitlines() if (m := _LINE.match(raw))]
-        wanted = set(re.findall(r"\w+", question.lower()))
-        best = max(lines, key=lambda line: len(wanted & set(re.findall(r"\w+", line["text"].lower()))), default=None)
-        if best is None or not wanted & set(re.findall(r"\w+", best["text"].lower())):
+        wanted_words = _words(question)
+
+        best_line = None
+        best_count = 0
+        for line in _parse_transcript(transcript):
+            shared_count = len(wanted_words & _words(line["text"]))
+            if shared_count > best_count:
+                best_line = line
+                best_count = shared_count
+
+        if best_line is None:
             return {"answer": "", "evidence": []}
-        return {"answer": f"(Bản demo) {best['speaker']}: {best['text']}", "evidence": [best["id"]]}
+        answer = f"(Bản demo) {best_line['speaker']}: {best_line['text']}"
+        return {"answer": answer, "evidence": [best_line["id"]]}
 
     def _minutes(self, transcript: str) -> dict:
-        lines = [m.groupdict() for raw in transcript.splitlines() if (m := _LINE.match(raw))]
+        lines = _parse_transcript(transcript)
         speakers = list(dict.fromkeys(line["speaker"] for line in lines))
-        topics, decisions, actions = [], [], []
+        topics = []
+        decisions = []
+        actions = []
         for line in lines:
             text = line["text"]
-            if m := _TOPIC.search(text):
-                topics.append(m.group(1).strip())
+            topic_match = _TOPIC.search(text)
+            if topic_match is not None:
+                topics.append(topic_match.group(1).strip())
+
             if _DECISION.match(text):
-                decisions.append({"text": _DECISION.sub("", text).strip(), "evidence_segment_id": line["id"]})
+                decision_text = _DECISION.sub("", text).strip()
+                decisions.append({"text": decision_text, "evidence_segment_id": line["id"]})
                 continue
-            date = _DATE.search(text)
-            owner = _OWNER.search(text)
-            if date or "phụ trách" in text.lower():
-                actions.append(
-                    {
-                        "task": text,
-                        "owner": line["speaker"] if owner else "",
-                        "due_date": (date.group(1) or date.group(2)) if date else "",
-                        "evidence_segment_id": line["id"],
-                    }
-                )
+
+            action = self._action_item(line)
+            if action is not None:
+                actions.append(action)
+
         summary = (
             f"(Bản demo, không dùng mô hình ngôn ngữ) Cuộc họp có {len(lines)} lượt phát biểu "
             f"của {len(speakers)} người: {', '.join(speakers)}."
@@ -60,13 +68,53 @@ class DemoLLM:
         return {"summary": summary, "topics": topics, "decisions": decisions, "action_items": actions}
 
     @staticmethod
-    def _merge(partials_json: str) -> dict:
-        import json
+    def _action_item(line: dict) -> dict | None:
+        text = line["text"]
+        date_match = _DATE.search(text)
+        if date_match is None and "phụ trách" not in text.lower():
+            return None
 
+        owner = ""
+        if _OWNER.search(text):
+            owner = line["speaker"]
+
+        due_date = ""
+        if date_match is not None:
+            due_date = date_match.group(1) or date_match.group(2)
+
+        return {"task": text, "owner": owner, "due_date": due_date, "evidence_segment_id": line["id"]}
+
+    @staticmethod
+    def _merge(partials_json: str) -> dict:
         parts = json.loads(partials_json)
+
+        summaries = []
+        topics = []
+        decisions = []
+        actions = []
+        for part in parts:
+            summaries.append(part.get("summary", ""))
+            topics.extend(part.get("topics", []))
+            decisions.extend(part.get("decisions", []))
+            actions.extend(part.get("action_items", []))
+
+        unique_topics = list(dict.fromkeys(topics))
         return {
-            "summary": " ".join(p.get("summary", "") for p in parts),
-            "topics": list(dict.fromkeys(t for p in parts for t in p.get("topics", []))),
-            "decisions": [d for p in parts for d in p.get("decisions", [])],
-            "action_items": [a for p in parts for a in p.get("action_items", [])],
+            "summary": " ".join(summaries),
+            "topics": unique_topics,
+            "decisions": decisions,
+            "action_items": actions,
         }
+
+
+def _parse_transcript(transcript: str) -> list[dict]:
+    lines = []
+    for raw_line in transcript.splitlines():
+        match = _LINE.match(raw_line)
+        if match is not None:
+            lines.append(match.groupdict())
+    return lines
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.lower()))

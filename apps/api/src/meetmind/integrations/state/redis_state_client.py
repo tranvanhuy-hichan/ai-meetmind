@@ -51,11 +51,12 @@ class RedisPresenceStore:
 
     async def save(self, conn: Connection) -> None:
         key = self._key(conn.meeting_id)
-        value = {**asdict(conn), "expires_at": self._clock() + self._ttl}
-        async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.hset(key, conn.conn_id, json.dumps(value))
-            pipe.expire(key, self._ttl)
-            await pipe.execute()
+        value = asdict(conn)
+        value["expires_at"] = self._clock() + self._ttl
+        async with self._redis.pipeline(transaction=True) as pipeline:
+            pipeline.hset(key, conn.conn_id, json.dumps(value))
+            pipeline.expire(key, self._ttl)
+            await pipeline.execute()
 
     async def remove(self, conn: Connection) -> None:
         await self._redis.hdel(self._key(conn.meeting_id), conn.conn_id)
@@ -65,7 +66,8 @@ class RedisPresenceStore:
         now = self._clock()
         alive: list[Connection] = []
         expired: list[str] = []
-        for conn_id, raw in (await self._redis.hgetall(key)).items():
+        fields = await self._redis.hgetall(key)
+        for conn_id, raw in fields.items():
             value = json.loads(raw)
             if value.pop("expires_at") < now:
                 expired.append(conn_id)
@@ -88,27 +90,34 @@ class RedisPresenterStore:
         fields = await self._redis.hgetall(self._key(meeting_id))
         if not fields:
             return None
-        position = json.loads(fields["position"]) if fields.get("position") else None
+        position = None
+        if fields.get("position"):
+            position = json.loads(fields["position"])
         return PresenterState(fields["user_id"], fields["name"], position, int(fields["seq"]))
 
     async def put(self, meeting_id: str, state: PresenterState) -> None:
         key = self._key(meeting_id)
-        async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.delete(key)
-            pipe.hset(key, mapping={"user_id": state.user_id, "name": state.name, "seq": state.seq})
-            pipe.expire(key, PRESENTER_TTL_S)
-            await pipe.execute()
+        async with self._redis.pipeline(transaction=True) as pipeline:
+            pipeline.delete(key)
+            pipeline.hset(key, mapping={"user_id": state.user_id, "name": state.name, "seq": state.seq})
+            pipeline.expire(key, PRESENTER_TTL_S)
+            await pipeline.execute()
 
     async def put_if_absent(self, meeting_id: str, state: PresenterState) -> bool:
-        stored = await self._redis.eval(_PUT_IF_ABSENT, 1, self._key(meeting_id), state.user_id, state.name, PRESENTER_TTL_S)
+        key = self._key(meeting_id)
+        stored = await self._redis.eval(_PUT_IF_ABSENT, 1, key, state.user_id, state.name, PRESENTER_TTL_S)
         return bool(stored)
 
     async def move(self, meeting_id: str, user_id: str, position: dict) -> int | None:
-        seq = await self._redis.eval(_MOVE, 1, self._key(meeting_id), user_id, json.dumps(position))
-        return int(seq) if seq else None
+        key = self._key(meeting_id)
+        seq = await self._redis.eval(_MOVE, 1, key, user_id, json.dumps(position))
+        if not seq:
+            return None
+        return int(seq)
 
     async def delete(self, meeting_id: str) -> bool:
-        return await self._redis.delete(self._key(meeting_id)) > 0
+        deleted_count = await self._redis.delete(self._key(meeting_id))
+        return deleted_count > 0
 
     @staticmethod
     def _key(meeting_id: str) -> str:
@@ -122,10 +131,11 @@ class RedisHandStore:
 
     async def add(self, meeting_id: str, user_id: str, name: str) -> None:
         key = self._key(meeting_id)
-        async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.hsetnx(key, user_id, json.dumps({"name": name, "raised_at": self._clock()}))
-            pipe.expire(key, PRESENTER_TTL_S)
-            await pipe.execute()
+        async with self._redis.pipeline(transaction=True) as pipeline:
+            value = {"name": name, "raised_at": self._clock()}
+            pipeline.hsetnx(key, user_id, json.dumps(value))
+            pipeline.expire(key, PRESENTER_TTL_S)
+            await pipeline.execute()
 
     async def remove(self, meeting_id: str, user_id: str) -> None:
         await self._redis.hdel(self._key(meeting_id), user_id)
@@ -135,8 +145,12 @@ class RedisHandStore:
 
     async def list(self, meeting_id: str) -> list[RaisedHand]:
         fields = await self._redis.hgetall(self._key(meeting_id))
-        hands = [RaisedHand(user_id, **json.loads(raw)) for user_id, raw in fields.items()]
-        return sorted(hands, key=lambda hand: hand.raised_at)
+
+        hands = []
+        for user_id, raw in fields.items():
+            value = json.loads(raw)
+            hands.append(RaisedHand(user_id, **value))
+        return sorted(hands, key=_raised_at)
 
     @staticmethod
     def _key(meeting_id: str) -> str:
@@ -146,20 +160,23 @@ class RedisHandStore:
 class RedisMeetingLeases:
     def __init__(self, redis: Redis, node_id: str, ttl_ms: int = LEASE_TTL_MS):
         self._redis = redis
-        self._node = node_id
+        self._node_id = node_id
         self._ttl = ttl_ms
 
     async def acquire(self, meeting_id: str) -> bool:
-        return bool(await self._redis.set(self._key(meeting_id), self._node, nx=True, px=self._ttl))
+        acquired = await self._redis.set(self._key(meeting_id), self._node_id, nx=True, px=self._ttl)
+        return bool(acquired)
 
     async def renew(self, meeting_id: str) -> bool:
-        return bool(await self._redis.eval(_RENEW, 1, self._key(meeting_id), self._node, self._ttl))
+        renewed = await self._redis.eval(_RENEW, 1, self._key(meeting_id), self._node_id, self._ttl)
+        return bool(renewed)
 
     async def release(self, meeting_id: str) -> None:
-        await self._redis.eval(_RELEASE, 1, self._key(meeting_id), self._node)
+        await self._redis.eval(_RELEASE, 1, self._key(meeting_id), self._node_id)
 
     async def is_held(self, meeting_id: str) -> bool:
-        return await self._redis.exists(self._key(meeting_id)) > 0
+        existing_count = await self._redis.exists(self._key(meeting_id))
+        return existing_count > 0
 
     @staticmethod
     def _key(meeting_id: str) -> str:
@@ -183,9 +200,18 @@ class RedisWorkerRegistry:
         async for key in self._redis.scan_iter(match=f"{prefix}*"):
             name = await self._redis.get(key)
             if name is not None:    # it may have expired since the scan
-                workers.append(Worker(name, key.removeprefix(prefix)))
-        return sorted(workers, key=lambda worker: worker.address)
+                address = key.removeprefix(prefix)
+                workers.append(Worker(name, address))
+        return sorted(workers, key=_address)
 
     @staticmethod
     def _key(kind: WorkerKind, address: str) -> str:
         return f"meetmind:worker:{kind.value}:{address}"
+
+
+def _raised_at(hand: RaisedHand) -> float:
+    return hand.raised_at
+
+
+def _address(worker: Worker) -> str:
+    return worker.address

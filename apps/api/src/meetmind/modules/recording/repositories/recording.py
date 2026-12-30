@@ -12,25 +12,30 @@ class RecordingRepository:
         self._session = session
 
     async def add(self, meeting_id: str) -> Recording:
-        row = Recording(id=new_id(), meeting_id=meeting_id, status=RecordingStatus.RECORDING)
-        async with self._session() as s:
-            s.add(row)
-            await s.commit()
-        return row
+        recording = Recording(id=new_id(), meeting_id=meeting_id, status=RecordingStatus.RECORDING)
+        async with self._session() as session:
+            session.add(recording)
+            await session.commit()
+        return recording
 
     async def get(self, recording_id: str) -> Recording | None:
-        async with self._session() as s:
-            row = await s.get(Recording, recording_id)
-        return row if row else None
+        async with self._session() as session:
+            recording = await session.get(Recording, recording_id)
+        return recording
 
     async def list_for(self, meeting_id: str) -> list[Recording]:
-        stmt = select(Recording).where(Recording.meeting_id == meeting_id).order_by(Recording.started_at)
-        async with self._session() as s:
-            rows = (await s.scalars(stmt)).all()
-        return [row for row in rows]
+        statement = select(Recording).where(Recording.meeting_id == meeting_id).order_by(Recording.started_at)
+        async with self._session() as session:
+            result = await session.scalars(statement)
+            recordings = result.all()
+        return list(recordings)
 
     async def mark_saving(self, recording_id: str, duration_ms: int) -> None:
-        statement = update(Recording).where(Recording.id == recording_id).values(status=RecordingStatus.SAVING, duration_ms=duration_ms)
+        statement = (
+            update(Recording)
+            .where(Recording.id == recording_id)
+            .values(status=RecordingStatus.SAVING, duration_ms=duration_ms)
+        )
         async with self._session() as session:
             await session.execute(statement)
             await session.commit()
@@ -48,6 +53,7 @@ class RecordingRepository:
             await session.commit()
 
     async def delete(self, recording_id: str) -> None:
-        async with self._session() as s:
-            await s.execute(delete(Recording).where(Recording.id == recording_id))
-            await s.commit()
+        statement = delete(Recording).where(Recording.id == recording_id)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()

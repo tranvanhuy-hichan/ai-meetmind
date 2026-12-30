@@ -17,19 +17,36 @@ class LLMTranslator:
         context: list[Segment] | None = None,
         glossary: dict[str, str] | None = None,
     ) -> list[Translation]:
-        context_text = "\n".join(f"{s.speaker}: {s.text}" for s in (context or [])) or "(none)"
-        glossary_text = "\n".join(f"{k} = {v}" for k, v in (glossary or {}).items()) or "(none)"
-        out: list[Translation] = []
-        for seg in segments:
-            text = await self._llm.complete_text(
-                "translate",
-                {
-                    "source_lang": language_name(seg.lang) if seg.lang else "the original language",
-                    "target_lang": language_name(target_lang),
-                    "glossary": glossary_text,
-                    "context": context_text,
-                    "text": seg.text,
-                },
-            )
-            out.append(Translation(segment_id=seg.id, target_lang=target_lang, text=text, model=self._label))
-        return out
+        context_text = _format_context(context)
+        glossary_text = _format_glossary(glossary)
+
+        translations: list[Translation] = []
+        for segment in segments:
+            source_language = "the original language"
+            if segment.lang:
+                source_language = language_name(segment.lang)
+            variables = {
+                "source_lang": source_language,
+                "target_lang": language_name(target_lang),
+                "glossary": glossary_text,
+                "context": context_text,
+                "text": segment.text,
+            }
+            text = await self._llm.complete_text("translate", variables)
+            translation = Translation(segment_id=segment.id, target_lang=target_lang, text=text, model=self._label)
+            translations.append(translation)
+        return translations
+
+
+def _format_context(context: list[Segment] | None) -> str:
+    if not context:
+        return "(none)"
+    lines = [f"{segment.speaker}: {segment.text}" for segment in context]
+    return "\n".join(lines)
+
+
+def _format_glossary(glossary: dict[str, str] | None) -> str:
+    if not glossary:
+        return "(none)"
+    lines = [f"{term} = {meaning}" for term, meaning in glossary.items()]
+    return "\n".join(lines)

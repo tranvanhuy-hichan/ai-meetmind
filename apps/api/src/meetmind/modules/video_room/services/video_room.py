@@ -21,9 +21,10 @@ class VideoRoomService:
         self._rooms = rooms
 
     async def enter(self, meeting_id: str, user: User) -> VideoPass:
-        await self._access.member(meeting_id, user.id)
-        meeting = await self._access.open_meeting(meeting_id)
+        await self._access.require_member(meeting_id, user.id)
+        meeting = await self._access.get_open_meeting(meeting_id)
         if meeting.platform != LIVEKIT:
             raise Invalid("Phiên họp này không dùng phòng LiveKit")
-        token = self._rooms.issue_token(livekit_room(meeting_id), user.id, user.name, audio_only=meeting.audio_only)
+        room = livekit_room(meeting_id)
+        token = self._rooms.issue_token(room, user.id, user.name, audio_only=meeting.audio_only)
         return VideoPass(self._rooms.url, token)

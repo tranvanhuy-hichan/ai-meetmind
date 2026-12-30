@@ -8,6 +8,7 @@ from bots.models import Credentials, Project
 
 user = User.objects.get(email="meetmind@localhost")    # created by create_api_key.py
 project = Project.objects.filter(organization=user.organization).first()
-cred, _ = Credentials.objects.get_or_create(project=project, credential_type=Credentials.CredentialTypes.ZOOM_OAUTH)
-cred.set_credentials({"client_id": os.environ["ZC_ID"], "client_secret": os.environ["ZC_SECRET"]})
-print("OK: Zoom credentials saved, client id " + cred.get_credentials()["client_id"])
+credential, _ = Credentials.objects.get_or_create(project=project, credential_type=Credentials.CredentialTypes.ZOOM_OAUTH)
+credential.set_credentials({"client_id": os.environ["ZC_ID"], "client_secret": os.environ["ZC_SECRET"]})
+client_id = credential.get_credentials()["client_id"]
+print("OK: Zoom credentials saved, client id " + client_id)

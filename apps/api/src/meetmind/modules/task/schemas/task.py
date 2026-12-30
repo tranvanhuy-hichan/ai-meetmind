@@ -24,4 +24,6 @@ def task_view(task: Task, user_id: str, role: str) -> dict:
 
 
 def listed_task_view(listed: ListedTask, user_id: str) -> dict:
-    return {**task_view(listed.task, user_id, listed.role), "meeting_title": listed.meeting_title}
+    view = task_view(listed.task, user_id, listed.role)
+    view["meeting_title"] = listed.meeting_title
+    return view

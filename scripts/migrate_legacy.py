@@ -12,25 +12,64 @@ MOVES = [
 
 
 def migrate(apply: bool = False) -> int:
-    planned = [(ROOT / source, ROOT / target) for source, target in MOVES if (ROOT / source).exists()]
-    conflicts = [target.relative_to(ROOT) for _, target in planned if target.exists()]
-    if conflicts:
-        raise RuntimeError('Compare legacy state manually; destinations already exist: ' + ', '.join(map(str,conflicts)))
-    for source, target in planned:
-        print(f'{"Move" if apply else "Would move"}: {source.relative_to(ROOT)} -> {target.relative_to(ROOT)}')
+    planned = _planned_moves()
+    _check_no_conflicts(planned)
+    _print_moves(planned, apply)
     if apply:
-        for source, target in planned:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            source.rename(target)
-        env = ROOT / 'config/env/api.env'
-        if env.exists() and planned:
-            text = env.read_text().replace('config/config.local.yaml','config/api/local.yaml').replace('config/config.yaml','config/api/local.yaml')
-            text = text.replace('sqlite+aiosqlite:///./data/', 'sqlite+aiosqlite:///./.local/api/')
-            env.write_text(text)
+        _move(planned)
+        if planned:
+            _update_old_paths()
     return len(planned)
+
+
+def _planned_moves() -> list[tuple[Path, Path]]:
+    planned = []
+    for source_name, target_name in MOVES:
+        source = ROOT / source_name
+        target = ROOT / target_name
+        if source.exists():
+            planned.append((source, target))
+    return planned
+
+
+def _check_no_conflicts(planned: list[tuple[Path, Path]]) -> None:
+    conflicts = []
+    for _, target in planned:
+        if target.exists():
+            relative_target = target.relative_to(ROOT)
+            conflicts.append(str(relative_target))
+    if conflicts:
+        names = ', '.join(conflicts)
+        raise RuntimeError('Compare legacy state manually; destinations already exist: ' + names)
+
+
+def _print_moves(planned: list[tuple[Path, Path]], apply: bool) -> None:
+    verb = 'Would move'
+    if apply:
+        verb = 'Move'
+    for source, target in planned:
+        print(f'{verb}: {source.relative_to(ROOT)} -> {target.relative_to(ROOT)}')
+
+
+def _move(planned: list[tuple[Path, Path]]) -> None:
+    for source, target in planned:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(target)
+
+
+def _update_old_paths() -> None:
+    env = ROOT / 'config/env/api.env'
+    if not env.exists():
+        return
+    text = env.read_text()
+    text = text.replace('config/config.local.yaml', 'config/api/local.yaml')
+    text = text.replace('config/config.yaml', 'config/api/local.yaml')
+    text = text.replace('sqlite+aiosqlite:///./data/', 'sqlite+aiosqlite:///./.local/api/')
+    env.write_text(text)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Move ignored local state from an older checkout; never overwrite an existing destination.')
     parser.add_argument('--apply', action='store_true')
-    migrate(parser.parse_args().apply)
+    options = parser.parse_args()
+    migrate(options.apply)

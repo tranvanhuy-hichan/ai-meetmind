@@ -38,5 +38,8 @@ class LiveKitRooms:
 
     def _sign(self, identity: str, name: str, grants: api.VideoGrants) -> str:
         token = api.AccessToken(self._key, self._secret)
-        token = token.with_identity(identity).with_name(name).with_grants(grants).with_ttl(self._token_ttl)
+        token = token.with_identity(identity)
+        token = token.with_name(name)
+        token = token.with_grants(grants)
+        token = token.with_ttl(self._token_ttl)
         return token.to_jwt()

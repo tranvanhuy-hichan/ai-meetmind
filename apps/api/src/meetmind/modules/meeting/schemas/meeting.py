@@ -43,20 +43,30 @@ class InviteBody(BaseModel):
 
 
 def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None) -> dict:
-    can_manage = role in ("host", "cohost")
+    if is_live is None:
+        is_live = MeetingStatus(meeting.status).is_live
+
+    meet_url = None
+    if role:
+        meet_url = meeting.meet_url
+
+    invite_code = None
+    if role in ("host", "cohost"):
+        invite_code = meeting.invite_code
+
     return {
         "id": meeting.id,
         "org_id": meeting.org_id,
         "title": meeting.title,
         "status": meeting.status,
-        "is_live": MeetingStatus(meeting.status).is_live if is_live is None else is_live,
-        "meet_url": meeting.meet_url if role else None,
+        "is_live": is_live,
+        "meet_url": meet_url,
         "platform": meeting.platform,
         "invite_only": meeting.invite_only,
         "audio_only": meeting.audio_only,
         "push_to_talk": meeting.push_to_talk,
         "same_room": meeting.same_room,
-        "invite_code": meeting.invite_code if can_manage else None,
+        "invite_code": invite_code,
         "scheduled_at": meeting.scheduled_at,
         "started_at": meeting.started_at,
         "ended_at": meeting.ended_at,
@@ -66,13 +76,25 @@ def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None
 
 
 def listed_view(listed: ListedMeeting) -> dict:
-    match = listed.match
-    return {
-        **meeting_view(listed.meeting, listed.role, listed.is_live),
-        "match": match and {"kind": match.kind, "text": match.text, "speaker": match.speaker},
-    }
+    match = None
+    if listed.match is not None:
+        match = {"kind": listed.match.kind, "text": listed.match.text, "speaker": listed.match.speaker}
+
+    view = meeting_view(listed.meeting, listed.role, listed.is_live)
+    view["match"] = match
+    return view
 
 
 def participant_view(p: Participant, hide_email: bool = False) -> dict:
-    email = "" if hide_email or is_guest(p.email) else p.email
-    return {"user_id": p.user_id, "name": p.name, "email": email, "is_guest": is_guest(p.email), "role": p.role, "display_lang": p.display_lang}
+    is_guest_account = is_guest(p.email)
+    email = p.email
+    if hide_email or is_guest_account:
+        email = ""
+    return {
+        "user_id": p.user_id,
+        "name": p.name,
+        "email": email,
+        "is_guest": is_guest_account,
+        "role": p.role,
+        "display_lang": p.display_lang,
+    }

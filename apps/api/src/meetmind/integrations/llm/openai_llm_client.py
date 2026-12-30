@@ -9,18 +9,11 @@ import httpx
 from meetmind.integrations.llm.prompt_library import PromptLibrary
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+_JSON_ATTEMPTS = 2
 
 
 class LLMError(RuntimeError):
     pass
-
-
-def _extract_json(text: str) -> dict:
-    text = _THINK.sub("", text).strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end <= start:
-        raise ValueError("no JSON object in the model output")
-    return json.loads(text[start : end + 1])
 
 
 class OpenAICompatLLM:
@@ -39,47 +32,71 @@ class OpenAICompatLLM:
         self._model = model
         self._temperature = temperature
         self._max_tokens = max_tokens
-        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-        self._client = client or httpx.AsyncClient(
-            base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s
-        )
+        headers = {}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        if client is None:
+            client = httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s)
+        self._client = client
 
     async def complete_text(self, prompt_id: str, variables: dict[str, Any]) -> str:
         prompt = self._prompts.render(prompt_id, variables)
-        return _THINK.sub("", await self._chat([{"role": "user", "content": prompt}], json_mode=False)).strip()
+        messages = [{"role": "user", "content": prompt}]
+        reply = await self._chat(messages, json_mode=False)
+        return _THINK.sub("", reply).strip()
 
     async def complete_json(self, prompt_id: str, variables: dict[str, Any], schema: dict) -> dict:
-        messages = [{"role": "user", "content": self._prompts.render(prompt_id, variables)}]
+        prompt = self._prompts.render(prompt_id, variables)
+        messages = [{"role": "user", "content": prompt}]
         last_error = ""
-        for _ in range(2):
+        for _ in range(_JSON_ATTEMPTS):
             reply = await self._chat(messages, json_mode=True)
             try:
                 data = _extract_json(reply)
-                missing = [k for k in schema.get("required", []) if k not in data]
+                missing = [key for key in schema.get("required", []) if key not in data]
                 if not missing:
                     return data
                 last_error = f"missing keys: {', '.join(missing)}"
-            except ValueError as exc:
-                last_error = str(exc)
+            except ValueError as error:
+                last_error = str(error)
+
+            correction = f"Your reply was invalid ({last_error}). Return only the corrected JSON object."
             messages = messages + [
                 {"role": "assistant", "content": reply},
-                {"role": "user", "content": f"Your reply was invalid ({last_error}). Return only the corrected JSON object."},
+                {"role": "user", "content": correction},
             ]
         raise LLMError(f"model did not return valid JSON: {last_error}")
 
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
     async def _chat(self, messages: list[dict], json_mode: bool) -> str:
-        body: dict[str, Any] = {"model": self._model, "messages": messages, "temperature": self._temperature, "stream": False}
+        body: dict[str, Any] = {
+            "model": self._model,
+            "messages": messages,
+            "temperature": self._temperature,
+            "stream": False,
+        }
         if self._max_tokens:
             body["max_tokens"] = self._max_tokens
         if json_mode:
             body["response_format"] = {"type": "json_object"}
-        resp = await self._client.post("/chat/completions", json=body)
-        if resp.status_code == 400 and json_mode:    # some servers reject response_format
-            body.pop("response_format")
-            resp = await self._client.post("/chat/completions", json=body)
-        if resp.status_code >= 400:
-            raise LLMError(f"LLM server returned {resp.status_code}: {resp.text[:200]}")
-        return resp.json()["choices"][0]["message"]["content"] or ""
 
-    async def aclose(self) -> None:
-        await self._client.aclose()
+        response = await self._client.post("/chat/completions", json=body)
+        if response.status_code == 400 and json_mode:    # some servers reject response_format
+            body.pop("response_format")
+            response = await self._client.post("/chat/completions", json=body)
+        if response.status_code >= 400:
+            raise LLMError(f"LLM server returned {response.status_code}: {response.text[:200]}")
+
+        content = response.json()["choices"][0]["message"]["content"]
+        return content or ""
+
+
+def _extract_json(text: str) -> dict:
+    text = _THINK.sub("", text).strip()
+    start = text.find("{")
+    end = text.rfind("}")
+    if start == -1 or end <= start:
+        raise ValueError("no JSON object in the model output")
+    return json.loads(text[start : end + 1])

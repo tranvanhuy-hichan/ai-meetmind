@@ -19,13 +19,19 @@ class OpenAICompatEmbedder:
         client: httpx.AsyncClient | None = None,
     ):
         self.model = model
-        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-        self._client = client or httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s)
+        headers = {}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        if client is None:
+            client = httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout_s)
+        self._client = client
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         response = await self._client.post("/embeddings", json={"model": self.model, "input": texts})
         response.raise_for_status()
-        return [item["embedding"] for item in sorted(response.json()["data"], key=lambda item: item["index"])]
+        items = response.json()["data"]
+        ordered_items = sorted(items, key=_index_of)
+        return [item["embedding"] for item in ordered_items]
 
 
 class DemoEmbedder:
@@ -36,6 +42,11 @@ class DemoEmbedder:
         for text in texts:
             vector = [0.0] * _DEMO_SIZE
             for word in fold(text).split():
-                vector[zlib.crc32(word.encode()) % _DEMO_SIZE] += 1.0
+                position = zlib.crc32(word.encode()) % _DEMO_SIZE
+                vector[position] += 1.0
             vectors.append(vector)
         return vectors
+
+
+def _index_of(item: dict) -> int:
+    return item["index"]

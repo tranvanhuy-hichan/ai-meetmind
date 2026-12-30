@@ -64,7 +64,7 @@ async def test_create_room_explains_what_to_enable_when_google_refuses():
 
 
 class _Access:
-    async def manager(self, meeting_id, user_id):
+    async def require_manager(self, meeting_id, user_id):
         return None
 
 

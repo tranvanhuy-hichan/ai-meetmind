@@ -38,17 +38,25 @@ _ZOOM_DEFAULTS = {
 
 
 def transcription_key(cfg: dict[str, Any]) -> str:
-    return cfg.get("whisper_api_key") or os.environ.get("WHISPER_API_KEY", "")
+    configured_key = cfg.get("whisper_api_key")
+    if configured_key:
+        return configured_key
+    return os.environ.get("WHISPER_API_KEY", "")
 
 
 def build_transcription(cfg: dict[str, Any], workers: WorkerRegistry | None = None) -> TranscriptionPool:
-    audio_url = cfg.get("whisper_ws_base_url") or os.environ.get("WHISPER_WS_BASE_URL", "ws://host.docker.internal:8178")
-    local = TranscriptionServer(
+    audio_url = cfg.get("whisper_ws_base_url")
+    if not audio_url:
+        audio_url = os.environ.get("WHISPER_WS_BASE_URL", "ws://host.docker.internal:8178")
+
+    health_url = cfg.get("whisper_health_url", _WHISPER_HEALTH_URL)
+    local_server = TranscriptionServer(
         name="this machine",
-        url=cfg.get("whisper_health_url", _WHISPER_HEALTH_URL).removesuffix("/health"),
+        url=health_url.removesuffix("/health"),
         audio_url=audio_url.rstrip("/"),
     )
-    return TranscriptionPool(local, transcription_key(cfg), workers)
+    api_key = transcription_key(cfg)
+    return TranscriptionPool(local_server, api_key, workers)
 
 
 def build_bot(
@@ -57,18 +65,34 @@ def build_bot(
     transcription: TranscriptionPool | None = None,
     is_same_room: Callable[[str], Awaitable[bool]] | None = None,
 ) -> MeetingBot:
-    zoom_defaults = (
-        {"bot_options": {"zoom_settings": {"sdk": "web"}}}
-        if cfg.get("transcript_source") == "whisper" else _ZOOM_DEFAULTS
-    )
-    zoom_cfg = cfg.get("zoom") or zoom_defaults
-    transcription = transcription or build_transcription(cfg)
-    meet = _bot_adapter({k: v for k, v in cfg.items() if k != "zoom"}, transcription)
-    zoom = _bot_adapter({k: v for k, v in {**cfg, **zoom_cfg}.items() if k != "zoom"}, transcription)
-    bots = {MEET: meet, ZOOM: zoom}
+    zoom_overrides = _zoom_overrides(cfg)
+    if transcription is None:
+        transcription = build_transcription(cfg)
+
+    meet_config = _without_zoom(cfg)
+    meet_bot = _bot_adapter(meet_config, transcription)
+    zoom_config = _without_zoom({**cfg, **zoom_overrides})
+    zoom_bot = _bot_adapter(zoom_config, transcription)
+
+    bots = {MEET: meet_bot, ZOOM: zoom_bot}
     if livekit is not None:
         bots[LIVEKIT] = _livekit_bot(cfg, livekit, transcription, is_same_room)
     return PlatformBotRouter(bots)
+
+
+def _zoom_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
+    configured = cfg.get("zoom")
+    if configured:
+        return configured
+    if cfg.get("transcript_source") == "whisper":
+        return {"bot_options": {"zoom_settings": {"sdk": "web"}}}
+    return _ZOOM_DEFAULTS
+
+
+def _without_zoom(cfg: dict[str, Any]) -> dict[str, Any]:
+    copy = dict(cfg)
+    copy.pop("zoom", None)
+    return copy
 
 
 def _livekit_bot(
@@ -79,7 +103,8 @@ def _livekit_bot(
 ) -> MeetingBot:
     if cfg.get("adapter", "fake") == "fake":
         return _bot_adapter(cfg, transcription)
-    return LiveKitBot(rooms, WhisperClient(transcription, cfg.get("whisper_language")), is_same_room=is_same_room)
+    whisper_client = WhisperClient(transcription, cfg.get("whisper_language"))
+    return LiveKitBot(rooms, whisper_client, is_same_room=is_same_room)
 
 
 def _bot_adapter(cfg: dict[str, Any], pool: TranscriptionPool) -> MeetingBot:
@@ -87,30 +112,49 @@ def _bot_adapter(cfg: dict[str, Any], pool: TranscriptionPool) -> MeetingBot:
     if kind == "fake":
         return FakeBot(speed=float(cfg.get("speed", 1.0)), gap_s=float(cfg.get("gap_s", 3.0)))
     if kind == "attendee":
-        source = cfg.get("transcript_source", "caption")
-        if source not in {"caption", "whisper"}:
-            raise ValueError(f"unknown transcript source: {source}")
-        transcription = cfg.get("transcription_settings")
-        if source == "whisper":
-            # Attendee sends per-speaker audio to our local OpenAI-compatible service.
-            # Do not let legacy Meet/Zoom caption settings override the audio provider.
-            transcription = {"openai": {"model": "local-whisper"}}
-            if cfg.get("whisper_language"):
-                transcription["openai"]["language"] = cfg["whisper_language"]
-        return AttendeeBot(
-            base_url=cfg["base_url"],
-            api_key=cfg["api_key"],
-            bot_name=cfg.get("bot_name", "MeetMind"),
-            poll_interval_s=float(cfg.get("poll_interval_s", 0.5)),
-            stable_s=float(cfg.get("stable_s", 1.5)),
-            bot_options=cfg.get("bot_options"),
-            transcription_settings=transcription,
-            transcript_source="whisper" if source == "whisper" else "attendee",
-            final_segments=source == "whisper",
-            streaming=source == "whisper" and bool(cfg.get("whisper_streaming", True)),
-            transcription=pool if source == "whisper" else None,
-        )
+        return _attendee_bot(cfg, pool)
     raise ValueError(f"unknown bot adapter: {kind}")
+
+
+def _attendee_bot(cfg: dict[str, Any], pool: TranscriptionPool) -> AttendeeBot:
+    source = cfg.get("transcript_source", "caption")
+    if source not in {"caption", "whisper"}:
+        raise ValueError(f"unknown transcript source: {source}")
+
+    transcription_settings = cfg.get("transcription_settings")
+    transcript_source = "attendee"
+    final_segments = False
+    streaming = False
+    transcription = None
+    if source == "whisper":
+        # Attendee sends per-speaker audio to our local OpenAI-compatible service.
+        # Do not let legacy Meet/Zoom caption settings override the audio provider.
+        transcription_settings = _local_whisper_settings(cfg)
+        transcript_source = "whisper"
+        final_segments = True
+        streaming = bool(cfg.get("whisper_streaming", True))
+        transcription = pool
+
+    return AttendeeBot(
+        base_url=cfg["base_url"],
+        api_key=cfg["api_key"],
+        bot_name=cfg.get("bot_name", "MeetMind"),
+        poll_interval_s=float(cfg.get("poll_interval_s", 0.5)),
+        stable_s=float(cfg.get("stable_s", 1.5)),
+        bot_options=cfg.get("bot_options"),
+        transcription_settings=transcription_settings,
+        transcript_source=transcript_source,
+        final_segments=final_segments,
+        streaming=streaming,
+        transcription=transcription,
+    )
+
+
+def _local_whisper_settings(cfg: dict[str, Any]) -> dict[str, Any]:
+    openai_settings = {"model": "local-whisper"}
+    if cfg.get("whisper_language"):
+        openai_settings["language"] = cfg["whisper_language"]
+    return {"openai": openai_settings}
 
 
 def build_asr(cfg: dict[str, Any]) -> ASR | None:

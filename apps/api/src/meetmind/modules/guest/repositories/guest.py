@@ -12,50 +12,64 @@ class GuestRepository:
         self._session = session
 
     async def link(self, meeting_id: str) -> str | None:
-        async with self._session() as s:
-            row = await s.get(GuestLink, meeting_id)
-        return row.code if row else None
+        async with self._session() as session:
+            guest_link = await session.get(GuestLink, meeting_id)
+        if guest_link is None:
+            return None
+        return guest_link.code
 
     async def meeting_of(self, code: str) -> str | None:
-        stmt = select(GuestLink.meeting_id).where(GuestLink.code == code)
-        async with self._session() as s:
-            return (await s.execute(stmt)).scalar_one_or_none()
+        statement = select(GuestLink.meeting_id).where(GuestLink.code == code)
+        async with self._session() as session:
+            result = await session.execute(statement)
+            meeting_id = result.scalar_one_or_none()
+        return meeting_id
 
     async def set_link(self, meeting_id: str, code: str) -> None:
-        async with self._session() as s:
-            await s.merge(GuestLink(meeting_id=meeting_id, code=code))
-            await s.commit()
+        guest_link = GuestLink(meeting_id=meeting_id, code=code)
+        async with self._session() as session:
+            await session.merge(guest_link)
+            await session.commit()
 
     async def remove_link(self, meeting_id: str) -> None:
-        waiting = GuestRequest.status == GuestStatus.PENDING.value
-        async with self._session() as s:
-            await s.execute(delete(GuestLink).where(GuestLink.meeting_id == meeting_id))
-            await s.execute(
-                update(GuestRequest)
-                .where(GuestRequest.meeting_id == meeting_id, waiting)
-                .values(status=GuestStatus.REJECTED.value)
-            )
-            await s.commit()
+        delete_link = delete(GuestLink).where(GuestLink.meeting_id == meeting_id)
+        reject_waiting = (
+            update(GuestRequest)
+            .where(GuestRequest.meeting_id == meeting_id, GuestRequest.status == GuestStatus.PENDING.value)
+            .values(status=GuestStatus.REJECTED.value)
+        )
+        async with self._session() as session:
+            await session.execute(delete_link)
+            await session.execute(reject_waiting)
+            await session.commit()
 
     async def add_request(self, meeting_id: str, name: str, secret_hash: str) -> GuestRequest:
-        row = GuestRequest(id=new_id(), meeting_id=meeting_id, name=name, secret_hash=secret_hash, status=GuestStatus.PENDING.value)
-        async with self._session() as s:
-            s.add(row)
-            await s.commit()
-        return row
+        request = GuestRequest(
+            id=new_id(),
+            meeting_id=meeting_id,
+            name=name,
+            secret_hash=secret_hash,
+            status=GuestStatus.PENDING.value,
+        )
+        async with self._session() as session:
+            session.add(request)
+            await session.commit()
+        return request
 
     async def get_request(self, request_id: str) -> GuestRequest | None:
-        async with self._session() as s:
-            row = await s.get(GuestRequest, request_id)
-        return row if row else None
+        async with self._session() as session:
+            request = await session.get(GuestRequest, request_id)
+        return request
 
     async def requests(self, meeting_id: str) -> list[GuestRequest]:
-        stmt = select(GuestRequest).where(GuestRequest.meeting_id == meeting_id).order_by(GuestRequest.created_at)
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).scalars().all()
-        return [row for row in rows]
+        statement = select(GuestRequest).where(GuestRequest.meeting_id == meeting_id).order_by(GuestRequest.created_at)
+        async with self._session() as session:
+            result = await session.execute(statement)
+            requests = result.scalars().all()
+        return list(requests)
 
     async def decide(self, request_id: str, status: str, user_id: str | None) -> None:
-        async with self._session() as s:
-            await s.execute(update(GuestRequest).where(GuestRequest.id == request_id).values(status=status, user_id=user_id))
-            await s.commit()
+        statement = update(GuestRequest).where(GuestRequest.id == request_id).values(status=status, user_id=user_id)
+        async with self._session() as session:
+            await session.execute(statement)
+            await session.commit()

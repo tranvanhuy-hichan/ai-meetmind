@@ -12,77 +12,104 @@ class PollRepository:
         self._session = session
 
     async def add(self, meeting_id: str, question: str, options: list[str], is_multiple: bool) -> Poll:
-        row = Poll(id=new_id(), meeting_id=meeting_id, question=question, options=options, is_multiple=is_multiple)
+        poll = Poll(id=new_id(), meeting_id=meeting_id, question=question, options=options, is_multiple=is_multiple)
         async with self._session() as session:
-            session.add(row)
+            session.add(poll)
             await session.commit()
-        row.votes = [0] * len(options)
-        row.voter_count = 0
-        return row
+        poll.votes = [0] * len(options)
+        poll.voter_count = 0
+        return poll
 
     async def get(self, poll_id: str) -> Poll | None:
-        async with self._session() as s:
-            row = await s.get(Poll, poll_id)
-            return await self._count(s, row) if row else None
+        async with self._session() as session:
+            poll = await session.get(Poll, poll_id)
+            if poll is None:
+                return None
+            counted_poll = await self._count(session, poll)
+        return counted_poll
 
     async def list_for(self, meeting_id: str) -> list[Poll]:
-        stmt = select(Poll).where(Poll.meeting_id == meeting_id).order_by(Poll.created_at.desc())
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).scalars().all()
-            return [await self._count(s, row) for row in rows]
+        statement = select(Poll).where(Poll.meeting_id == meeting_id).order_by(Poll.created_at.desc())
+        async with self._session() as session:
+            result = await session.execute(statement)
+            polls = result.scalars().all()
+            counted_polls = []
+            for poll in polls:
+                counted_poll = await self._count(session, poll)
+                counted_polls.append(counted_poll)
+        return counted_polls
 
     async def choices(self, meeting_id: str, user_id: str) -> dict[str, list[int]]:
-        stmt = (
+        statement = (
             select(PollVote.poll_id, PollVote.option_idx)
             .join(Poll, Poll.id == PollVote.poll_id)
             .where(Poll.meeting_id == meeting_id, PollVote.user_id == user_id)
             .order_by(PollVote.option_idx)
         )
+        async with self._session() as session:
+            result = await session.execute(statement)
+            rows = result.all()
+
         chosen: dict[str, list[int]] = {}
-        async with self._session() as s:
-            for poll_id, option_idx in (await s.execute(stmt)).all():
-                chosen.setdefault(poll_id, []).append(option_idx)
+        for poll_id, option_idx in rows:
+            if poll_id not in chosen:
+                chosen[poll_id] = []
+            chosen[poll_id].append(option_idx)
         return chosen
 
     async def vote(self, poll_id: str, user_id: str, choices: list[int]) -> Poll | None:
-        async with self._session() as s:
-            if not await self._bump_revision(s, poll_id):
+        delete_old_votes = delete(PollVote).where(PollVote.poll_id == poll_id, PollVote.user_id == user_id)
+        new_votes = [PollVote(poll_id=poll_id, user_id=user_id, option_idx=option_idx) for option_idx in choices]
+        async with self._session() as session:
+            is_open = await self._bump_revision(session, poll_id)
+            if not is_open:
                 return None
-            await s.execute(delete(PollVote).where(PollVote.poll_id == poll_id, PollVote.user_id == user_id))
-            s.add_all(PollVote(poll_id=poll_id, user_id=user_id, option_idx=idx) for idx in choices)
-            await s.flush()
-            poll = await self._count(s, await s.get(Poll, poll_id))
-            await s.commit()
-        return poll
+            await session.execute(delete_old_votes)
+            session.add_all(new_votes)
+            await session.flush()
+            poll = await session.get(Poll, poll_id)
+            counted_poll = await self._count(session, poll)
+            await session.commit()
+        return counted_poll
 
     async def close(self, poll_id: str) -> Poll | None:
-        async with self._session() as s:
+        async with self._session() as session:
             statement = (
                 update(Poll)
                 .where(Poll.id == poll_id, Poll.closed_at.is_(None))
                 .values(revision=Poll.revision + 1, closed_at=utc_now())
             )
-            if (await s.execute(statement)).rowcount != 1:
+            result = await session.execute(statement)
+            if result.rowcount != 1:
                 return None
-            poll = await self._count(s, await s.get(Poll, poll_id))
-            await s.commit()
-        return poll
+            poll = await session.get(Poll, poll_id)
+            counted_poll = await self._count(session, poll)
+            await session.commit()
+        return counted_poll
 
     @staticmethod
-    async def _bump_revision(s: AsyncSession, poll_id: str) -> bool:
+    async def _bump_revision(session: AsyncSession, poll_id: str) -> bool:
         statement = (
             update(Poll)
             .where(Poll.id == poll_id, Poll.closed_at.is_(None))
             .values(revision=Poll.revision + 1)
         )
-        return (await s.execute(statement)).rowcount == 1
+        result = await session.execute(statement)
+        return result.rowcount == 1
 
     @staticmethod
-    async def _count(s: AsyncSession, row: Poll) -> Poll:
-        by_option = select(PollVote.option_idx, func.count()).where(PollVote.poll_id == row.id)
-        totals = dict((await s.execute(by_option.group_by(PollVote.option_idx))).tuples().all())
-        voters = select(func.count(func.distinct(PollVote.user_id))).where(PollVote.poll_id == row.id)
-        votes = [totals.get(idx, 0) for idx in range(len(row.options))]
-        row.votes = votes
-        row.voter_count = (await s.execute(voters)).scalar_one()
-        return row
+    async def _count(session: AsyncSession, poll: Poll) -> Poll:
+        votes_by_option = (
+            select(PollVote.option_idx, func.count())
+            .where(PollVote.poll_id == poll.id)
+            .group_by(PollVote.option_idx)
+        )
+        voters = select(func.count(func.distinct(PollVote.user_id))).where(PollVote.poll_id == poll.id)
+
+        option_result = await session.execute(votes_by_option)
+        totals = dict(option_result.tuples().all())
+        poll.votes = [totals.get(option_idx, 0) for option_idx in range(len(poll.options))]
+
+        voter_result = await session.execute(voters)
+        poll.voter_count = voter_result.scalar_one()
+        return poll

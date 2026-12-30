@@ -11,13 +11,15 @@ class VectorRepository:
         self._session = session
 
     async def load(self, meeting_id: str, model: str) -> dict[str, list[float]]:
-        stmt = select(SegmentVector).where(SegmentVector.meeting_id == meeting_id, SegmentVector.model == model)
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).scalars().all()
+        statement = select(SegmentVector).where(SegmentVector.meeting_id == meeting_id, SegmentVector.model == model)
+        async with self._session() as session:
+            result = await session.execute(statement)
+            rows = result.scalars().all()
         return {row.segment_id: row.vector for row in rows}
 
     async def save(self, meeting_id: str, model: str, vectors: dict[str, list[float]]) -> None:
-        async with self._session() as s:
+        async with self._session() as session:
             for segment_id, vector in vectors.items():
-                await s.merge(SegmentVector(segment_id=segment_id, meeting_id=meeting_id, model=model, vector=vector))
-            await s.commit()
+                row = SegmentVector(segment_id=segment_id, meeting_id=meeting_id, model=model, vector=vector)
+                await session.merge(row)
+            await session.commit()

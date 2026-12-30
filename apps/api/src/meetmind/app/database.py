@@ -33,17 +33,17 @@ class Database:
         return self._session
 
     async def create_schema(self) -> None:
-        async with self._engine.begin() as conn:
-            if conn.dialect.name == "postgresql":
+        async with self._engine.begin() as connection:
+            if connection.dialect.name == "postgresql":
                 # several API processes start together; the second waits and then finds everything in place
-                await conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK})
-            await conn.run_sync(Base.metadata.create_all)
-            await conn.run_sync(add_missing_columns)
-            await conn.run_sync(fill_search_text)
+                await connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK})
+            await connection.run_sync(Base.metadata.create_all)
+            await connection.run_sync(add_missing_columns)
+            await connection.run_sync(fill_search_text)
 
     async def drop_schema(self) -> None:
-        async with self._engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
+        async with self._engine.begin() as connection:
+            await connection.run_sync(Base.metadata.drop_all)
 
     async def dispose(self) -> None:
         await self._engine.dispose()

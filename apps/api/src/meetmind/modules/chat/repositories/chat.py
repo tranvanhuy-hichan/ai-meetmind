@@ -12,19 +12,21 @@ class ChatRepository:
         self._session = session
 
     async def add(self, meeting_id: str, user_id: str, name: str, text: str) -> ChatMessage:
-        row = ChatMessage(id=new_id(), meeting_id=meeting_id, user_id=user_id, name=name, text=text)
-        async with self._session() as s:
-            s.add(row)
-            await s.commit()
-        return row
+        message = ChatMessage(id=new_id(), meeting_id=meeting_id, user_id=user_id, name=name, text=text)
+        async with self._session() as session:
+            session.add(message)
+            await session.commit()
+        return message
 
     async def latest(self, meeting_id: str, limit: int) -> list[ChatMessage]:
-        stmt = (
+        statement = (
             select(ChatMessage)
             .where(ChatMessage.meeting_id == meeting_id)
             .order_by(ChatMessage.created_at.desc())
             .limit(limit)
         )
-        async with self._session() as s:
-            rows = (await s.execute(stmt)).scalars().all()
-        return [row for row in reversed(rows)]
+        async with self._session() as session:
+            result = await session.execute(statement)
+            newest_first = result.scalars().all()
+        oldest_first = list(reversed(newest_first))
+        return oldest_first

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import asdict
-
 from pydantic import BaseModel
 
 from meetmind.common.timestamps import utc_iso
@@ -13,4 +11,11 @@ class MessageBody(BaseModel):
 
 
 def message_view(message: ChatMessage) -> dict:
-    return {**asdict(message), "created_at": utc_iso(message.created_at)}
+    return {
+        "id": message.id,
+        "meeting_id": message.meeting_id,
+        "user_id": message.user_id,
+        "name": message.name,
+        "text": message.text,
+        "created_at": utc_iso(message.created_at),
+    }

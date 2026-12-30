@@ -20,7 +20,7 @@ from meetmind.app.adapters import (
 from meetmind.app.database import Database
 from meetmind.app.settings import Settings
 from meetmind.app.shared_state import SharedState, build_shared_state
-from meetmind.common.ports import EmailSender, EventBus, ObjectStore
+from meetmind.common.ports import LLM, EmailSender, EventBus, ObjectStore
 from meetmind.integrations.audio.ffmpeg_encoder import FfmpegEncoder
 from meetmind.integrations.auth.google_identity_client import GoogleIdentityVerifier
 from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
@@ -43,6 +43,7 @@ from meetmind.modules.document.services.document import DocumentService
 from meetmind.modules.guest.repositories.guest import GuestRepository
 from meetmind.modules.guest.services.guest import GuestService
 from meetmind.modules.live.models.worker import parse_worker
+from meetmind.modules.live.ports.live import MeetingBot
 from meetmind.modules.live.repositories.transcript import TranscriptRepository
 from meetmind.modules.live.services.pipeline import LivePipeline
 from meetmind.modules.live.services.translation import TranslationService
@@ -171,26 +172,6 @@ class Container:
         await self.database.dispose()
 
 
-def _livekit_rooms(settings: Settings) -> LiveKitRooms | None:
-    if not (settings.livekit_url and settings.livekit_api_key and settings.livekit_api_secret):
-        return None
-    return LiveKitRooms(settings.livekit_url, settings.livekit_api_key, settings.livekit_api_secret)
-
-
-def _announcer(settings: Settings, shared: SharedState) -> WorkerAnnouncer | None:
-    if not settings.worker_address:
-        return None
-    if shared.redis is None:
-        raise ValueError("an API worker needs MEETMIND_REDIS_URL: the state is shared with the main machine there")
-    return WorkerAnnouncer(shared.workers, parse_worker(settings.node_id, settings.worker_address))
-
-
-def _gateway(settings: Settings, shared: SharedState) -> GatewayWorkers | None:
-    if settings.gateway_workers_file is None:
-        return None
-    return GatewayWorkers(shared.workers, settings.gateway_workers_file)
-
-
 def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     data_dir = Path(settings.data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -208,77 +189,120 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     presence = PresenceRegistry(shared.presence)
     access = AccessService(meeting_repository)
 
-    livekit = _livekit_rooms(settings)
+    livekit = _build_livekit_rooms(settings)
     transcription = build_transcription(config["bot"], shared.workers)
-
-    async def is_same_room(meeting_id: str) -> bool:
-        meeting = await meeting_repository.get_meeting(meeting_id)
-        return meeting is not None and meeting.same_room
-
-    bot = build_bot(config["bot"], livekit, transcription, is_same_room)
+    bot = _build_meeting_bot(config, meeting_repository, livekit, transcription)
     realtime_llm = build_llm(config["llm"], prompts, "realtime_model")
     report_llm = build_llm(config["llm"], prompts, "report_model")
 
-    translator_cfg = config["translator"]
-    translation = TranslationService(
-        build_translator(translator_cfg, realtime_llm),
-        transcript_repository,
-        bus,
-        partials=bool(translator_cfg.get("partial", translator_cfg.get("adapter", "demo") != "demo")),
-    )
-    task_store = TaskRepository(database.session)
+    translation = _build_translation(config, realtime_llm, transcript_repository, bus)
+    task_repository = TaskRepository(database.session)
+    output_language = config["minutes"].get("output_lang", "Vietnamese")
     minutes = MinutesService(
-        meeting_repository, transcript_repository, minutes_repository, report_llm, task_store,
-        output_lang=config["minutes"].get("output_lang", "Vietnamese"),
+        meeting_repository,
+        transcript_repository,
+        minutes_repository,
+        report_llm,
+        task_repository,
+        output_lang=output_language,
     )
+    asr = build_asr(config["asr"])
+    auto_minutes = bool(config["minutes"].get("auto", True))
     post_meeting = PostMeetingService(
-        meeting_repository, transcript_repository, bot, build_asr(config["asr"]), minutes, bus, auto_minutes=bool(config["minutes"].get("auto", True))
+        meeting_repository,
+        transcript_repository,
+        bot,
+        asr,
+        minutes,
+        bus,
+        auto_minutes=auto_minutes,
     )
     store = build_store(config["storage"], data_dir)
-    recording_store = RecordingRepository(database.session)
-    recordings = RecordingArchive(recording_store, access, store, FfmpegEncoder(), bus)
+    recording_repository = RecordingRepository(database.session)
+    encoder = FfmpegEncoder()
+    recordings = RecordingArchive(recording_repository, access, store, encoder, bus)
     recordings_dir = data_dir / "recordings"
     pipeline = LivePipeline(
-        bot, meeting_repository, transcript_repository, bus, presence, translation, shared.leases,
-        on_ended=post_meeting.finalize, recordings_dir=recordings_dir, on_recorded=recordings.save,
+        bot,
+        meeting_repository,
+        transcript_repository,
+        bus,
+        presence,
+        translation,
+        shared.leases,
+        on_ended=post_meeting.finalize,
+        recordings_dir=recordings_dir,
+        on_recorded=recordings.save,
     )
     recovery = RecoveryService(meeting_repository, shared.leases, post_meeting.finalize, bot.release_orphans)
 
     mailer = build_mailer(config["email"])
     invitations = InvitationService(organization_repository, meeting_repository, mailer)
-    identity = (
-        GoogleIdentityVerifier(settings.google_client_id, settings.google_allowed_domains) if settings.google_client_id else None
+    identity = _build_identity_verifier(settings)
+    meet_rooms = _build_google_meet_rooms(settings, meeting_repository, access)
+    zoom_rooms = _build_zoom_rooms(settings, meeting_repository, access)
+    email_code_enabled = _is_email_code_enabled(settings, identity)
+
+    recorder = RecordingControl(recording_repository, access, pipeline, bus)
+    auth = AuthService(
+        user_repository,
+        organization_repository,
+        mailer,
+        invitations,
+        email_code_enabled=email_code_enabled,
     )
-    meet_rooms = (
-        MeetRoomService(
-            meeting_repository,
-            access,
-            GoogleMeetRooms(
-                settings.google_client_id,
-                settings.google_client_secret,
-                f"{settings.public_api_url.rstrip('/')}/api/google/callback",
-                settings.meet_access_type,
-            ),
-            settings.jwt_secret,
-        )
-        if settings.google_client_id and settings.google_client_secret
-        else None
+    video_rooms = _build_video_rooms(access, livekit)
+    orgs = OrgService(organization_repository, invitations, settings.app_url)
+    meeting_index_repository = MeetingIndexRepository(database.session)
+    directory = MeetingDirectory(meeting_index_repository, organization_repository, minutes_repository, presence)
+    meetings = MeetingService(
+        organization_repository,
+        meeting_repository,
+        access,
+        pipeline,
+        bus,
+        invitations,
+        settings.app_url,
     )
-    zoom_rooms = (
-        MeetRoomService(
-            meeting_repository,
-            access,
-            ZoomMeetRooms(
-                settings.zoom_client_id,
-                settings.zoom_client_secret,
-                settings.zoom_redirect_uri or f"{settings.public_api_url.rstrip('/')}/api/zoom/callback",
-            ),
-            settings.jwt_secret,
-        )
-        if settings.zoom_client_id and settings.zoom_client_secret
-        else None
+    document_processor = LibreOfficeProcessor()
+    documents = DocumentService(
+        document_repository,
+        store,
+        document_processor,
+        access,
+        bus,
+        max_bytes=settings.max_upload_mb * 1024 * 1024,
     )
-    email_code = {"on": True, "off": False}.get(settings.email_code.lower(), identity is None)
+    presenter = PresenterService(meeting_repository, document_repository, bus, shared.presenters, presence)
+    hands = HandService(bus, shared.hands, presence)
+    guest_repository = GuestRepository(database.session)
+    guests = GuestService(user_repository, meeting_repository, access, guest_repository, bus)
+    chat_repository = ChatRepository(database.session)
+    chat = ChatService(chat_repository, access, bus)
+    embedder = build_embedder(config["llm"])
+    vector_repository = VectorRepository(database.session)
+    questions = QuestionService(
+        transcript_repository,
+        minutes_repository,
+        access,
+        report_llm,
+        embedder,
+        vector_repository,
+    )
+    poll_repository = PollRepository(database.session)
+    polls = PollService(poll_repository, access, bus)
+    tasks = TaskService(task_repository, access)
+    reminders = ReminderService(
+        organization_repository,
+        meeting_repository,
+        task_repository,
+        mailer,
+        settings.app_url,
+    )
+    exporters = {"docx": DocxExporter(), "md": MarkdownExporter()}
+    worker_key = transcription_key(config["bot"])
+    announcer = _build_announcer(settings, shared)
+    gateway = _build_gateway(settings, shared)
 
     return Container(
         settings=settings,
@@ -298,42 +322,148 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         pipeline=pipeline,
         store=store,
         recordings=recordings,
-        recorder=RecordingControl(recording_store, access, pipeline, bus),
+        recorder=recorder,
         recordings_dir=recordings_dir,
         mailer=mailer,
-        auth=AuthService(user_repository, organization_repository, mailer, invitations, email_code_enabled=email_code),
+        auth=auth,
         identity=identity,
         meet_rooms=meet_rooms,
         zoom_rooms=zoom_rooms,
-        video_rooms=VideoRoomService(access, livekit) if livekit else None,
-        orgs=OrgService(organization_repository, invitations, settings.app_url),
-        directory=MeetingDirectory(MeetingIndexRepository(database.session), organization_repository, minutes_repository, presence),
-        meetings=MeetingService(organization_repository, meeting_repository, access, pipeline, bus, invitations, settings.app_url),
-        documents=DocumentService(
-            document_repository,
-            store,
-            LibreOfficeProcessor(),
-            access,
-            bus,
-            max_bytes=settings.max_upload_mb * 1024 * 1024,
-        ),
-        presenter=PresenterService(meeting_repository, document_repository, bus, shared.presenters, presence),
-        hands=HandService(bus, shared.hands, presence),
-        guests=GuestService(user_repository, meeting_repository, access, GuestRepository(database.session), bus),
-        chat=ChatService(ChatRepository(database.session), access, bus),
-        questions=QuestionService(
-            transcript_repository, minutes_repository, access, report_llm, build_embedder(config["llm"]),
-            VectorRepository(database.session),
-        ),
-        polls=PollService(PollRepository(database.session), access, bus),
+        video_rooms=video_rooms,
+        orgs=orgs,
+        directory=directory,
+        meetings=meetings,
+        documents=documents,
+        presenter=presenter,
+        hands=hands,
+        guests=guests,
+        chat=chat,
+        questions=questions,
+        polls=polls,
         minutes=minutes,
-        tasks=TaskService(task_store, access),
-        reminders=ReminderService(organization_repository, meeting_repository, task_store, mailer, settings.app_url),
-        exporters={"docx": DocxExporter(), "md": MarkdownExporter()},
+        tasks=tasks,
+        reminders=reminders,
+        exporters=exporters,
         finalize=post_meeting.finalize,
         recovery=recovery,
         transcription=transcription,
-        transcription_key=transcription_key(config["bot"]),
-        announcer=_announcer(settings, shared),
-        gateway=_gateway(settings, shared),
+        transcription_key=worker_key,
+        announcer=announcer,
+        gateway=gateway,
     )
+
+
+def _build_livekit_rooms(settings: Settings) -> LiveKitRooms | None:
+    if not settings.livekit_url:
+        return None
+    if not settings.livekit_api_key:
+        return None
+    if not settings.livekit_api_secret:
+        return None
+    return LiveKitRooms(settings.livekit_url, settings.livekit_api_key, settings.livekit_api_secret)
+
+
+def _build_meeting_bot(
+    config: dict[str, Any],
+    meeting_repository: MeetingRepository,
+    livekit: LiveKitRooms | None,
+    transcription: TranscriptionPool,
+) -> MeetingBot:
+    async def is_same_room(meeting_id: str) -> bool:
+        meeting = await meeting_repository.get_meeting(meeting_id)
+        if meeting is None:
+            return False
+        return meeting.same_room
+
+    return build_bot(config["bot"], livekit, transcription, is_same_room)
+
+
+def _build_translation(
+    config: dict[str, Any],
+    realtime_llm: LLM,
+    transcript_repository: TranscriptRepository,
+    bus: EventBus,
+) -> TranslationService:
+    translator_config = config["translator"]
+    translator = build_translator(translator_config, realtime_llm)
+    is_real_translator = translator_config.get("adapter", "demo") != "demo"
+    partials = bool(translator_config.get("partial", is_real_translator))
+    return TranslationService(translator, transcript_repository, bus, partials=partials)
+
+
+def _build_identity_verifier(settings: Settings) -> GoogleIdentityVerifier | None:
+    if not settings.google_client_id:
+        return None
+    return GoogleIdentityVerifier(settings.google_client_id, settings.google_allowed_domains)
+
+
+def _build_google_meet_rooms(
+    settings: Settings,
+    meeting_repository: MeetingRepository,
+    access: AccessService,
+) -> MeetRoomService | None:
+    if not settings.google_client_id:
+        return None
+    if not settings.google_client_secret:
+        return None
+
+    redirect_uri = _api_url(settings, "/api/google/callback")
+    google_rooms = GoogleMeetRooms(
+        settings.google_client_id,
+        settings.google_client_secret,
+        redirect_uri,
+        settings.meet_access_type,
+    )
+    return MeetRoomService(meeting_repository, access, google_rooms, settings.jwt_secret)
+
+
+def _build_zoom_rooms(
+    settings: Settings,
+    meeting_repository: MeetingRepository,
+    access: AccessService,
+) -> MeetRoomService | None:
+    if not settings.zoom_client_id:
+        return None
+    if not settings.zoom_client_secret:
+        return None
+
+    redirect_uri = settings.zoom_redirect_uri
+    if not redirect_uri:
+        redirect_uri = _api_url(settings, "/api/zoom/callback")
+    zoom_rooms = ZoomMeetRooms(settings.zoom_client_id, settings.zoom_client_secret, redirect_uri)
+    return MeetRoomService(meeting_repository, access, zoom_rooms, settings.jwt_secret)
+
+
+def _api_url(settings: Settings, path: str) -> str:
+    base_url = settings.public_api_url.rstrip('/')
+    return f"{base_url}{path}"
+
+
+def _is_email_code_enabled(settings: Settings, identity: IdentityVerifier | None) -> bool:
+    choice = settings.email_code.lower()
+    if choice == "on":
+        return True
+    if choice == "off":
+        return False
+    return identity is None
+
+
+def _build_video_rooms(access: AccessService, livekit: LiveKitRooms | None) -> VideoRoomService | None:
+    if livekit is None:
+        return None
+    return VideoRoomService(access, livekit)
+
+
+def _build_announcer(settings: Settings, shared: SharedState) -> WorkerAnnouncer | None:
+    if not settings.worker_address:
+        return None
+    if shared.redis is None:
+        raise ValueError("an API worker needs MEETMIND_REDIS_URL: the state is shared with the main machine there")
+    worker = parse_worker(settings.node_id, settings.worker_address)
+    return WorkerAnnouncer(shared.workers, worker)
+
+
+def _build_gateway(settings: Settings, shared: SharedState) -> GatewayWorkers | None:
+    if settings.gateway_workers_file is None:
+        return None
+    return GatewayWorkers(shared.workers, settings.gateway_workers_file)

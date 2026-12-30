@@ -33,8 +33,10 @@ _STATUS = {NotFound: 404, PermissionDenied: 403, Invalid: 400}
 
 
 def create_app(settings: Settings | None = None, config: dict[str, Any] | None = None) -> FastAPI:
-    settings = settings or Settings()
-    config = config or load_config(settings.config_path)
+    if settings is None:
+        settings = Settings()
+    if not config:
+        config = load_config(settings.config_path)
     hide_tokens_in_logs()
     if settings.jwt_secret == DEV_SECRET:
         log.warning("MEETMIND_JWT_SECRET is not set: using the insecure development secret")
@@ -71,6 +73,7 @@ def create_app(settings: Settings | None = None, config: dict[str, Any] | None =
 
     @app.get("/api/health")
     async def health() -> dict:
-        return {"ok": True, "node": settings.node_id, "shared_state": await app.state.container.shared.is_healthy()}
+        shared_state_ok = await app.state.container.shared.is_healthy()
+        return {"ok": True, "node": settings.node_id, "shared_state": shared_state_ok}
 
     return app

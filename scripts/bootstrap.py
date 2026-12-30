@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pathlib import Path
 import secrets
 import shutil
@@ -9,33 +11,49 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def ensure_redis_password(env: Path) -> None:
     lines = env.read_text().splitlines()
-    for index, line in enumerate(lines):
-        if line.startswith('REDIS_PASSWORD='):
-            if line == 'REDIS_PASSWORD=':
-                lines[index] += secrets.token_hex(24)
-                break
-            return
-    else:
+    position = _find_redis_password_line(lines)
+    if position is None:
         lines.append('REDIS_PASSWORD=' + secrets.token_hex(24))
+    elif lines[position] == 'REDIS_PASSWORD=':
+        lines[position] += secrets.token_hex(24)
+    else:
+        return
     env.write_text('\n'.join(lines) + '\n')
+
+
+def _find_redis_password_line(lines: list[str]) -> int | None:
+    for position, line in enumerate(lines):
+        if line.startswith('REDIS_PASSWORD='):
+            return position
+    return None
 
 
 def main() -> None:
     migrate(apply=True)
+
     env = ROOT / '.env'
     if not env.exists():
-        template = (ROOT / '.env.example').read_text()
-        template = template.replace('MEETMIND_JWT_SECRET=change-me-to-a-long-random-string',
-                                    'MEETMIND_JWT_SECRET=' + secrets.token_hex(32))
-        env.write_text(template)
-        env.chmod(0o600)
+        _create_env(env)
     ensure_redis_password(env)
-    target = ROOT / 'config/api/runtime.yaml'
-    if not target.exists():
-        shutil.copyfile(ROOT / 'config/api/docker.yaml', target)
+
+    runtime_config = ROOT / 'config/api/runtime.yaml'
+    if not runtime_config.exists():
+        shutil.copyfile(ROOT / 'config/api/docker.yaml', runtime_config)
+
     (ROOT / 'config/env').mkdir(parents=True, exist_ok=True)
     (ROOT / '.local/api').mkdir(parents=True, exist_ok=True)
     print('Configuration ready: .env and config/api/runtime.yaml (existing values preserved)')
+
+
+def _create_env(env: Path) -> None:
+    template = (ROOT / '.env.example').read_text()
+    jwt_secret = secrets.token_hex(32)
+    text = template.replace(
+        'MEETMIND_JWT_SECRET=change-me-to-a-long-random-string',
+        'MEETMIND_JWT_SECRET=' + jwt_secret,
+    )
+    env.write_text(text)
+    env.chmod(0o600)
 
 
 if __name__ == '__main__':

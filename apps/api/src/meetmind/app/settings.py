@@ -63,28 +63,60 @@ class Settings(BaseSettings):
 _VAR = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
 
 
+def load_config(path: Path) -> dict[str, Any]:
+    config = {name: dict(section) for name, section in DEFAULT_CONFIG.items()}
+    if not path.exists():
+        return config
+
+    variables = _variables()
+    file_text = path.read_text(encoding="utf-8")
+    file_config = yaml.safe_load(file_text)
+    if not file_config:
+        return config
+
+    for name, section in file_config.items():
+        if not section:
+            section = {}
+        expanded_section = _expand(section, variables)
+        default_section = config.get(name, {})
+        config[name] = {**default_section, **expanded_section}
+    return config
+
+
 def _variables() -> dict[str, str]:
+    root_values = _non_empty_env_values(".env")
+    api_values = _non_empty_env_values("config/env/api.env")
+    return {**root_values, **api_values, **os.environ}
+
+
+def _non_empty_env_values(env_file: str) -> dict[str, str]:
     from dotenv import dotenv_values
 
-    return {
-        **{k: v for k, v in dotenv_values(".env").items() if v},
-        **{k: v for k, v in dotenv_values("config/env/api.env").items() if v},
-        **os.environ,
-    }
+    values = {}
+    for name, value in dotenv_values(env_file).items():
+        if value:
+            values[name] = value
+    return values
 
 
 def _expand(value: Any, variables: dict[str, str]) -> Any:
     if isinstance(value, str):
-        return _VAR.sub(lambda m: variables.get(m.group(1)) or (m.group(2) if m.group(2) is not None else m.group(0)), value)
+        return _expand_text(value, variables)
     if isinstance(value, dict):
-        return {k: _expand(v, variables) for k, v in value.items()}
+        return {key: _expand(item, variables) for key, item in value.items()}
     return value
 
 
-def load_config(path: Path) -> dict[str, Any]:
-    config = {k: dict(v) for k, v in DEFAULT_CONFIG.items()}
-    if path.exists():
-        variables = _variables()
-        for key, value in (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).items():
-            config[key] = {**config.get(key, {}), **_expand(value or {}, variables)}
-    return config
+def _expand_text(text: str, variables: dict[str, str]) -> str:
+    def replace_variable(match: re.Match[str]) -> str:
+        name = match.group(1)
+        default = match.group(2)
+
+        value = variables.get(name)
+        if value:
+            return value
+        if default is not None:
+            return default
+        return match.group(0)
+
+    return _VAR.sub(replace_variable, text)

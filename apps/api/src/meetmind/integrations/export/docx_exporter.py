@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 
 from docx import Document
+from docx.document import Document as DocxDocument
 from docx.shared import Pt
 
 from meetmind.modules.meeting.models.meeting import Meeting, Participant
@@ -14,45 +15,64 @@ class DocxExporter:
     extension = "docx"
 
     def export(self, meeting: Meeting, minutes: Minutes, participants: list[Participant]) -> bytes:
-        doc = Document()
-        doc.styles["Normal"].font.name = "Calibri"
-        doc.styles["Normal"].font.size = Pt(11)
+        document = Document()
+        normal_font = document.styles["Normal"].font
+        normal_font.name = "Calibri"
+        normal_font.size = Pt(11)
 
-        doc.add_heading("BIÊN BẢN CUỘC HỌP", level=0)
-        doc.add_paragraph(meeting.title).runs[0].bold = True
+        self._add_header(document, meeting, participants)
+        self._add_summary(document, minutes)
+        self._add_decisions(document, minutes)
+        self._add_action_items(document, minutes)
+
+        buffer = io.BytesIO()
+        document.save(buffer)
+        return buffer.getvalue()
+
+    def _add_header(self, document: DocxDocument, meeting: Meeting, participants: list[Participant]) -> None:
+        document.add_heading("BIÊN BẢN CUỘC HỌP", level=0)
+        title = document.add_paragraph(meeting.title)
+        title.runs[0].bold = True
+
         when = meeting.started_at or meeting.scheduled_at or meeting.created_at
         if when:
-            doc.add_paragraph(f"Thời gian: {when:%d/%m/%Y %H:%M}")
-        doc.add_paragraph("Thành phần tham dự: " + ", ".join(p.name for p in participants))
+            document.add_paragraph(f"Thời gian: {when:%d/%m/%Y %H:%M}")
 
-        doc.add_heading("1. Tóm tắt", level=1)
-        doc.add_paragraph(minutes.summary or "—")
+        names = ", ".join(participant.name for participant in participants)
+        document.add_paragraph("Thành phần tham dự: " + names)
+
+    def _add_summary(self, document: DocxDocument, minutes: Minutes) -> None:
+        document.add_heading("1. Tóm tắt", level=1)
+        document.add_paragraph(minutes.summary or "—")
 
         if minutes.topics:
-            doc.add_heading("2. Nội dung thảo luận", level=1)
+            document.add_heading("2. Nội dung thảo luận", level=1)
             for topic in minutes.topics:
-                doc.add_paragraph(topic, style="List Bullet")
+                document.add_paragraph(topic, style="List Bullet")
 
-        doc.add_heading("3. Kết luận và quyết định", level=1)
-        if minutes.decisions:
-            for d in minutes.decisions:
-                doc.add_paragraph(d.text, style="List Number")
-        else:
-            doc.add_paragraph("Không có quyết định được ghi nhận.")
+    def _add_decisions(self, document: DocxDocument, minutes: Minutes) -> None:
+        document.add_heading("3. Kết luận và quyết định", level=1)
+        if not minutes.decisions:
+            document.add_paragraph("Không có quyết định được ghi nhận.")
+            return
+        for decision in minutes.decisions:
+            document.add_paragraph(decision.text, style="List Number")
 
-        doc.add_heading("4. Công việc được giao", level=1)
-        if minutes.action_items:
-            table = doc.add_table(rows=1, cols=3)
-            table.style = "Table Grid"
-            for cell, label in zip(table.rows[0].cells, ("Người phụ trách", "Công việc", "Thời hạn")):
-                cell.text = label
-                cell.paragraphs[0].runs[0].bold = True
-            for a in minutes.action_items:
-                row = table.add_row().cells
-                row[0].text, row[1].text, row[2].text = a.owner or "—", a.task, a.due_date or "—"
-        else:
-            doc.add_paragraph("Không có công việc nào được giao.")
+    def _add_action_items(self, document: DocxDocument, minutes: Minutes) -> None:
+        document.add_heading("4. Công việc được giao", level=1)
+        if not minutes.action_items:
+            document.add_paragraph("Không có công việc nào được giao.")
+            return
 
-        buf = io.BytesIO()
-        doc.save(buf)
-        return buf.getvalue()
+        table = document.add_table(rows=1, cols=3)
+        table.style = "Table Grid"
+        headings = ("Người phụ trách", "Công việc", "Thời hạn")
+        for cell, heading in zip(table.rows[0].cells, headings):
+            cell.text = heading
+            cell.paragraphs[0].runs[0].bold = True
+
+        for action_item in minutes.action_items:
+            cells = table.add_row().cells
+            cells[0].text = action_item.owner or "—"
+            cells[1].text = action_item.task
+            cells[2].text = action_item.due_date or "—"
