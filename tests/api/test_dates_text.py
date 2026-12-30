@@ -6,10 +6,10 @@ from datetime import date
 import pytest
 
 from meetmind.app.log_filter import HideTokens
-from meetmind.modules.minutes.service import find_owner, identify_items
+from meetmind.modules.minutes.services.minutes import find_owner, identify_items
 from meetmind.common.dates import parse_due_date
 from meetmind.modules.minutes.model import ActionItem
-from meetmind.modules.meeting.model import Participant
+from meetmind.modules.meeting.models.meeting import Participant
 from meetmind.modules.task.model import Task
 from meetmind.common.text import fold
 

@@ -16,16 +16,16 @@ from meetmind.modules.auth import controller as auth_controller
 from meetmind.modules.chat import controller as chat_controller
 from meetmind.modules.document import controller as document_controller
 from meetmind.modules.guest import controller as guest_controller
-from meetmind.modules.live import transcript_controller, worker_controller
+from meetmind.modules.live.controllers import transcript as transcript_controller, worker as worker_controller
 from meetmind.modules.meeting import controller as meeting_controller
 from meetmind.modules.minutes import controller as minutes_controller
 from meetmind.modules.organization import controller as organization_controller
 from meetmind.modules.poll import controller as poll_controller
 from meetmind.modules.question import controller as question_controller
 from meetmind.modules.recording import controller as recording_controller
-from meetmind.modules.room import socket_controller
+from meetmind.modules.room import controller as socket_controller
 from meetmind.modules.task import controller as task_controller
-from meetmind.modules.video_room import meet_account_controller, video_controller
+from meetmind.modules.video_room.controllers import meet_account as meet_account_controller, video as video_controller
 
 log = logging.getLogger("meetmind")
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from meetmind.modules.live.ports import WorkerRegistry
-from meetmind.modules.live.worker_model import Worker, WorkerKind
+from meetmind.modules.live.models.worker import Worker, WorkerKind
 
 log = logging.getLogger(__name__)
 

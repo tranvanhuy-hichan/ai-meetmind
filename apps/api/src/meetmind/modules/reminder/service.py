@@ -9,10 +9,10 @@ from meetmind.common.mail import meeting_reminder_mail, task_reminder_mail
 from meetmind.common.models import EmailMessage
 from meetmind.common.ports import EmailSender
 from meetmind.modules.guest.model import is_guest
-from meetmind.modules.meeting.model import Meeting
+from meetmind.modules.meeting.models.meeting import Meeting
 from meetmind.modules.meeting.ports import MeetingRepository
 from meetmind.modules.organization.ports import OrganizationRepository
-from meetmind.modules.organization.service import login_link
+from meetmind.modules.organization.services.organization import login_link
 from meetmind.modules.task.model import Task
 from meetmind.modules.task.ports import TaskRepository
 

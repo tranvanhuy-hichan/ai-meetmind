@@ -18,8 +18,8 @@ from meetmind.app.guest_access import is_meeting_open
 from meetmind.app.security import decode_access
 from meetmind.common.errors import DomainError, PermissionDenied
 from meetmind.modules.room.model import Connection
-from meetmind.modules.meeting.access_service import Actor
-from meetmind.modules.meeting.service import validate_lang
+from meetmind.modules.meeting.services.access import Actor
+from meetmind.modules.meeting.services.meeting import validate_lang
 from meetmind.common.topics import meeting_topic
 
 log = logging.getLogger(__name__)

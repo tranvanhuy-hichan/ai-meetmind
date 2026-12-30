@@ -63,7 +63,7 @@ def test_sdk_signature_and_meeting_number():
     import jwt
 
     from meetmind.integrations.meet.zoom_client import sdk_signature
-    from meetmind.modules.meeting.platform_model import zoom_meeting_number
+    from meetmind.modules.meeting.models.platform import zoom_meeting_number
 
     token = sdk_signature("key", "secret", "123456789")
     claims = jwt.decode(token, "secret", algorithms=["HS256"])

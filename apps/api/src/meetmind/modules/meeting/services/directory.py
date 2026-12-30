@@ -1,18 +1,10 @@
 from __future__ import annotations
 
 from meetmind.common.text import fold
-from meetmind.modules.meeting.model import (
-    ListedMeeting,
-    Meeting,
-    MeetingFilter,
-    MeetingPage,
-    MeetingQuery,
-    MeetingStatus,
-    TextMatch,
-)
+from meetmind.modules.meeting.models.meeting import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
 from meetmind.modules.meeting.ports import MeetingIndex
-from meetmind.modules.meeting.platform_model import LIVEKIT
-from meetmind.modules.room.presence_service import PresenceRegistry
+from meetmind.modules.meeting.models.platform import LIVEKIT
+from meetmind.modules.room.services.presence import PresenceRegistry
 from meetmind.modules.minutes.mapper import minutes_lines
 from meetmind.modules.minutes.ports import MinutesRepository
 from meetmind.modules.organization.ports import OrganizationRepository

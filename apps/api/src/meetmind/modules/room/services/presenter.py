@@ -4,11 +4,11 @@ from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.document.ports import DocumentRepository
-from meetmind.modules.meeting.access_service import Actor
+from meetmind.modules.meeting.services.access import Actor
 from meetmind.modules.room.model import PresenterState
 from meetmind.modules.meeting.ports import MeetingRepository
 from meetmind.modules.room.ports import PresenterStore
-from meetmind.modules.room.presence_service import PresenceRegistry
+from meetmind.modules.room.services.presence import PresenceRegistry
 
 
 class PresenterService:

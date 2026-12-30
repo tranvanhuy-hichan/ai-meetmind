@@ -5,7 +5,7 @@ import io
 from docx import Document
 from docx.shared import Pt
 
-from meetmind.modules.meeting.model import Meeting, Participant
+from meetmind.modules.meeting.models.meeting import Meeting, Participant
 from meetmind.modules.minutes.model import Minutes
 
 

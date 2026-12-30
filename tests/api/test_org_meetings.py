@@ -8,9 +8,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from meetmind.app.database import Database
-from meetmind.modules.meeting.repository import SqlMeetingRepository
+from meetmind.modules.meeting.repositories.meeting import SqlMeetingRepository
 from meetmind.modules.organization.repository import SqlOrganizationRepository
-from meetmind.modules.auth.user_repository import SqlUserRepository
+from meetmind.modules.auth.repository import SqlUserRepository
 
 MEET_LINK = "https://meet.google.com/abc-defg-hij"
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from meetmind.integrations.bot.demo_script import SCRIPT
-from meetmind.modules.live.transcript_model import MeetingEvent, Segment
+from meetmind.modules.live.models.transcript import MeetingEvent, Segment
 
 
 @dataclass

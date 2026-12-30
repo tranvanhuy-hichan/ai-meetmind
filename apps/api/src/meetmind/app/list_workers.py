@@ -5,7 +5,7 @@ import asyncio
 
 from meetmind.app.settings import Settings
 from meetmind.app.shared_state import build_shared_state
-from meetmind.modules.live.worker_model import WorkerKind
+from meetmind.modules.live.models.worker import WorkerKind
 
 _TITLES = {WorkerKind.API: "API", WorkerKind.TRANSCRIPTION: "Phiên âm"}
 

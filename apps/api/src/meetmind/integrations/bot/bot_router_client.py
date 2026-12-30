@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import AsyncIterator, Awaitable, Callable
 
-from meetmind.modules.live.transcript_model import MeetingEvent, Segment
-from meetmind.modules.meeting.platform_model import MEET, detect_platform
+from meetmind.modules.live.models.transcript import MeetingEvent, Segment
+from meetmind.modules.meeting.models.platform import MEET, detect_platform
 from meetmind.modules.live.ports import MeetingBot, RecordingBot
 from meetmind.common.errors import Invalid
 

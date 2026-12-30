@@ -25,7 +25,7 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 
 import httpx
 
-from meetmind.modules.live.transcript_model import MeetingEvent, Segment
+from meetmind.modules.live.models.transcript import MeetingEvent, Segment
 from meetmind.integrations.speech.transcription_pool_client import TranscriptionPool, TranscriptionSession
 
 log = logging.getLogger(__name__)

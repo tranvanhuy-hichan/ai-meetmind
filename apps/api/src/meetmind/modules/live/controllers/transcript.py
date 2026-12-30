@@ -5,7 +5,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Query
 
 from meetmind.app.deps import AppContainer, CurrentUser
-from meetmind.modules.meeting.service import validate_lang
+from meetmind.modules.meeting.services.meeting import validate_lang
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/transcript", tags=["transcript"])
 

@@ -7,18 +7,10 @@ from sqlalchemy import and_, case, exists, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from meetmind.common.database import to_model as _to
-from meetmind.modules.live.transcript_repository import SegmentRow
-from meetmind.modules.meeting.model import (
-    ListedMeeting,
-    Meeting,
-    MeetingFilter,
-    MeetingPage,
-    MeetingQuery,
-    MeetingStatus,
-    TextMatch,
-)
-from meetmind.modules.meeting.repository import MeetingRow, ParticipantRow
-from meetmind.modules.meeting.platform_model import LIVEKIT
+from meetmind.modules.live.repository import SegmentRow
+from meetmind.modules.meeting.models.meeting import ListedMeeting, Meeting, MeetingFilter, MeetingPage, MeetingQuery, MeetingStatus, TextMatch
+from meetmind.modules.meeting.repositories.meeting import MeetingRow, ParticipantRow
+from meetmind.modules.meeting.models.platform import LIVEKIT
 from meetmind.modules.minutes.repository import MinutesRow
 from meetmind.modules.organization.repository import OrgMemberRow
 

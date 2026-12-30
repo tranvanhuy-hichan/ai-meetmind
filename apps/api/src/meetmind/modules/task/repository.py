@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from meetmind.common.database import Base, to_model as _to, utc_now as _now
 from meetmind.common.models import Page
-from meetmind.modules.meeting.repository import MeetingRow, ParticipantRow
+from meetmind.modules.meeting.repositories.meeting import MeetingRow, ParticipantRow
 from meetmind.modules.task.model import ListedTask, Task
 
 

@@ -12,9 +12,9 @@ from meetmind.common.topics import meeting_topic
 from meetmind.modules.auth.ports import UserRepository
 from meetmind.modules.guest.model import GUEST_DOMAIN, GuestRequest, GuestStatus
 from meetmind.modules.guest.ports import GuestRepository
-from meetmind.modules.meeting.access_service import AccessService
-from meetmind.modules.meeting.model import Meeting, Role
-from meetmind.modules.meeting.platform_model import LIVEKIT
+from meetmind.modules.meeting.services.access import AccessService
+from meetmind.modules.meeting.models.meeting import Meeting, Role
+from meetmind.modules.meeting.models.platform import LIVEKIT
 from meetmind.modules.meeting.ports import MeetingRepository
 
 

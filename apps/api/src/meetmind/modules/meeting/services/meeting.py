@@ -12,15 +12,15 @@ from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.auth.service import normalize_email
 from meetmind.modules.guest.model import is_guest
-from meetmind.modules.live.pipeline_service import LivePipeline
-from meetmind.modules.meeting.access_service import AccessService
-from meetmind.modules.meeting.model import Meeting, MeetingStatus, Participant, Role
-from meetmind.modules.meeting.platform_model import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
+from meetmind.modules.live.services.pipeline import LivePipeline
+from meetmind.modules.meeting.services.access import AccessService
+from meetmind.modules.meeting.models.meeting import Meeting, MeetingStatus, Participant, Role
+from meetmind.modules.meeting.models.platform import LABEL, LIVEKIT, check_url, detect_platform, livekit_link, validate_platform
 from meetmind.modules.meeting.ports import MeetingRepository
-from meetmind.modules.organization.invitation_service import InvitationService
+from meetmind.modules.organization.services.invitation import InvitationService
 from meetmind.modules.organization.model import InviteResult
 from meetmind.modules.organization.ports import OrganizationRepository
-from meetmind.modules.organization.service import MAX_INVITES_AT_ONCE, login_link
+from meetmind.modules.organization.services.organization import MAX_INVITES_AT_ONCE, login_link
 
 MAX_TITLE_LENGTH = 200  # the column holds 255
 

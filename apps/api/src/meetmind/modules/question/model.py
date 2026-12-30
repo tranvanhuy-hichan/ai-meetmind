@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from meetmind.modules.live.transcript_model import Segment
+from meetmind.modules.live.models.transcript import Segment
 
 
 @dataclass

@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Callable
 
 from meetmind.modules.room.model import Connection, PresenterState, RaisedHand
-from meetmind.modules.live.worker_model import Worker, WorkerKind
+from meetmind.modules.live.models.worker import Worker, WorkerKind
 
 
 class MemoryPresenceStore:

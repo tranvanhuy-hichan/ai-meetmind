@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from meetmind.modules.video_room.ports import VideoRooms
-from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.meeting.services.access import AccessService
 from meetmind.common.errors import Invalid
 from meetmind.modules.auth.model import User
-from meetmind.modules.meeting.platform_model import LIVEKIT, livekit_room
+from meetmind.modules.meeting.models.platform import LIVEKIT, livekit_room
 
 
 @dataclass

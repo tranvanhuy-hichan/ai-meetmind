@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Protocol
 
-from meetmind.modules.meeting.model import Meeting, MeetingPage, MeetingQuery, Participant, TextMatch
+from meetmind.modules.meeting.models.meeting import Meeting, MeetingPage, MeetingQuery, Participant, TextMatch
 
 
 class MeetingLeases(Protocol):

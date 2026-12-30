@@ -8,12 +8,12 @@ from meetmind.app.migrations import add_missing_columns, fill_search_text
 from meetmind.common.database import Base
 
 # imported so that every table is known to Base before the schema is made
-from meetmind.modules.auth import user_repository  # noqa: F401
+from meetmind.modules.auth import repository as user_repository
 from meetmind.modules.chat import repository as chat_repository
 from meetmind.modules.document import repository as document_repository
 from meetmind.modules.guest import repository as guest_repository
-from meetmind.modules.live import transcript_repository  # noqa: F401
-from meetmind.modules.meeting import repository as meeting_repository
+from meetmind.modules.live import repository as transcript_repository
+from meetmind.modules.meeting.repositories import meeting as meeting_repository
 from meetmind.modules.minutes import repository as minutes_repository
 from meetmind.modules.organization import repository as organization_repository
 from meetmind.modules.poll import repository as poll_repository

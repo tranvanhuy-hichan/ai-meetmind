@@ -13,11 +13,11 @@ from meetmind.common.languages import guess_lang
 from meetmind.common.ports import EventBus
 from meetmind.common.topics import PIPELINE_COMMANDS, meeting_topic
 from meetmind.modules.live.ports import MeetingBot, TranscriptRepository
-from meetmind.modules.live.transcript_model import MeetingEvent, Segment
-from meetmind.modules.live.translation_service import TranslationService
-from meetmind.modules.meeting.model import MeetingStatus
+from meetmind.modules.live.models.transcript import MeetingEvent, Segment
+from meetmind.modules.live.services.translation import TranslationService
+from meetmind.modules.meeting.models.meeting import MeetingStatus
 from meetmind.modules.meeting.ports import MeetingLeases, MeetingRepository
-from meetmind.modules.room.presence_service import PresenceRegistry
+from meetmind.modules.room.services.presence import PresenceRegistry
 
 log = logging.getLogger(__name__)
 

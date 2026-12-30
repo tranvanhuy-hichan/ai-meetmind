@@ -12,8 +12,8 @@ from meetmind.common.errors import Invalid
 from meetmind.common.ports import LLM
 from meetmind.common.text import fold
 from meetmind.modules.live.ports import TranscriptRepository
-from meetmind.modules.live.transcript_model import Segment
-from meetmind.modules.meeting.model import Participant
+from meetmind.modules.live.models.transcript import Segment
+from meetmind.modules.meeting.models.meeting import Participant
 from meetmind.modules.meeting.ports import MeetingRepository
 from meetmind.modules.minutes.mapper import minutes_from_dict
 from meetmind.modules.minutes.model import ActionItem, Minutes, MinutesRecord

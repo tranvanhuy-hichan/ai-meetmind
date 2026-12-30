@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from meetmind.common.database import Base, to_model as _to
 from meetmind.common.text import fold
-from meetmind.modules.live.transcript_model import Segment, Translation
+from meetmind.modules.live.models.transcript import Segment, Translation
 
 
 class SegmentRow(Base):

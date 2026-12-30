@@ -8,11 +8,11 @@ from meetmind.common.errors import Invalid
 from meetmind.common.ports import LLM
 from meetmind.common.text import fold
 from meetmind.modules.live.ports import TranscriptRepository
-from meetmind.modules.live.transcript_model import Segment
-from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.live.models.transcript import Segment
+from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.minutes.mapper import minutes_lines
 from meetmind.modules.minutes.ports import MinutesRepository
-from meetmind.modules.minutes.service import format_transcript, label_segments
+from meetmind.modules.minutes.services.minutes import format_transcript, label_segments
 from meetmind.modules.question.model import Answer
 from meetmind.modules.question.ports import Embedder, VectorRepository
 

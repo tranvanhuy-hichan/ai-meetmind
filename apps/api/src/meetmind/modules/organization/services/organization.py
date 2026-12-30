@@ -6,7 +6,7 @@ from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, NotFound, PermissionDenied
 from meetmind.common.mail import org_invite_mail
 from meetmind.modules.auth.service import normalize_email
-from meetmind.modules.organization.invitation_service import InvitationService
+from meetmind.modules.organization.services.invitation import InvitationService
 from meetmind.modules.organization.model import Invitation, InviteResult, OrgMember, OrgRole, Organization
 from meetmind.modules.organization.ports import OrganizationRepository
 

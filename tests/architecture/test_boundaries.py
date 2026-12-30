@@ -17,7 +17,8 @@ def imported_modules(path):
 _OUTSIDE = ('fastapi', 'sqlalchemy', 'httpx')
 _INNER = ('meetmind.app', 'meetmind.integrations') + _OUTSIDE
 
-# In modules/ a file is named after its layer (service.py, access_service.py): what each layer must never import.
+# In modules/ a layer is one file (service.py) or, when there are several, a folder (services/access.py).
+# The rules say what each layer must never import.
 # A rule starting with "_" means "a file of that layer, in any module".
 _MODULE_RULES = {
     'controller': ('sqlalchemy', '_repository'),
@@ -30,8 +31,16 @@ _MODULE_RULES = {
 }
 
 
+_LAYER_FOLDERS = {'controllers': 'controller', 'services': 'service',
+                  'repositories': 'repository', 'models': 'model'}
+
+
 def layer_of(name):
-    return name.rsplit('.', 1)[-1].rsplit('_', 1)[-1]
+    parts = name.split('.')
+    for part in parts:
+        if part in _LAYER_FOLDERS:
+            return _LAYER_FOLDERS[part]
+    return parts[-1].rsplit('_', 1)[-1]
 
 
 def breaks(name, rule):
@@ -40,19 +49,26 @@ def breaks(name, rule):
     return name == rule or name.startswith(rule + '.')
 
 
-def test_module_files_are_named_after_their_layer_and_keep_to_it():
+def test_module_files_are_placed_by_layer_and_keep_to_it():
     violations = []
     for path in (API / 'modules').rglob('*.py'):
         if path.name == '__init__.py':
             continue
-        layer = layer_of(path.stem)
+        layer = layer_of('.'.join(path.relative_to(API).with_suffix('').parts))
         if layer not in _MODULE_RULES:
-            violations.append(f'{path.relative_to(ROOT)}: the name must end in one of {sorted(_MODULE_RULES)}')
+            violations.append(f'{path.relative_to(ROOT)}: no known layer, expected one of {sorted(_MODULE_RULES)}')
             continue
         for name in imported_modules(path):
             if any(breaks(name, rule) for rule in _MODULE_RULES[layer]):
                 violations.append(f'{path.relative_to(ROOT)} imports {name}')
     assert not violations, '\n'.join(violations)
+
+
+def test_a_layer_with_several_files_is_a_folder():
+    for module in (API / 'modules').iterdir():
+        layers = [layer_of(path.stem) for path in module.glob('*.py') if path.name != '__init__.py']
+        repeated = sorted({layer for layer in layers if layers.count(layer) > 1})
+        assert not repeated, f'{module.name}: move the {repeated} files into a folder'
 
 
 def test_common_knows_no_feature():

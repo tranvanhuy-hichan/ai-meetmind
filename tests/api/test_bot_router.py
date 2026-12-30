@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from meetmind.integrations.bot.bot_router_client import PlatformBotRouter
-from meetmind.modules.meeting.platform_model import detect_platform
+from meetmind.modules.meeting.models.platform import detect_platform
 
 
 class _Bot:

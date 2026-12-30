@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 
 from meetmind.common.errors import Invalid
-from meetmind.modules.meeting.access_service import AccessService
+from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.video_room.ports import MeetRooms
 from meetmind.modules.meeting.ports import MeetingRepository
 

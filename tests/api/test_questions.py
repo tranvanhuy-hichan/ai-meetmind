@@ -1,7 +1,7 @@
 import pytest
 
 from meetmind.modules.question.service import NOT_FOUND, _checked
-from meetmind.modules.live.transcript_model import Segment
+from meetmind.modules.live.models.transcript import Segment
 
 
 def segment(number: int, text: str) -> Segment:

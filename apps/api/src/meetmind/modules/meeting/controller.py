@@ -12,8 +12,8 @@ from meetmind.integrations.meet.zoom_client import sdk_signature
 from meetmind.modules.document.mapper import document_view
 from meetmind.modules.guest.model import is_guest
 from meetmind.modules.meeting.mapper import listed_view, meeting_view, participant_view
-from meetmind.modules.meeting.model import MeetingFilter
-from meetmind.modules.meeting.platform_model import zoom_meeting_number
+from meetmind.modules.meeting.models.meeting import MeetingFilter
+from meetmind.modules.meeting.models.platform import zoom_meeting_number
 
 _ZAK_TTL_S = 105 * 60  # a Zoom host token lasts about two hours; stop using it a little earlier
 

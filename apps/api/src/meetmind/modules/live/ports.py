@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import AsyncIterator, Protocol
 
-from meetmind.modules.live.transcript_model import MeetingEvent, Segment, Translation
-from meetmind.modules.live.worker_model import Worker, WorkerKind
+from meetmind.modules.live.models.transcript import MeetingEvent, Segment, Translation
+from meetmind.modules.live.models.worker import Worker, WorkerKind
 
 
 class MeetingBot(Protocol):

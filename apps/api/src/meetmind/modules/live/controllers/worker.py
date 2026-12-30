@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from meetmind.app.container import Container
 from meetmind.app.deps import AppContainer, get_container
-from meetmind.modules.live.worker_model import WorkerKind, parse_worker
+from meetmind.modules.live.models.worker import WorkerKind, parse_worker
 
 _bearer = HTTPBearer(auto_error=False)
 

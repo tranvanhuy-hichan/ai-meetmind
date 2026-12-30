@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from meetmind.modules.guest.model import is_guest
-from meetmind.modules.meeting.model import ListedMeeting, Meeting, MeetingStatus, Participant
+from meetmind.modules.meeting.models.meeting import ListedMeeting, Meeting, MeetingStatus, Participant
 
 
 def meeting_view(meeting: Meeting, role: str | None, is_live: bool | None = None) -> dict:

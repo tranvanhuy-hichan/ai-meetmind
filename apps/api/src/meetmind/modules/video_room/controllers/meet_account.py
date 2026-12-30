@@ -8,8 +8,8 @@ from fastapi.responses import RedirectResponse
 from meetmind.app.container import Container
 from meetmind.app.deps import AppContainer, CurrentUser
 from meetmind.common.errors import DomainError, Invalid
-from meetmind.modules.meeting.platform_model import LABEL, MEET, ZOOM
-from meetmind.modules.video_room.meet_room_service import MeetRoomService
+from meetmind.modules.meeting.models.platform import LABEL, MEET, ZOOM
+from meetmind.modules.video_room.services.meet_room import MeetRoomService
 
 router = APIRouter(prefix="/api", tags=["google"])
 

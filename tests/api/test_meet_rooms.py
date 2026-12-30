@@ -13,7 +13,7 @@ from meetmind.integrations.meet.google_meet_client import GoogleMeetRooms
 from meetmind.app.main import create_app
 from meetmind.app.settings import Settings, load_config
 from meetmind.common.errors import Invalid
-from meetmind.modules.video_room.meet_room_service import MeetRoomService
+from meetmind.modules.video_room.services.meet_room import MeetRoomService
 from tests.conftest import Session
 
 pytestmark = pytest.mark.timeout(30)
