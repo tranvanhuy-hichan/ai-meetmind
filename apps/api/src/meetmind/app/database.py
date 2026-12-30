@@ -12,10 +12,10 @@ from meetmind.modules.auth import repository as user_repository
 from meetmind.modules.chat import repository as chat_repository
 from meetmind.modules.document import repository as document_repository
 from meetmind.modules.guest import repository as guest_repository
-from meetmind.modules.live import repository as transcript_repository
+from meetmind.modules.live.repositories import transcript as transcript_repository
 from meetmind.modules.meeting.repositories import meeting as meeting_repository
-from meetmind.modules.minutes import repository as minutes_repository
-from meetmind.modules.organization import repository as organization_repository
+from meetmind.modules.minutes.repositories import minutes as minutes_repository
+from meetmind.modules.organization.repositories import organization as organization_repository
 from meetmind.modules.poll import repository as poll_repository
 from meetmind.modules.question import repository as question_repository
 from meetmind.modules.recording import repository as recording_repository

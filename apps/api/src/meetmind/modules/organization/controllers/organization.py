@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
 from meetmind.app.deps import AppContainer, CurrentUser
-from meetmind.modules.organization.mapper import invite_view
+from meetmind.modules.organization.mappers.organization import invite_view
 
 router = APIRouter(prefix="/api/orgs", tags=["organizations"])
 

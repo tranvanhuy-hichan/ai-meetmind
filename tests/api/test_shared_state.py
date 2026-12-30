@@ -12,7 +12,7 @@ from meetmind.modules.room.services.presence import PresenceRegistry
 from meetmind.modules.meeting.services.recovery import RecoveryService
 from meetmind.common.topics import meeting_topic
 from meetmind.common.errors import Invalid
-from meetmind.modules.room.model import Connection, PresenterState
+from meetmind.modules.room.models.room import Connection, PresenterState
 from meetmind.modules.meeting.models.meeting import Meeting
 from meetmind.modules.live.models.transcript import MeetingEvent
 from meetmind.integrations.bus.redis_bus_client import RedisBus

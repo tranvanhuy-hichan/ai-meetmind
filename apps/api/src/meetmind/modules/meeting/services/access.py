@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from meetmind.common.checks import require_found
 from meetmind.common.errors import Invalid, PermissionDenied
 from meetmind.modules.meeting.models.meeting import Meeting, MeetingStatus, Participant, Role
-from meetmind.modules.meeting.ports import MeetingRepository
+from meetmind.modules.meeting.ports.meeting import MeetingRepository
 
 
 @dataclass

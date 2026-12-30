@@ -13,7 +13,7 @@ from meetmind.modules.auth.model import LoginCode, User, VerifiedIdentity
 from meetmind.modules.auth.ports import UserRepository
 from meetmind.modules.guest.model import is_guest
 from meetmind.modules.organization.services.invitation import InvitationService
-from meetmind.modules.organization.ports import OrganizationRepository
+from meetmind.modules.organization.ports.organization import OrganizationRepository
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 

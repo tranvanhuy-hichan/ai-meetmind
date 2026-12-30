@@ -17,7 +17,7 @@ def imported_modules(path):
 _OUTSIDE = ('fastapi', 'sqlalchemy', 'httpx')
 _INNER = ('meetmind.app', 'meetmind.integrations') + _OUTSIDE
 
-# In modules/ a layer is one file (service.py) or, when there are several, a folder (services/access.py).
+# A small module keeps one file per layer (service.py). Once it needs a folder, every layer is one (services/access.py).
 # The rules say what each layer must never import.
 # A rule starting with "_" means "a file of that layer, in any module".
 _MODULE_RULES = {
@@ -32,7 +32,8 @@ _MODULE_RULES = {
 
 
 _LAYER_FOLDERS = {'controllers': 'controller', 'services': 'service',
-                  'repositories': 'repository', 'models': 'model'}
+                  'repositories': 'repository', 'models': 'model', 'mappers': 'mapper',
+                  'ports': 'ports', 'schemas': 'schema'}
 
 
 def layer_of(name):
@@ -64,9 +65,12 @@ def test_module_files_are_placed_by_layer_and_keep_to_it():
     assert not violations, '\n'.join(violations)
 
 
-def test_a_layer_with_several_files_is_a_folder():
+def test_a_module_is_either_flat_or_all_folders():
     for module in (API / 'modules').iterdir():
-        layers = [layer_of(path.stem) for path in module.glob('*.py') if path.name != '__init__.py']
+        files = [path.stem for path in module.glob('*.py') if path.name != '__init__.py']
+        if any((module / folder).is_dir() for folder in _LAYER_FOLDERS):
+            assert not files, f'{module.name}: move {files} into layer folders'
+        layers = [layer_of(name) for name in files]
         repeated = sorted({layer for layer in layers if layers.count(layer) > 1})
         assert not repeated, f'{module.name}: move the {repeated} files into a folder'
 

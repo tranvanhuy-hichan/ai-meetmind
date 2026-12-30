@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from meetmind.common.errors import PermissionDenied
 from meetmind.common.ports import EventBus
-from meetmind.modules.room.ports import HandStore
+from meetmind.modules.room.ports.room import HandStore
 from meetmind.modules.meeting.services.access import Actor
 from meetmind.modules.room.services.presence import PresenceRegistry
 from meetmind.common.topics import meeting_topic

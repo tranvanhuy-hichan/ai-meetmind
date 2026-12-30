@@ -4,7 +4,7 @@ from typing import AsyncIterator, Awaitable, Callable
 
 from meetmind.modules.live.models.transcript import MeetingEvent, Segment
 from meetmind.modules.meeting.models.platform import MEET, detect_platform
-from meetmind.modules.live.ports import MeetingBot, RecordingBot
+from meetmind.modules.live.ports.live import MeetingBot, RecordingBot
 from meetmind.common.errors import Invalid
 
 

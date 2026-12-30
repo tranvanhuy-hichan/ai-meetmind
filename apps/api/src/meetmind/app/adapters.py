@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from meetmind.modules.live.ports import ASR, MeetingBot, Translator, WorkerRegistry
+from meetmind.modules.live.ports.live import ASR, MeetingBot, Translator, WorkerRegistry
 from meetmind.modules.question.ports import Embedder
 from meetmind.common.ports import LLM, EmailSender, ObjectStore
 from meetmind.modules.meeting.models.platform import LIVEKIT, MEET, ZOOM

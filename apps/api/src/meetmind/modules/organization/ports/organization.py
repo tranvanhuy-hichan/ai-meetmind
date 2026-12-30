@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from meetmind.modules.organization.model import Invitation, OrgMember, Organization
+from meetmind.modules.organization.models.organization import Invitation, OrgMember, Organization
 
 
 class OrganizationRepository(Protocol):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from meetmind.modules.video_room.ports import VideoRooms
+from meetmind.modules.video_room.ports.video_room import VideoRooms
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.common.errors import Invalid
 from meetmind.modules.auth.model import User

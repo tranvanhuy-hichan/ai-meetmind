@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from meetmind.modules.room.model import Connection, PresenterState, RaisedHand
+from meetmind.modules.room.models.room import Connection, PresenterState, RaisedHand
 
 
 class PresenceStore(Protocol):

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from meetmind.modules.room.ports import PresenceStore
-from meetmind.modules.room.model import Connection
+from meetmind.modules.room.ports.room import PresenceStore
+from meetmind.modules.room.models.room import Connection
 
 
 class PresenceRegistry:

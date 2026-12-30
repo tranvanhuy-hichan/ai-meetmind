@@ -11,7 +11,7 @@ from meetmind.common.languages import LANGUAGES
 from meetmind.integrations.meet.zoom_client import sdk_signature
 from meetmind.modules.document.mapper import document_view
 from meetmind.modules.guest.model import is_guest
-from meetmind.modules.meeting.mapper import listed_view, meeting_view, participant_view
+from meetmind.modules.meeting.mappers.meeting import listed_view, meeting_view, participant_view
 from meetmind.modules.meeting.models.meeting import MeetingFilter
 from meetmind.modules.meeting.models.platform import zoom_meeting_number
 

@@ -5,9 +5,9 @@ from meetmind.common.ports import EventBus
 from meetmind.common.topics import meeting_topic
 from meetmind.modules.document.ports import DocumentRepository
 from meetmind.modules.meeting.services.access import Actor
-from meetmind.modules.room.model import PresenterState
-from meetmind.modules.meeting.ports import MeetingRepository
-from meetmind.modules.room.ports import PresenterStore
+from meetmind.modules.room.models.room import PresenterState
+from meetmind.modules.meeting.ports.meeting import MeetingRepository
+from meetmind.modules.room.ports.room import PresenterStore
 from meetmind.modules.room.services.presence import PresenceRegistry
 
 

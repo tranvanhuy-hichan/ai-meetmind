@@ -17,7 +17,7 @@ from meetmind.app.container import Container
 from meetmind.app.guest_access import is_meeting_open
 from meetmind.app.security import decode_access
 from meetmind.common.errors import DomainError, PermissionDenied
-from meetmind.modules.room.model import Connection
+from meetmind.modules.room.models.room import Connection
 from meetmind.modules.meeting.services.access import Actor
 from meetmind.modules.meeting.services.meeting import validate_lang
 from meetmind.common.topics import meeting_topic

@@ -13,7 +13,7 @@ from meetmind.common.topics import meeting_topic
 from meetmind.modules.live.services.pipeline import LivePipeline
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.meeting.models.meeting import MeetingStatus
-from meetmind.modules.meeting.ports import MeetingLeases
+from meetmind.modules.meeting.ports.meeting import MeetingLeases
 from meetmind.modules.recording.model import Recording, RecordingStatus
 from meetmind.modules.recording.ports import AudioEncoder, RecordingRepository
 

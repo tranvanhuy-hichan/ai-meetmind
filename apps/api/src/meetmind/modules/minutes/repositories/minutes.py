@@ -9,8 +9,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from meetmind.common.database import Base, utc_now as _now
 from meetmind.common.text import fold
-from meetmind.modules.minutes.mapper import minutes_from_dict, minutes_lines, minutes_to_dict
-from meetmind.modules.minutes.model import Minutes, MinutesRecord
+from meetmind.modules.minutes.mappers.minutes import minutes_from_dict, minutes_lines, minutes_to_dict
+from meetmind.modules.minutes.models.minutes import Minutes, MinutesRecord
 
 
 class MinutesRow(Base):

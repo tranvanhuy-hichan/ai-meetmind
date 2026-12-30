@@ -31,7 +31,7 @@ Code chia theo tính năng trước, tầng nằm ở tên file.
 
 Module: `auth`, `organization`, `meeting`, `room` (ai đang trong phòng, giơ tay, trình bày, socket), `video_room` (Meet, Zoom, LiveKit), `live` (bot, phiên âm, dịch, máy worker), `recording`, `minutes`, `question`, `document`, `chat`, `poll`, `task`, `guest`, `reminder`.
 
-Tên file là tên tầng (`service.py`). Module có nhiều file cùng tầng thì tầng đó thành thư mục và tên file là tên việc (`services/access.py`, `repositories/index.py`). Test trong `tests/architecture` kiểm cách đặt file và chặn import sai tầng.
+Module nhỏ để mỗi tầng một file (`poll/service.py`). Module có tầng nào cần nhiều file thì mọi tầng của nó đều là thư mục, tên file là tên việc (`meeting/services/access.py`, `meeting/controllers/meeting.py`). Test trong `tests/architecture` kiểm cách đặt file và chặn import sai tầng.
 
 `AccessService` trả lời ai được làm gì trong một phiên họp. Thành viên tổ chức thấy phiên **đang diễn ra** của tổ chức và tự vào không cần mã (`POST /api/meetings/{id}/join`), trừ phiên `invite_only`. API mặc định `invite_only = true`, phiên tạo trước khi có lựa chọn này cũng vậy; web gửi lựa chọn của người tạo.
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import inspect, select, text, update
 
 from meetmind.common.text import fold
-from meetmind.modules.live.repository import SegmentRow
+from meetmind.modules.live.repositories.transcript import SegmentRow
 from meetmind.modules.meeting.repositories.meeting import MeetingRow
 
 

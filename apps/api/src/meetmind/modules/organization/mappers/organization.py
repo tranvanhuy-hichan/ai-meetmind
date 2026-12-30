@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from meetmind.modules.organization.model import InviteResult
+from meetmind.modules.organization.models.organization import InviteResult
 
 
 def invite_view(result: InviteResult) -> dict:

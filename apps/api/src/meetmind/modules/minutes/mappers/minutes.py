@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from meetmind.modules.minutes.model import ActionItem, Decision, Minutes
+from meetmind.modules.minutes.models.minutes import ActionItem, Decision, Minutes
 
 
 def minutes_from_dict(data: dict[str, Any], valid_ids: set[str] | None = None) -> Minutes:

@@ -15,7 +15,7 @@ from meetmind.modules.guest.ports import GuestRepository
 from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.meeting.models.meeting import Meeting, Role
 from meetmind.modules.meeting.models.platform import LIVEKIT
-from meetmind.modules.meeting.ports import MeetingRepository
+from meetmind.modules.meeting.ports.meeting import MeetingRepository
 
 
 # the link is on a public address: whoever holds it can only fill a short queue

@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from meetmind.modules.live.ports import WorkerRegistry
+from meetmind.modules.live.ports.live import WorkerRegistry
 from meetmind.modules.live.models.worker import Worker, WorkerKind
 
 log = logging.getLogger(__name__)

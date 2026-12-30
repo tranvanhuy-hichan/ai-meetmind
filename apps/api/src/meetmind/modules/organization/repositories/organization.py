@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from meetmind.common.database import Base, new_id as _id, save, to_model as _to, update_where, utc_now as _now
 from meetmind.modules.auth.model import User
 from meetmind.modules.auth.repository import UserRow
-from meetmind.modules.organization.model import Invitation, OrgMember, Organization
+from meetmind.modules.organization.models.organization import Invitation, OrgMember, Organization
 
 
 class OrgRow(Base):
