@@ -14,7 +14,7 @@ from meetmind.infrastructure.db.guests import SqlGuestStore
 from meetmind.infrastructure.db.meeting_index import SqlMeetingIndex
 from meetmind.modules.recording.recording_repository import SqlRecordingRepository
 from meetmind.infrastructure.db.sql import SqlRepository
-from meetmind.infrastructure.db.vectors import SqlVectorStore
+from meetmind.modules.question.question_repository import SqlVectorRepository
 from meetmind.modules.task.task_repository import SqlTaskRepository
 from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
 from meetmind.integrations.email.console_email_client import ConsoleEmailSender
@@ -44,7 +44,7 @@ from meetmind.application.services.meet_rooms import MeetRoomService
 from meetmind.application.services.minutes import MinutesService
 from meetmind.modules.poll.poll_repository import SqlPollRepository
 from meetmind.modules.poll.poll_service import PollService
-from meetmind.application.services.questions import QuestionService
+from meetmind.modules.question.question_service import QuestionService
 from meetmind.application.services.post_meeting import PostMeetingService
 from meetmind.application.services.presence import PresenceRegistry
 from meetmind.application.services.hands import HandService
@@ -286,7 +286,7 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         hands=HandService(bus, shared.hands, presence),
         guests=GuestService(repo, access, SqlGuestStore(repo.session), bus),
         chat=ChatService(SqlChatRepository(repo.session), access, bus),
-        questions=QuestionService(repo, access, report_llm, build_embedder(config["llm"]), SqlVectorStore(repo.session)),
+        questions=QuestionService(repo, access, report_llm, build_embedder(config["llm"]), SqlVectorRepository(repo.session)),
         polls=PollService(SqlPollRepository(repo.session), access, bus),
         minutes=minutes,
         tasks=TaskService(task_store, access),

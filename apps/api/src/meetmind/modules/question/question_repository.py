@@ -16,7 +16,7 @@ class SegmentVectorRow(Base):
     vector: Mapped[list] = mapped_column(JSON)
 
 
-class SqlVectorStore:
+class SqlVectorRepository:
     def __init__(self, session: async_sessionmaker[AsyncSession]):
         self._session = session
 

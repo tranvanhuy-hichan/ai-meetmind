@@ -143,14 +143,6 @@ class Segment:
     spoken_at_ms: int | None = None  # wall clock, to find the sentence in a recording
 
 
-@dataclass
-class Answer:
-    """An answer about a meeting, with the sentences it was taken from."""
-
-    text: str
-    sources: list[Segment] = field(default_factory=list)
-
-
 class GuestStatus(str, Enum):
     PENDING = "pending"
     APPROVED = "approved"
