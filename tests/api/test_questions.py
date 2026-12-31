@@ -67,3 +67,9 @@ def test_conclusions_and_summary_come_from_the_minutes():
     assert "không ghi việc" in _read_minutes("ai nhận việc gì?", minutes, segments).text
     assert _read_minutes("kết luận về ngân sách là gì", minutes, segments) is None
     assert _answer_from_names("có ai tham gia cuộc họp", segments) is not None
+
+
+def test_an_answer_from_a_document_needs_no_spoken_line():
+    reply = {"from": "documents", "evidence": [], "answer": "Ngân sách 15 triệu"}
+    assert _read_answer(reply, {}).text == "Ngân sách 15 triệu"
+    assert _read_answer({**reply, "from": "transcript"}, {}).text == NOT_FOUND

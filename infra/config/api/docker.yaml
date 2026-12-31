@@ -26,6 +26,9 @@ llm:
     report_model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}      # biên bản và hỏi đáp
     realtime_reasoning_effort: none
     report_reasoning_effort: none
+    check_answers: false
+    question_context_chars: 200000    # lời nói và biên bản gửi kèm một câu hỏi
+    question_extra_chars: 100000      # mỗi loại: tài liệu, chat, phiếu, thành viên
 translator:
   adapter: llm
 storage:

@@ -14,16 +14,19 @@ from meetmind.modules.meeting.services.access import AccessService
 from meetmind.modules.minutes.models.minutes import Minutes
 from meetmind.modules.minutes.repositories.minutes import MinutesRepository
 from meetmind.modules.minutes.schemas.minutes import minutes_lines
-from meetmind.modules.minutes.services.minutes import format_transcript, label_segments
+from meetmind.modules.minutes.services.minutes import label_segments
 from meetmind.modules.question.models.question import Answer
 from meetmind.modules.question.ports.question import Embedder
 from meetmind.modules.question.repositories.question import VectorRepository
+from meetmind.modules.question.services.context import MeetingContext
 
 log = logging.getLogger(__name__)
 
 NOT_FOUND = "Không thấy trong cuộc họp này."
 MAX_QUESTION_LENGTH = 500
-MAX_CONTEXT_CHARS = 5000
+DEFAULT_CONTEXT_CHARS = 5000    # what a small local model can take in
+# Answers found outside the spoken lines have no sentence to point at.
+SOURCES_WITHOUT_LINES = ("minutes", "documents", "chat", "polls", "members", "meeting")
 BEST_SENTENCE_COUNT = 10
 SENTENCES_AROUND = 1
 EMBED_BATCH_SIZE = 64
@@ -44,7 +47,7 @@ ASKS_DECISIONS = re.compile(
 )
 ASKS_TASKS = re.compile(r"ai (nhan|phu trach|lam) (viec|nhiem vu)? ?(gi|nao)")
 ASKS_SUMMARY = re.compile(
-    r"tom tat( (cuoc|buoi) hop)?( nay)?|(cuoc|buoi) hop( nay)? (noi|ban)( ve)?( nhung)? gi"
+    r"tom tat( (cuoc|buoi) hop)?( nay)?|(cuoc|buoi) hop( nay)? (noi|ban)( ve)?( nhung)? (gi|(noi dung|van de|chu de) (gi|nao))"
 )
 SAME_NAME_RATIO = 0.8    # lets a small typo through: "hhuy" is still "huy"
 MAX_QUOTED_SENTENCES = 4
@@ -59,6 +62,9 @@ class QuestionService:
         llm: LLM,
         embedder: Embedder,
         vectors: VectorRepository,
+        context: MeetingContext,
+        check_answers: bool = True,
+        context_chars: int = DEFAULT_CONTEXT_CHARS,
     ):
         self._transcript_repository = transcript_repository
         self._minutes_repository = minutes_repository
@@ -66,13 +72,17 @@ class QuestionService:
         self._llm = llm
         self._embedder = embedder
         self._vectors = vectors
+        self._check_answers = check_answers
+        self._context = context
+        self._context_chars = context_chars
 
     async def ask(self, meeting_id: str, user_id: str, question: str) -> Answer:
         await self._access.require_member(meeting_id, user_id)
         question = self._clean_question(question)
 
         spoken_segments = await self._load_spoken_segments(meeting_id)
-        answer_from_names = _answer_from_names(question, spoken_segments)
+        member_names = await self._context.member_names(meeting_id)
+        answer_from_names = _answer_from_names(question, spoken_segments, member_names)
         if answer_from_names is not None:
             return answer_from_names
         answer_from_minutes = await self._answer_from_minutes(meeting_id, question, spoken_segments)
@@ -82,7 +92,8 @@ class QuestionService:
         context_segments = await self._pick_context(meeting_id, question, spoken_segments)
         answer = await self._ask_model(meeting_id, question, context_segments)
 
-        if not answer.sources:
+        # The second look is for small local models; a strong one is turned down by it on summary questions.
+        if not answer.sources or not self._check_answers:
             return answer
         is_correct = await self._double_check(question, answer.sources)
         if not is_correct:
@@ -118,12 +129,12 @@ class QuestionService:
         return _read_minutes(question, record.minutes, segments)
 
     async def _pick_context(self, meeting_id: str, question: str, segments: list[Segment]) -> list[Segment]:
-        if _total_length(segments) <= MAX_CONTEXT_CHARS:
+        if _total_length(segments) <= self._context_chars:
             return segments
 
         scores = await self._score_segments(meeting_id, question, segments)
         best_positions = _best_positions(scores)
-        return _take_with_neighbours(segments, best_positions)
+        return _take_with_neighbours(segments, best_positions, self._context_chars)
 
     async def _score_segments(self, meeting_id: str, question: str, segments: list[Segment]) -> list[float]:
         try:
@@ -165,8 +176,9 @@ class QuestionService:
         labelled_segments = label_segments(segments)
         values = {
             "question": question,
-            "transcript": format_transcript(labelled_segments),
+            "transcript": _format_spoken_lines(labelled_segments),
             "minutes": await self._load_minutes_text(meeting_id),
+            **await self._context.load(meeting_id),
         }
         reply = await self._llm.complete_json("answer", values, ANSWER_SCHEMA)
         return _read_answer(reply, dict(labelled_segments))
@@ -178,7 +190,7 @@ class QuestionService:
 
         lines = [line for line in minutes_lines(record.minutes) if line]
         text = "\n".join(lines)
-        text = text[:MAX_CONTEXT_CHARS]
+        text = text[: self._context_chars]
         if not text:
             return "-"
         return text
@@ -195,10 +207,10 @@ class QuestionService:
 
 
 
-def _answer_from_names(question: str, segments: list[Segment]) -> Answer | None:
+def _answer_from_names(question: str, segments: list[Segment], member_names: list[str] | None = None) -> Answer | None:
     plain_question = fold(question).strip(" ?.!")
     if WHO_WAS_THERE.fullmatch(plain_question):
-        return _list_speakers(segments)
+        return _list_speakers(segments, member_names)
 
     match = WHAT_SOMEONE_SAID.fullmatch(plain_question)
     if match is None:
@@ -209,14 +221,17 @@ def _answer_from_names(question: str, segments: list[Segment]) -> Answer | None:
     return _quote_speaker(speaker, segments)
 
 
-def _list_speakers(segments: list[Segment]) -> Answer:
+def _list_speakers(segments: list[Segment], member_names: list[str] | None) -> Answer:
     first_segments: dict[str, Segment] = {}
     for segment in segments:
         first_segments.setdefault(segment.speaker, segment)
 
     names = ", ".join(first_segments)
     sources = list(first_segments.values())[:MAX_QUOTED_SENTENCES]
-    return Answer(f"Những người đã phát biểu trong cuộc họp: {names}.", sources)
+    text = f"Những người đã phát biểu trong cuộc họp: {names}."
+    if member_names:
+        text = f"Thành viên cuộc họp: {', '.join(member_names)}. {text}"
+    return Answer(text, sources)
 
 
 def _find_speaker(asked_name: str, segments: list[Segment]) -> str | None:
@@ -275,6 +290,14 @@ def _answer_with_lines(title: str, lines: list[str], segment_ids: list[str | Non
     return Answer(text, sources[:MAX_QUOTED_SENTENCES])
 
 
+def _format_spoken_lines(labelled_segments: list[tuple[str, Segment]]) -> str:
+    lines = []
+    for label, segment in labelled_segments:
+        minutes, seconds = divmod(segment.start_ms // 1000, 60)
+        lines.append(f"[{label}] {segment.speaker}: {segment.text} ({minutes:02d}:{seconds:02d})")
+    return "\n".join(lines)
+
+
 def _total_length(segments: list[Segment]) -> int:
     total = 0
     for segment in segments:
@@ -310,7 +333,7 @@ def _best_positions(scores: list[float]) -> list[int]:
     return positions[:BEST_SENTENCE_COUNT]
 
 
-def _take_with_neighbours(segments: list[Segment], best_positions: list[int]) -> list[Segment]:
+def _take_with_neighbours(segments: list[Segment], best_positions: list[int], max_chars: int) -> list[Segment]:
     chosen_positions: set[int] = set()
     used_chars = 0
 
@@ -321,7 +344,7 @@ def _take_with_neighbours(segments: list[Segment], best_positions: list[int]) ->
             if position in chosen_positions:
                 continue
             length = len(segments[position].text)
-            if used_chars + length > MAX_CONTEXT_CHARS:
+            if used_chars + length > max_chars:
                 continue
             chosen_positions.add(position)
             used_chars += length
@@ -342,6 +365,7 @@ def _read_answer(reply: dict, segments_by_label: dict[str, Segment]) -> Answer:
             sources.append(segment)
 
     text = str(reply.get("answer") or "").strip()
-    if not text or not sources:
+    has_support = sources or reply.get("from") in SOURCES_WITHOUT_LINES
+    if not text or not has_support:
         return Answer(NOT_FOUND)
     return Answer(text, sources)
