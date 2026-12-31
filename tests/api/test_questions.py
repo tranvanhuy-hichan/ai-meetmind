@@ -2,8 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from meetmind.modules.question.services.question import NOT_FOUND, _answer_from_names, _read_answer
+from meetmind.modules.question.services.question import NOT_FOUND, _answer_from_names, _read_answer, _read_minutes
 from meetmind.modules.live.models.transcript import Segment
+from meetmind.modules.minutes.models.minutes import Decision, Minutes
 
 
 def segment(number: int, text: str) -> Segment:
@@ -51,3 +52,18 @@ def test_who_was_there_and_what_someone_said_come_from_the_speaker_names():
 
     assert _answer_from_names("Huy đã nói gì về ngân sách", segments) is None
     assert _answer_from_names("ai nhận việc gì?", segments) is None
+
+
+def test_conclusions_and_summary_come_from_the_minutes():
+    minutes = Minutes(summary="Đã chào hỏi.", decisions=[Decision("Chốt ngân sách", "s1")])
+    segments = [segment(1, "chốt ngân sách nhé")]
+
+    for question in ("kết luận cuộc họp này là gì", "Đã chốt những gì?"):
+        answer = _read_minutes(question, minutes, segments)
+        assert "Chốt ngân sách" in answer.text
+        assert [s.id for s in answer.sources] == ["s1"]
+
+    assert _read_minutes("tóm tắt cuộc họp", minutes, segments).text == "Đã chào hỏi."
+    assert "không ghi việc" in _read_minutes("ai nhận việc gì?", minutes, segments).text
+    assert _read_minutes("kết luận về ngân sách là gì", minutes, segments) is None
+    assert _answer_from_names("có ai tham gia cuộc họp", segments) is not None
