@@ -22,6 +22,7 @@ from meetmind.app.database import Database
 from meetmind.app.settings import Settings
 from meetmind.app.shared_state import SharedState, build_shared_state
 from meetmind.common.ports import LLM, EmailSender, EventBus, ObjectStore
+from meetmind.integrations.docproc.pdf_text import read_pdf_text
 from meetmind.integrations.audio.ffmpeg_encoder import FfmpegEncoder
 from meetmind.integrations.auth.google_identity_client import GoogleIdentityVerifier
 from meetmind.integrations.docproc.libreoffice_client import LibreOfficeProcessor
@@ -65,6 +66,7 @@ from meetmind.modules.organization.services.organization import OrgService
 from meetmind.modules.poll.repositories.poll import PollRepository
 from meetmind.modules.poll.services.poll import PollService
 from meetmind.modules.question.repositories.question import VectorRepository
+from meetmind.modules.question.services.context import MeetingContext
 from meetmind.modules.question.services.question import QuestionService
 from meetmind.modules.recording.repositories.recording import RecordingRepository
 from meetmind.modules.recording.services.recording import RecordingArchive, RecordingControl
@@ -285,6 +287,16 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     chat = ChatService(chat_repository, access, bus)
     embedder = build_embedder(config["llm"])
     vector_repository = VectorRepository(database.session)
+    poll_repository = PollRepository(database.session)
+    meeting_context = MeetingContext(
+        meeting_repository,
+        document_repository,
+        chat_repository,
+        poll_repository,
+        store,
+        read_pdf_text,
+        max_chars=llm_settings.get("question_extra_chars", 1500),
+    )
     questions = QuestionService(
         transcript_repository,
         minutes_repository,
@@ -292,8 +304,10 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
         report_llm,
         embedder,
         vector_repository,
+        meeting_context,
+        check_answers=llm_settings.get("check_answers", True),
+        context_chars=llm_settings.get("question_context_chars", 5000),
     )
-    poll_repository = PollRepository(database.session)
     polls = PollService(poll_repository, access, bus)
     tasks = TaskService(task_repository, access)
     reminders = ReminderService(

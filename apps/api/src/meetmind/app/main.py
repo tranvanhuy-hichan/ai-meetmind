@@ -12,6 +12,7 @@ from meetmind.app.container import build_container
 from meetmind.app.log_filter import hide_tokens_in_logs
 from meetmind.app.settings import DEV_SECRET, Settings, load_config
 from meetmind.common.errors import DomainError, Invalid, NotFound, PermissionDenied
+from meetmind.integrations.llm.openai_llm_client import LLMError
 from meetmind.modules.auth.routers import auth as auth_router
 from meetmind.modules.chat.routers import chat as chat_router
 from meetmind.modules.document.routers import document as document_router
@@ -60,6 +61,11 @@ def create_app(settings: Settings | None = None, config: dict[str, Any] | None =
     @app.exception_handler(DomainError)
     async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=_STATUS.get(type(exc), 400))
+
+    @app.exception_handler(LLMError)
+    async def model_unavailable(_: Request, exc: LLMError) -> JSONResponse:
+        log.warning("language model failed: %s", exc)
+        return JSONResponse({"detail": "Mô hình AI đang bận, hãy thử lại sau ít giây."}, status_code=503)
 
     routers = (
         auth_router, guest_router, organization_router, meeting_router, document_router,

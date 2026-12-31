@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Any
@@ -10,6 +11,10 @@ from meetmind.integrations.llm.prompt_library import PromptLibrary
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _JSON_ATTEMPTS = 2
+
+
+BUSY_STATUSES = (429, 500, 502, 503)    # a hosted model that is overloaded for a moment
+RETRY_DELAYS_S = (1.0, 3.0)
 
 
 class LLMError(RuntimeError):
@@ -86,15 +91,24 @@ class OpenAICompatLLM:
         if json_mode:
             body["response_format"] = {"type": "json_object"}
 
-        response = await self._client.post("/chat/completions", json=body)
+        response = await self._post(body)
         if response.status_code == 400 and json_mode:    # some servers reject response_format
             body.pop("response_format")
-            response = await self._client.post("/chat/completions", json=body)
+            response = await self._post(body)
         if response.status_code >= 400:
             raise LLMError(f"LLM server returned {response.status_code}: {response.text[:200]}")
 
         content = response.json()["choices"][0]["message"]["content"]
         return content or ""
+
+    async def _post(self, body: dict[str, Any]) -> httpx.Response:
+        response = await self._client.post("/chat/completions", json=body)
+        for delay in RETRY_DELAYS_S:
+            if response.status_code not in BUSY_STATUSES:
+                break
+            await asyncio.sleep(delay)
+            response = await self._client.post("/chat/completions", json=body)
+        return response
 
 
 def _extract_json(text: str) -> dict:
