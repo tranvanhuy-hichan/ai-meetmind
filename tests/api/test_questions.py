@@ -1,6 +1,8 @@
+from types import SimpleNamespace
+
 import pytest
 
-from meetmind.modules.question.services.question import NOT_FOUND, _read_answer
+from meetmind.modules.question.services.question import NOT_FOUND, _answer_from_names, _read_answer
 from meetmind.modules.live.models.transcript import Segment
 
 
@@ -33,3 +35,19 @@ def test_a_member_asks_and_gets_the_sentence_back(client, make_user, make_org):
     assert [source["id"] for source in answer["sources"]] == ["s1"]
     assert client.post(path, json={"question": "chốt giá"}, headers=other.headers).status_code == 403
     assert client.post(path, json={"question": "  "}, headers=host.headers).status_code == 400
+
+
+def test_who_was_there_and_what_someone_said_come_from_the_speaker_names():
+    segments = [
+        SimpleNamespace(speaker="Trần Văn Huy", text="Xin chào"),
+        SimpleNamespace(speaker="Lê Lan", text="Chào anh"),
+        SimpleNamespace(speaker="Trần Văn Huy", text="Bắt đầu nhé"),
+    ]
+    people = _answer_from_names("cuộc họp bao gồm những ai?", segments)
+    assert "Trần Văn Huy, Lê Lan" in people.text
+
+    said = _answer_from_names("hhuy đã nói gì", segments)
+    assert [segment.text for segment in said.sources] == ["Xin chào", "Bắt đầu nhé"]
+
+    assert _answer_from_names("Huy đã nói gì về ngân sách", segments) is None
+    assert _answer_from_names("ai nhận việc gì?", segments) is None

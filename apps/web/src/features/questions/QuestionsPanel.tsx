@@ -56,9 +56,11 @@ function Exchange({ item }: { item: Asked }) {
           <p>{item.answer.answer}</p>
           {item.answer.sources.map((source) => (
             <blockquote key={source.id} className="qa-source">
-              <span className="muted small"><b>{source.speaker}</b> <span className="num">{clock(source.start_ms)}</span></span>
+              <div className="qa-source-head">
+                <span className="muted small"><b>{source.speaker}</b> <span className="num">{clock(source.start_ms)}</span></span>
+                <ClipButton segment={source} iconOnly />
+              </div>
               “{source.text}”
-              <ClipButton segment={source} />
             </blockquote>
           ))}
         </div>

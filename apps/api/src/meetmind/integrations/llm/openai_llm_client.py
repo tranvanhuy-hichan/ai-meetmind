@@ -26,12 +26,14 @@ class OpenAICompatLLM:
         timeout_s: float = 120.0,
         temperature: float = 0.0,
         max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
         client: httpx.AsyncClient | None = None,
     ):
         self._prompts = prompts
         self._model = model
         self._temperature = temperature
         self._max_tokens = max_tokens
+        self._reasoning_effort = reasoning_effort
         headers = {}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -79,6 +81,8 @@ class OpenAICompatLLM:
         }
         if self._max_tokens:
             body["max_tokens"] = self._max_tokens
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
         if json_mode:
             body["response_format"] = {"type": "json_object"}
 

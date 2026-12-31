@@ -193,7 +193,8 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     transcription = build_transcription(config["bot"], shared.workers)
     bot = _build_meeting_bot(config, meeting_repository, livekit, transcription)
     realtime_llm = build_llm(config["llm"], prompts, "realtime_model")
-    report_llm = build_llm(config["llm"], prompts, "report_model")
+    report_effort = config["llm"].get("report_reasoning_effort")
+    report_llm = build_llm(config["llm"], prompts, "report_model", report_effort)
 
     translation = _build_translation(config, realtime_llm, transcript_repository, bus)
     task_repository = TaskRepository(database.session)
