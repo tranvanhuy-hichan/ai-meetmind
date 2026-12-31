@@ -11,6 +11,7 @@ from meetmind.common.text import fold
 from meetmind.modules.live.models.transcript import Segment
 from meetmind.modules.live.repositories.transcript import TranscriptRepository
 from meetmind.modules.meeting.services.access import AccessService
+from meetmind.modules.minutes.models.minutes import Minutes
 from meetmind.modules.minutes.repositories.minutes import MinutesRepository
 from meetmind.modules.minutes.schemas.minutes import minutes_lines
 from meetmind.modules.minutes.services.minutes import format_transcript, label_segments
@@ -29,13 +30,22 @@ EMBED_BATCH_SIZE = 64
 ANSWER_SCHEMA = {"type": "object", "required": ["answer", "evidence"]}
 ANSWER_CHECK_SCHEMA = {"type": "object", "required": ["answered"]}
 
-# Two common questions are answered from the speaker names, because a small model often gets them wrong.
-# Both patterns read the question after fold(): lower case, without Vietnamese accents.
+# Common questions are answered from the stored data, because a small model often gets them wrong.
+# All patterns read the question after fold(): lower case, without Vietnamese accents.
 WHO_WAS_THERE = re.compile(
     r"((cuoc|buoi) hop (nay )?(bao gom|gom|co) (nhung )?ai( tham gia| tham du)?"
+    r"|co (nhung )?ai (tham gia|tham du|du hop)( (cuoc|buoi) hop)?( nay)?"
     r"|(nhung )?ai (da )?(tham gia|tham du|du hop|phat bieu)( (cuoc|buoi) hop)?( nay)?)"
 )
 WHAT_SOMEONE_SAID = re.compile(r"(?P<name>.+?) (da )?(noi|phat bieu) (nhung )?gi( vay| the)?")
+ASKS_DECISIONS = re.compile(
+    r"(ket luan|quyet dinh)( (cua )?(cuoc|buoi) hop( nay)?)?( la)?( nhung)? (gi|the nao)"
+    r"|((cuoc|buoi) hop( nay)? )?(da )?(chot|ket luan|quyet dinh)( duoc)?( nhung)? (gi|the nao)( (trong|o) (cuoc|buoi) hop( nay)?)?"
+)
+ASKS_TASKS = re.compile(r"ai (nhan|phu trach|lam) (viec|nhiem vu)? ?(gi|nao)")
+ASKS_SUMMARY = re.compile(
+    r"tom tat( (cuoc|buoi) hop)?( nay)?|(cuoc|buoi) hop( nay)? (noi|ban)( ve)?( nhung)? gi"
+)
 SAME_NAME_RATIO = 0.8    # lets a small typo through: "hhuy" is still "huy"
 MAX_QUOTED_SENTENCES = 4
 
@@ -65,6 +75,9 @@ class QuestionService:
         answer_from_names = _answer_from_names(question, spoken_segments)
         if answer_from_names is not None:
             return answer_from_names
+        answer_from_minutes = await self._answer_from_minutes(meeting_id, question, spoken_segments)
+        if answer_from_minutes is not None:
+            return answer_from_minutes
 
         context_segments = await self._pick_context(meeting_id, question, spoken_segments)
         answer = await self._ask_model(meeting_id, question, context_segments)
@@ -97,6 +110,12 @@ class QuestionService:
             raise Invalid("Cuộc họp chưa có lời nói nào để hỏi")
         return spoken_segments
 
+
+    async def _answer_from_minutes(self, meeting_id: str, question: str, segments: list[Segment]) -> Answer | None:
+        record = await self._minutes_repository.get_minutes(meeting_id)
+        if record is None:
+            return None
+        return _read_minutes(question, record.minutes, segments)
 
     async def _pick_context(self, meeting_id: str, question: str, segments: list[Segment]) -> list[Segment]:
         if _total_length(segments) <= MAX_CONTEXT_CHARS:
@@ -219,6 +238,41 @@ def _quote_speaker(speaker: str, segments: list[Segment]) -> Answer:
     sources = own_segments[-MAX_QUOTED_SENTENCES:]
     text = f"{speaker} đã nói {len(own_segments)} câu. Những câu gần nhất ở bên dưới."
     return Answer(text, sources)
+
+
+def _read_minutes(question: str, minutes: Minutes, segments: list[Segment]) -> Answer | None:
+    plain_question = fold(question).strip(" ?.!")
+
+    if ASKS_DECISIONS.fullmatch(plain_question):
+        if not minutes.decisions:
+            return Answer("Biên bản không ghi kết luận hay quyết định nào.")
+        lines = [decision.text for decision in minutes.decisions]
+        segment_ids = [decision.evidence_segment_id for decision in minutes.decisions]
+        return _answer_with_lines("Kết luận trong biên bản", lines, segment_ids, segments)
+
+    if ASKS_TASKS.fullmatch(plain_question):
+        if not minutes.action_items:
+            return Answer("Biên bản không ghi việc nào được giao.")
+        lines = []
+        for action_item in minutes.action_items:
+            owner = action_item.owner or "chưa rõ người làm"
+            line = f"{action_item.task} ({owner})"
+            if action_item.due_date:
+                line = f"{line}, hạn {action_item.due_date}"
+            lines.append(line)
+        segment_ids = [action_item.evidence_segment_id for action_item in minutes.action_items]
+        return _answer_with_lines("Việc được giao", lines, segment_ids, segments)
+
+    if ASKS_SUMMARY.fullmatch(plain_question) and minutes.summary:
+        return Answer(minutes.summary)
+
+    return None
+
+
+def _answer_with_lines(title: str, lines: list[str], segment_ids: list[str | None], segments: list[Segment]) -> Answer:
+    sources = [segment for segment in segments if segment.id in segment_ids]
+    text = f"{title}: " + "; ".join(lines) + "."
+    return Answer(text, sources[:MAX_QUOTED_SENTENCES])
 
 
 def _total_length(segments: list[Segment]) -> int:

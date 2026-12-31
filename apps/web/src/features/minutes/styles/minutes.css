@@ -44,8 +44,8 @@
 .mn-evidence summary { display: inline-flex; align-items: center; gap: 4px; margin-left: -3px; cursor: pointer; list-style: none; }
 .mn-evidence summary::-webkit-details-marker { display: none; }
 .mn-evidence summary:hover { color: var(--violet-ink); }
-.mn-evidence .icon { transition: transform 120ms; }
-.mn-evidence[open] .icon { transform: rotate(90deg); }
+.mn-evidence summary > .icon { transition: transform 120ms; }
+.mn-evidence[open] summary > .icon { transform: rotate(90deg); }
 .mn-evidence blockquote { margin: 5px 0 0 15px; line-height: 1.55; }
 
 /* editing */
