@@ -15,6 +15,7 @@ from meetmind.app.adapters import (
     build_store,
     build_transcription,
     build_translator,
+    chat_settings,
     transcription_key,
 )
 from meetmind.app.database import Database
@@ -192,9 +193,11 @@ def build_container(settings: Settings, config: dict[str, Any]) -> Container:
     livekit = _build_livekit_rooms(settings)
     transcription = build_transcription(config["bot"], shared.workers)
     bot = _build_meeting_bot(config, meeting_repository, livekit, transcription)
-    realtime_llm = build_llm(config["llm"], prompts, "realtime_model")
-    report_effort = config["llm"].get("report_reasoning_effort")
-    report_llm = build_llm(config["llm"], prompts, "report_model", report_effort)
+    llm_settings = chat_settings(config["llm"])
+    realtime_effort = llm_settings.get("realtime_reasoning_effort")
+    realtime_llm = build_llm(llm_settings, prompts, "realtime_model", realtime_effort)
+    report_effort = llm_settings.get("report_reasoning_effort")
+    report_llm = build_llm(llm_settings, prompts, "report_model", report_effort)
 
     translation = _build_translation(config, realtime_llm, transcript_repository, bus)
     task_repository = TaskRepository(database.session)

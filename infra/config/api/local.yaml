@@ -1,5 +1,5 @@
 # Chạy trực tiếp trên máy (không Docker): bot giả lập, dịch và biên bản bằng Ollama, tài liệu lưu trong MinIO.
-# Dùng: MEETMIND_CONFIG_PATH=infra/config/api/local.yaml (đã đặt sẵn trong infra/config/env/api.env)
+# Dùng: MEETMIND_CONFIG_PATH=infra/config/api/local.yaml (đã đặt sẵn trong infra/config/env/api/api.env)
 bot:
   adapter: ${BOT_ADAPTER:-fake}       # fake = cuộc họp mẫu | attendee = Google Meet thật (make use-attendee)
   speed: 2                            # chỉ cho bot giả lập: phát cuộc họp mẫu nhanh gấp đôi
@@ -20,6 +20,15 @@ llm:
   report_reasoning_effort: none        # tắt "suy nghĩ": qwen3 bật lên thì mất hơn 5 phút trên RTX 3050
   embed_model: bge-m3                  # tìm câu theo nghĩa khi hỏi đáp về cuộc họp
   timeout_s: 180
+  # local: các model ở trên (Ollama) | gemini: phần dưới đây ghi đè. Đổi nhanh: make use-gemini, make use-local
+  provider: ${LLM_PROVIDER:-local}
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key: ${GEMINI_API_KEY:-}
+    realtime_model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}    # dịch trực tiếp
+    report_model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}      # biên bản và hỏi đáp
+    realtime_reasoning_effort: none
+    report_reasoning_effort: none
 
 translator:
   adapter: llm

@@ -50,7 +50,7 @@ Luồng gọi: `router` → `service` → `repository` → `model`. Tên file l�
 
 Mỗi lần lưu biên bản, `MinutesService` ghép từng công việc với bản ghi trong bảng `tasks` (theo id, rồi theo nội dung), nên sửa hay tạo lại biên bản không làm mất trạng thái đã xong. Biên bản cũ được chuyển một lần khi API khởi động.
 
-`ReminderService` chạy trong mọi bản API: email trước giờ họp 15 phút và một ngày trước hạn công việc (8 giờ đến 20 giờ, giờ Việt Nam). Mỗi việc được "nhận" trong database trước khi gửi nên không gửi trùng. Email chỉ đi thật khi đặt `EMAIL_ADAPTER=smtp`, `SMTP_USERNAME`, `SMTP_PASSWORD` trong `.env`; mặc định `console` không gửi đi đâu.
+`ReminderService` chạy trong mọi bản API: email trước giờ họp 15 phút và một ngày trước hạn công việc (8 giờ đến 20 giờ, giờ Việt Nam). Mỗi việc được "nhận" trong database trước khi gửi nên không gửi trùng. Email chỉ đi thật khi đặt `EMAIL_ADAPTER=smtp`, `SMTP_USERNAME`, `SMTP_PASSWORD` trong `infra/config/env/main/main.env`; mặc định `console` không gửi đi đâu.
 
 Socket phòng họp nhận token qua subprotocol (`meetmind`, token), không qua địa chỉ, để token không nằm trong log.
 

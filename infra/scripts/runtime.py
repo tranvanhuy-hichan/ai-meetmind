@@ -145,7 +145,7 @@ def _start_tunnel(compose: list[str], config: dict, options: list[str]) -> None:
         if '--optional' in options:
             print('Tunnel skipped: CLOUDFLARE_TUNNEL_TOKEN is not configured')
             return
-        raise SystemExit('Điền CLOUDFLARE_TUNNEL_TOKEN trong .env trước khi chạy tunnel')
+        raise SystemExit('Điền CLOUDFLARE_TUNNEL_TOKEN trong infra/config/env/main/main.env trước khi chạy tunnel')
     subprocess.run([*compose, 'up', '-d', 'cloudflared'], check=True)
 
 

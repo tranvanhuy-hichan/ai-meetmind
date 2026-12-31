@@ -5,7 +5,7 @@ ATTENDEE_FILES = -f $(ATTENDEE_DIR)/dev.docker-compose.yaml -f infra/attendee/co
 ifeq ($(DEPLOY_MODE),host)
 ATTENDEE_FILES += -f infra/attendee/host.yaml
 endif
-ATTENDEE_COMPOSE = $(DOCKER_COMPOSE) --env-file .env -p meetmind-attendee --project-directory $(ATTENDEE_DIR) $(ATTENDEE_FILES)
+ATTENDEE_COMPOSE = $(DOCKER_COMPOSE) --env-file $(ENV_FILE) -p meetmind-attendee --project-directory $(ATTENDEE_DIR) $(ATTENDEE_FILES)
 
 .PHONY: attendee attendee-setup attendee-start attendee-key attendee-rekey attendee-whisper attendee-whisper-check attendee-zoom attendee-logs attendee-down use-attendee use-demo
 attendee-setup: check-env ## Chuẩn bị source Attendee đã ghim và patch realtime
@@ -24,14 +24,14 @@ attendee-start: network ## Build image Attendee một lần rồi chạy API/wor
 	[ -n "$$ok" ] || { echo "Attendee chưa sẵn sàng; xem make attendee-logs"; exit 1; }
 
 attendee-key: ## Tạo API key khi chưa có (không in khóa ra log)
-	@if grep -Eq '^ATTENDEE_API_KEY=.+' .env; then echo "Giữ API key Attendee hiện có"; else \
+	@if grep -Eq '^ATTENDEE_API_KEY=.+' $(ENV_FILE); then echo "Giữ API key Attendee hiện có"; else \
 		key=$$($(ATTENDEE_COMPOSE) exec -T attendee-app-local python manage.py shell < infra/scripts/attendee/create_api_key.py 2>/dev/null | grep '^API_KEY=' | cut -d= -f2); \
 		[ -n "$$key" ] || exit 1; \
-		python3 infra/scripts/set_env.py .env ATTENDEE_API_KEY "$$key"; \
-		python3 infra/scripts/set_env.py infra/config/env/api.env ATTENDEE_API_KEY "$$key"; fi
+		python3 infra/scripts/set_env.py $(ENV_FILE) ATTENDEE_API_KEY "$$key"; \
+		python3 infra/scripts/set_env.py infra/config/env/api/api.env ATTENDEE_API_KEY "$$key"; fi
 
 attendee-rekey: ## Tạo lại API key Attendee khi khóa cũ không còn hợp lệ
-	@python3 infra/scripts/set_env.py .env ATTENDEE_API_KEY ""
+	@python3 infra/scripts/set_env.py $(ENV_FILE) ATTENDEE_API_KEY ""
 	@$(MAKE) attendee-key
 
 attendee: attendee-setup ## Dựng và nối Attendee hoàn chỉnh
@@ -56,12 +56,12 @@ attendee-down: ## Dừng Attendee, giữ database và Redis
 	@[ ! -f $(ATTENDEE_DIR)/dev.docker-compose.yaml ] || $(ATTENDEE_COMPOSE) down
 
 use-attendee: setup ## Chọn bot họp thật
-	@python3 infra/scripts/set_env.py .env BOT_ADAPTER attendee
-	@python3 infra/scripts/set_env.py infra/config/env/api.env BOT_ADAPTER attendee
+	@python3 infra/scripts/set_env.py $(ENV_FILE) BOT_ADAPTER attendee
+	@python3 infra/scripts/set_env.py infra/config/env/api/api.env BOT_ADAPTER attendee
 
 use-demo: setup ## Chọn bot giả lập
-	@python3 infra/scripts/set_env.py .env BOT_ADAPTER fake
-	@python3 infra/scripts/set_env.py infra/config/env/api.env BOT_ADAPTER fake
+	@python3 infra/scripts/set_env.py $(ENV_FILE) BOT_ADAPTER fake
+	@python3 infra/scripts/set_env.py infra/config/env/api/api.env BOT_ADAPTER fake
 
 .PHONY: attendee-zoom-auto
 attendee-zoom-auto:

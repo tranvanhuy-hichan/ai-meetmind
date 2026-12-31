@@ -31,7 +31,7 @@ def _find_redis_password_line(lines: list[str]) -> int | None:
 def main() -> None:
     migrate(apply=True)
 
-    env = ROOT / '.env'
+    env = ROOT / 'infra/config/env/main/main.env'
     if not env.exists():
         _create_env(env)
     ensure_redis_password(env)
@@ -42,11 +42,11 @@ def main() -> None:
 
     (ROOT / 'infra/config/env').mkdir(parents=True, exist_ok=True)
     (ROOT / '.local/api').mkdir(parents=True, exist_ok=True)
-    print('Configuration ready: .env and infra/config/api/runtime.yaml (existing values preserved)')
+    print('Configuration ready: infra/config/env/main/main.env and infra/config/api/runtime.yaml (existing values preserved)')
 
 
 def _create_env(env: Path) -> None:
-    template = (ROOT / '.env.example').read_text()
+    template = (ROOT / 'infra/config/env/main/main.env.example').read_text()
     jwt_secret = secrets.token_hex(32)
     text = template.replace(
         'MEETMIND_JWT_SECRET=change-me-to-a-long-random-string',

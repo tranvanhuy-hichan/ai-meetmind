@@ -33,7 +33,7 @@ def test_apply_preserves_data_and_normalizes_legacy_database_path(tmp_path):
     migration = loader(tmp_path)
     assert migration.migrate(apply=True) == 2
     assert (tmp_path/'.local/api/meeting.db').read_bytes() == b'fixture database bytes'
-    text = (tmp_path/'infra/config/env/api.env').read_text()
+    text = (tmp_path/'infra/config/env/api/api.env').read_text()
     assert 'sqlite+aiosqlite:///./.local/api/meeting.db' in text
     assert 'infra/config/api/local.yaml' in text
     assert migration.migrate(apply=True) == 0
@@ -44,7 +44,7 @@ def test_any_conflict_stops_before_moving_any_state(tmp_path):
     source.mkdir()
     (source/'.env').write_text('legacy')
     (source/'data').mkdir()
-    target=tmp_path/'infra/config/env'
+    target=tmp_path/'infra/config/env/api'
     target.mkdir(parents=True)
     (target/'api.env').write_text('current')
     migration=loader(tmp_path)

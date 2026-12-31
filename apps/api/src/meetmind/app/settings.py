@@ -23,7 +23,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="MEETMIND_", env_file=(".env", "infra/config/env/api.env"), extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="MEETMIND_", env_file=("infra/config/env/main/main.env", "infra/config/env/api/api.env"), extra="ignore")
 
     config_path: Path = Path("infra/config/api/local.yaml")
     database_url: str = "sqlite+aiosqlite:///./.local/api/meetmind.db"
@@ -84,8 +84,8 @@ def load_config(path: Path) -> dict[str, Any]:
 
 
 def _variables() -> dict[str, str]:
-    root_values = _non_empty_env_values(".env")
-    api_values = _non_empty_env_values("infra/config/env/api.env")
+    root_values = _non_empty_env_values("infra/config/env/main/main.env")
+    api_values = _non_empty_env_values("infra/config/env/api/api.env")
     return {**root_values, **api_values, **os.environ}
 
 

@@ -27,15 +27,15 @@ def put(path: Path, key: str, value: str) -> None:
 
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
-    env = root / ".env"
+    env = root / "infra/config/env/main/main.env"
 
     token = values(env).get("WHISPER_API_KEY")
     if not token:
         token = secrets.token_urlsafe(32)
 
     put(env, "WHISPER_API_KEY", token)
-    put(root / "infra/config/env/api.env", "WHISPER_API_KEY", token)
-    print("Local Whisper token configured in .env and infra/config/env/api.env")
+    put(root / "infra/config/env/api/api.env", "WHISPER_API_KEY", token)
+    print("Local Whisper token configured in infra/config/env/main/main.env and infra/config/env/api/api.env")
 
 
 if __name__ == "__main__":

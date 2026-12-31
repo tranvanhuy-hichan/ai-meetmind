@@ -3,6 +3,7 @@ DEPLOY_MODE ?= host
 API_URL ?= http://localhost:8000
 WEB_URL ?= http://localhost:3000
 OLLAMA_MODEL ?= qwen2.5:3b
+ENV_FILE := infra/config/env/main/main.env
 CONFIG := infra/config/api/runtime.yaml
 COMPOSE_FILES := -f compose.yaml
 ifeq ($(DEPLOY_MODE),host)
@@ -10,11 +11,11 @@ COMPOSE_FILES += -f infra/compose/host.yaml
 else ifneq ($(DEPLOY_MODE),bridge)
 $(error DEPLOY_MODE must be host or bridge)
 endif
-COMPOSE = $(DOCKER_COMPOSE) --env-file .env $(COMPOSE_FILES)
+COMPOSE = $(DOCKER_COMPOSE) --env-file $(ENV_FILE) $(COMPOSE_FILES)
 UV = uv run --locked --all-packages --extra postgres --extra whisper
 
 define dotenv_get
-$$(grep -E '^$(1)=' .env | head -1 | cut -d= -f2-)
+$$(grep -E '^$(1)=' $(ENV_FILE) | head -1 | cut -d= -f2-)
 endef
 
 .PHONY: help setup check check-env install
@@ -26,7 +27,7 @@ setup: ## Tạo cấu hình còn thiếu; giữ nguyên khóa và tùy chỉnh �
 	@python3 infra/scripts/bootstrap.py
 
 check-env: setup
-	@if grep -q '^DATABASE_URL=.*CHANGE_ME' .env && [ -z "$${DATABASE_URL:-}" ]; then echo "Điền DATABASE_URL trong .env"; exit 1; fi
+	@if grep -q '^DATABASE_URL=.*CHANGE_ME' $(ENV_FILE) && [ -z "$${DATABASE_URL:-}" ]; then echo "Điền DATABASE_URL trong $(ENV_FILE)"; exit 1; fi
 	@$(COMPOSE) --profile ai config -q
 
 check: check-env ## Kiểm tra cấu hình Docker theo DEPLOY_MODE
