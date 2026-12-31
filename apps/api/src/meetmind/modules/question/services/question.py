@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 import math
+import re
+from difflib import SequenceMatcher
 
 from meetmind.common.errors import Invalid
 from meetmind.common.ports import LLM
@@ -27,6 +29,16 @@ EMBED_BATCH_SIZE = 64
 ANSWER_SCHEMA = {"type": "object", "required": ["answer", "evidence"]}
 ANSWER_CHECK_SCHEMA = {"type": "object", "required": ["answered"]}
 
+# Two common questions are answered from the speaker names, because a small model often gets them wrong.
+# Both patterns read the question after fold(): lower case, without Vietnamese accents.
+WHO_WAS_THERE = re.compile(
+    r"((cuoc|buoi) hop (nay )?(bao gom|gom|co) (nhung )?ai( tham gia| tham du)?"
+    r"|(nhung )?ai (da )?(tham gia|tham du|du hop|phat bieu)( (cuoc|buoi) hop)?( nay)?)"
+)
+WHAT_SOMEONE_SAID = re.compile(r"(?P<name>.+?) (da )?(noi|phat bieu) (nhung )?gi( vay| the)?")
+SAME_NAME_RATIO = 0.8    # lets a small typo through: "hhuy" is still "huy"
+MAX_QUOTED_SENTENCES = 4
+
 
 class QuestionService:
     def __init__(
@@ -50,6 +62,10 @@ class QuestionService:
         question = self._clean_question(question)
 
         spoken_segments = await self._load_spoken_segments(meeting_id)
+        answer_from_names = _answer_from_names(question, spoken_segments)
+        if answer_from_names is not None:
+            return answer_from_names
+
         context_segments = await self._pick_context(meeting_id, question, spoken_segments)
         answer = await self._ask_model(meeting_id, question, context_segments)
 
@@ -158,6 +174,51 @@ class QuestionService:
         verdict = await self._llm.complete_json("answer_check", values, ANSWER_CHECK_SCHEMA)
         return verdict.get("answered") is True
 
+
+
+def _answer_from_names(question: str, segments: list[Segment]) -> Answer | None:
+    plain_question = fold(question).strip(" ?.!")
+    if WHO_WAS_THERE.fullmatch(plain_question):
+        return _list_speakers(segments)
+
+    match = WHAT_SOMEONE_SAID.fullmatch(plain_question)
+    if match is None:
+        return None
+    speaker = _find_speaker(match.group("name"), segments)
+    if speaker is None:
+        return None
+    return _quote_speaker(speaker, segments)
+
+
+def _list_speakers(segments: list[Segment]) -> Answer:
+    first_segments: dict[str, Segment] = {}
+    for segment in segments:
+        first_segments.setdefault(segment.speaker, segment)
+
+    names = ", ".join(first_segments)
+    sources = list(first_segments.values())[:MAX_QUOTED_SENTENCES]
+    return Answer(f"Những người đã phát biểu trong cuộc họp: {names}.", sources)
+
+
+def _find_speaker(asked_name: str, segments: list[Segment]) -> str | None:
+    matching_speakers = set()
+    for segment in segments:
+        for name_word in fold(segment.speaker).split():
+            for asked_word in asked_name.split():
+                if SequenceMatcher(None, name_word, asked_word).ratio() >= SAME_NAME_RATIO:
+                    matching_speakers.add(segment.speaker)
+
+    # Two people with that name: leave the question to the model.
+    if len(matching_speakers) != 1:
+        return None
+    return matching_speakers.pop()
+
+
+def _quote_speaker(speaker: str, segments: list[Segment]) -> Answer:
+    own_segments = [segment for segment in segments if segment.speaker == speaker]
+    sources = own_segments[-MAX_QUOTED_SENTENCES:]
+    text = f"{speaker} đã nói {len(own_segments)} câu. Những câu gần nhất ở bên dưới."
+    return Answer(text, sources)
 
 
 def _total_length(segments: list[Segment]) -> int:

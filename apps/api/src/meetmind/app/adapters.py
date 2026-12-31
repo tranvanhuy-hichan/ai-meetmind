@@ -170,7 +170,9 @@ def build_asr(cfg: dict[str, Any]) -> ASR | None:
     raise ValueError(f"unknown asr adapter: {kind}")
 
 
-def build_llm(cfg: dict[str, Any], prompts: PromptLibrary, model_key: str) -> LLM:
+def build_llm(
+    cfg: dict[str, Any], prompts: PromptLibrary, model_key: str, reasoning_effort: str | None = None
+) -> LLM:
     kind = cfg.get("adapter", "demo")
     if kind == "demo":
         return DemoLLM()
@@ -182,6 +184,7 @@ def build_llm(cfg: dict[str, Any], prompts: PromptLibrary, model_key: str) -> LL
             api_key=cfg.get("api_key", ""),
             timeout_s=float(cfg.get("timeout_s", 120)),
             max_tokens=cfg.get("max_tokens"),
+            reasoning_effort=reasoning_effort,
         )
     raise ValueError(f"unknown llm adapter: {kind}")
 

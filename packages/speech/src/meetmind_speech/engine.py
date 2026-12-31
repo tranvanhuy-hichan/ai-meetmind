@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import unicodedata
 from typing import Any, Sequence
 
 from .models import RecognitionSpan
@@ -13,6 +14,16 @@ MIN_AVG_LOGPROB = -1.0
 # The first language is the expected one. Another one has to be clearly more likely, because short or noisy speech
 # is easily taken for something else.
 OTHER_LANGUAGE_SHARE = 0.7
+# Closing lines of online videos, which Whisper learned and writes over silence or noise, often with high confidence.
+# Keep each one specific enough that nobody would say it in a meeting.
+VIDEO_OUTRO_PHRASES = (
+    "ghiền mì gõ",
+    "không bỏ lỡ những video hấp dẫn",
+    "subscribe cho kênh",
+    "la la school",
+    "thanks for watching",
+    "thank you for watching",
+)
 MIN_DETECT_SECONDS = 3    # below this a guess says little, so the expected language is used
 
 
@@ -123,6 +134,10 @@ def choose_language(languages: Sequence[str], probabilities: dict[str, float]) -
 
 
 def is_made_up(segment: Any) -> bool:
+    text = unicodedata.normalize("NFC", segment.text).lower()
+    for phrase in VIDEO_OUTRO_PHRASES:
+        if phrase in text:
+            return True
     if segment.compression_ratio > MAX_COMPRESSION_RATIO:
         return True
     return segment.avg_logprob < MIN_AVG_LOGPROB

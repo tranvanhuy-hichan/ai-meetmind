@@ -50,7 +50,7 @@ function fileUrl(recordingId: string): Promise<string> {
 }
 
 /** Plays just this sentence. Shown only when there is a recording of it. */
-export function ClipButton({ segment }: { segment: Segment }) {
+export function ClipButton({ segment, iconOnly = false }: { segment: Segment; iconOnly?: boolean }) {
   const clip = findClip(segment, useContext(Recordings));
   const audio = useRef<HTMLAudioElement | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "playing" | "failed">("idle");
@@ -84,9 +84,16 @@ export function ClipButton({ segment }: { segment: Segment }) {
   let label = state === "playing" ? "Dừng" : "Nghe đoạn này";
   if (state === "failed") label = "Không phát được, thử lại";
   return (
-    <button type="button" className="btn sm ghost clip-button" disabled={state === "loading"} onClick={toggle}>
+    <button
+      type="button"
+      className={iconOnly ? "btn sm ghost clip-button icon-only" : "btn sm ghost clip-button"}
+      aria-label={label}
+      title={label}
+      disabled={state === "loading"}
+      onClick={toggle}
+    >
       {state === "playing" ? <IconPause size={14} /> : <IconPlay size={14} />}
-      {label}
+      {!iconOnly && label}
     </button>
   );
 }
