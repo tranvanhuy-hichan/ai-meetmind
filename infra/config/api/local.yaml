@@ -1,5 +1,5 @@
 # Chạy trực tiếp trên máy (không Docker): bot giả lập, dịch và biên bản bằng Ollama, tài liệu lưu trong MinIO.
-# Dùng: MEETMIND_CONFIG_PATH=config/api/local.yaml (đã đặt sẵn trong config/env/api.env)
+# Dùng: MEETMIND_CONFIG_PATH=infra/config/api/local.yaml (đã đặt sẵn trong infra/config/env/api.env)
 bot:
   adapter: ${BOT_ADAPTER:-fake}       # fake = cuộc họp mẫu | attendee = Google Meet thật (make use-attendee)
   speed: 2                            # chỉ cho bot giả lập: phát cuộc họp mẫu nhanh gấp đôi

@@ -1,4 +1,4 @@
-# Applied to the pinned upstream compose file; upstream source remains isolated in third_party/.
+# Applied to the pinned upstream compose file; upstream source remains isolated in upstream/.
 services:
   attendee-app-local:
     image: meetmind/attendee:local

@@ -11,7 +11,7 @@ import urllib.request
 
 from dotenv import dotenv_values
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LOCAL = {'localhost', '127.0.0.1', '::1', 'host.docker.internal'}
 
 

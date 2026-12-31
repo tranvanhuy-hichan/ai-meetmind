@@ -5,7 +5,7 @@ import pytest
 
 
 def helper():
-    path=Path(__file__).resolve().parents[2]/'scripts/host_services.py'
+    path=Path(__file__).resolve().parents[2]/'infra/scripts/host_services.py'
     spec=importlib.util.spec_from_file_location('host_services',path)
     module=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

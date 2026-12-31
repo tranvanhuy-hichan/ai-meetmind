@@ -3,7 +3,7 @@ DEPLOY_MODE ?= host
 API_URL ?= http://localhost:8000
 WEB_URL ?= http://localhost:3000
 OLLAMA_MODEL ?= qwen2.5:3b
-CONFIG := config/api/runtime.yaml
+CONFIG := infra/config/api/runtime.yaml
 COMPOSE_FILES := -f compose.yaml
 ifeq ($(DEPLOY_MODE),host)
 COMPOSE_FILES += -f infra/compose/host.yaml
@@ -23,7 +23,7 @@ help: ## Danh sách lệnh
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-24s %s\n", $$1, $$2}'
 
 setup: ## Tạo cấu hình còn thiếu; giữ nguyên khóa và tùy chỉnh đã có
-	@python3 scripts/bootstrap.py
+	@python3 infra/scripts/bootstrap.py
 
 check-env: setup
 	@if grep -q '^DATABASE_URL=.*CHANGE_ME' .env && [ -z "$${DATABASE_URL:-}" ]; then echo "Điền DATABASE_URL trong .env"; exit 1; fi

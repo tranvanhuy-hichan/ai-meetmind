@@ -6,7 +6,7 @@ import shutil
 
 from migrate_legacy import migrate
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def ensure_redis_password(env: Path) -> None:
@@ -36,13 +36,13 @@ def main() -> None:
         _create_env(env)
     ensure_redis_password(env)
 
-    runtime_config = ROOT / 'config/api/runtime.yaml'
+    runtime_config = ROOT / 'infra/config/api/runtime.yaml'
     if not runtime_config.exists():
-        shutil.copyfile(ROOT / 'config/api/docker.yaml', runtime_config)
+        shutil.copyfile(ROOT / 'infra/config/api/docker.yaml', runtime_config)
 
-    (ROOT / 'config/env').mkdir(parents=True, exist_ok=True)
+    (ROOT / 'infra/config/env').mkdir(parents=True, exist_ok=True)
     (ROOT / '.local/api').mkdir(parents=True, exist_ok=True)
-    print('Configuration ready: .env and config/api/runtime.yaml (existing values preserved)')
+    print('Configuration ready: .env and infra/config/api/runtime.yaml (existing values preserved)')
 
 
 def _create_env(env: Path) -> None:

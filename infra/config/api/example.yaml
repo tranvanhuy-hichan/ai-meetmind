@@ -1,4 +1,4 @@
-# Copy to config/api/runtime.yaml (or point MEETMIND_CONFIG_PATH at it). Anything left out keeps the demo default.
+# Copy to infra/config/api/runtime.yaml (or point MEETMIND_CONFIG_PATH at it). Anything left out keeps the demo default.
 # "${NAME}" is replaced by the environment variable NAME, so secrets can stay out of this file.
 
 bot:

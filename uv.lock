@@ -839,7 +839,7 @@ requires-dist = [
 [[package]]
 name = "meetmind-transcription"
 version = "0.1.0"
-source = { editable = "services/transcription" }
+source = { editable = "apps/transcription" }
 dependencies = [
     { name = "fastapi" },
     { name = "meetmind-speech" },

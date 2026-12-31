@@ -36,10 +36,10 @@ Overlay host chỉ đưa gateway, API (và tunnel nếu bật) lên host network
 
 ## Cấu hình và profile
 
-- `config/api/docker.yaml`: template container, không chứa secret.
-- `config/api/runtime.yaml`: bản override local được tạo khi setup và mount `/config/api.yaml:ro`.
-- `config/api/local.yaml`: chạy API trực tiếp; `config/api/example.yaml`: các adapter tùy chọn.
-- `.env`: giá trị Compose/chung. `config/env/*.env`: override cho process chạy trực tiếp, không đi vào image.
+- `infra/config/api/docker.yaml`: template container, không chứa secret.
+- `infra/config/api/runtime.yaml`: bản override local được tạo khi setup và mount `/config/api.yaml:ro`.
+- `infra/config/api/local.yaml`: chạy API trực tiếp; `infra/config/api/example.yaml`: các adapter tùy chọn.
+- `.env`: giá trị Compose/chung. `infra/config/env/*.env`: override cho process chạy trực tiếp, không đi vào image.
 - Profile `ai`: dịch vụ transcription. Profile `tunnel`: cloudflared. `make up` tự bật tunnel khi đã có `CLOUDFLARE_TUNNEL_TOKEN`; có thể dùng riêng `make tunnel-start`, `make tunnel-stop`, `make tunnel-logs`. `make start` chỉ chạy API/web; `make whisper-start` bật AI.
 - `PUBLIC_API_BASE`: địa chỉ **trình duyệt** gọi API, gắn lúc build web. `MEETMIND_APP_URL`, `PUBLIC_API_URL` và CORS phải khớp hostname thực tế.
 
@@ -75,4 +75,4 @@ Mặc định chỉ chạy **một bản API** (`api-1`) cho nhẹ máy. `gatewa
 
 Thêm máy khác để chia tải, tự nhận không cần khởi động lại: xem [thêm máy worker](workers.md).
 
-Thêm một bản API ngay trên máy này (ví dụ `api-2`, cổng 8002): thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.
+Thêm một bản API ngay trên máy này (ví dụ `api-2`, cổng 8002): thêm service trong `compose.yaml` và `infra/compose/host.yaml`, thêm dòng `server` trong `infra/nginx/*/upstream.conf`, thêm tên vào `API_SERVICES` ở `infra/scripts/runtime.py` và vào lệnh `roll` ở `infra/make/runtime.mk`.

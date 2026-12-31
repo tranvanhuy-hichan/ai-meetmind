@@ -35,7 +35,7 @@ Thiếu origin thì `The given origin is not allowed`; thiếu redirect URI thì
 
 ### 3.5 Khai báo trong MeetMind
 
-Trong `.env` (và `config/env/api.env` khi chạy trực tiếp):
+Trong `.env` (và `infra/config/env/api.env` khi chạy trực tiếp):
 
 ```env
 GOOGLE_CLIENT_ID=<client id>
@@ -203,7 +203,7 @@ make up                    # dựng tất cả
 make attendee-zoom         # nếu dùng Zoom (mục 4.7)
 ```
 
-`make up` lần lượt: bảo đảm Ollama và mô hình, tải Attendee đúng phiên bản đã ghim vào `./third_party/attendee`, tạo cấu hình, build (khoảng 5 phút lần đầu), chạy ở cổng 8010, **tự tạo API key** và ghi vào `.env`, rồi dựng backend và giao diện.
+`make up` lần lượt: bảo đảm Ollama và mô hình, tải Attendee đúng phiên bản đã ghim vào `./infra/attendee/upstream`, tạo cấu hình, build (khoảng 5 phút lần đầu), chạy ở cổng 8010, **tự tạo API key** và ghi vào `.env`, rồi dựng backend và giao diện.
 
 Lệnh hay dùng: `make status`, `make logs`, `make restart` (sau khi sửa `.env` hay config), `make attendee-rekey` (khi báo 401), `make attendee-logs`, `make down`, `make use-demo` / `make use-attendee` để đổi bot.
 
@@ -238,7 +238,7 @@ Whisper tự nhận diện ngôn ngữ theo từng đoạn audio, hoặc cố đ
 
 Mặc định là SQLite (đủ để thử). Dùng **PostgreSQL** cho môi trường thật: `uv sync --locked --all-packages --extra postgres --extra whisper`, `MEETMIND_DATABASE_URL=postgresql+asyncpg://meetmind:MAT_KHAU@localhost:5432/meetmind`. Tạo trước người dùng và CSDL (`make db-help`); bảng tự tạo khi backend chạy lần đầu, và cột mới của bản sau được thêm tự động (`ALTER TABLE`, chưa có Alembic). MySQL 8 chạy được nhưng chậm hơn; MariaDB chưa thử.
 
-MinIO: `storage.adapter: minio` cùng endpoint, khóa và bucket trong `config/api/runtime.yaml`. Tài khoản cần quyền ghi, đọc, xóa object và tạo bucket.
+MinIO: `storage.adapter: minio` cùng endpoint, khóa và bucket trong `infra/config/api/runtime.yaml`. Tài khoản cần quyền ghi, đọc, xóa object và tạo bucket.
 
 ## 10. Lỗi thường gặp
 

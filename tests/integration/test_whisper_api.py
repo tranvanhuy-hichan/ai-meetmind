@@ -155,7 +155,7 @@ async def test_audio_transcription_failure_does_not_generate_minutes():
 
 
 def test_attendee_patch_is_idempotent_and_uses_actual_sample_rate(monkeypatch):
-    path = Path(__file__).resolve().parents[2] / 'scripts/attendee/patch_whisper.py'
+    path = Path(__file__).resolve().parents[2] / 'infra/scripts/attendee/patch_whisper.py'
     spec = importlib.util.spec_from_file_location('patch_whisper', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

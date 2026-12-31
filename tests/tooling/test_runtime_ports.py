@@ -9,7 +9,7 @@ import pytest
 
 
 def test_port_check_rejects_another_process_but_accepts_own_container(monkeypatch):
-    path = Path(__file__).resolve().parents[2] / 'scripts/runtime.py'
+    path = Path(__file__).resolve().parents[2] / 'infra/scripts/runtime.py'
     spec = importlib.util.spec_from_file_location('runtime_ports', path)
     runtime = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime)

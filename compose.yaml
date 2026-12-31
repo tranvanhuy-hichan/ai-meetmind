@@ -60,7 +60,7 @@ x-api: &api
     SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   volumes:
     - api-data:/data
-    - ./config/api/runtime.yaml:/config/api.yaml:ro
+    - ./infra/config/api/runtime.yaml:/config/api.yaml:ro
   read_only: true
   tmpfs:
     - "/tmp:size=512m,mode=1777"
@@ -75,7 +75,7 @@ services:
       MEETMIND_GATEWAY_WORKERS_FILE: /gateway/workers.conf  # API workers that announced themselves, for nginx
     volumes:
       - api-data:/data
-      - ./config/api/runtime.yaml:/config/api.yaml:ro
+      - ./infra/config/api/runtime.yaml:/config/api.yaml:ro
       - gateway-workers:/gateway
 
   # The only way in to the API: spreads connections when there are several API processes (infra/nginx).

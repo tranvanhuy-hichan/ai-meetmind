@@ -6,7 +6,7 @@ web-local: ## Chạy giao diện ở cổng 3000
 	npm --prefix apps/web run dev
 
 whisper-setup: setup ## Tạo/đồng bộ token riêng cho Whisper
-	@python3 scripts/setup_whisper.py
+	@python3 infra/scripts/setup_whisper.py
 
 whisper-local: whisper-setup ## Chạy Whisper trực tiếp ở cổng 8178
 	$(UV) uvicorn meetmind_transcription.app:create_app --factory --host 0.0.0.0 --port 8178 --loop asyncio
@@ -33,4 +33,4 @@ db-help: ## In câu lệnh tạo database PostgreSQL
 	@echo "CREATE DATABASE meetmind OWNER meetmind;"
 
 verify-images: ## Kiểm tra HTTP, quyền và LibreOffice trong image đã build
-	$(UV) python scripts/verify_images.py
+	$(UV) python infra/scripts/verify_images.py

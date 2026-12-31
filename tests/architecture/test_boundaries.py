@@ -79,6 +79,6 @@ def test_integrations_do_not_depend_on_the_application():
 
 
 def test_speech_and_transcription_do_not_depend_on_the_meeting_api():
-    for folder in ['packages/speech/src', 'services/transcription/src']:
+    for folder in ['packages/speech/src', 'apps/transcription/src']:
         for path in (ROOT / folder).rglob('*.py'):
             assert not any(name == 'meetmind' or name.startswith('meetmind.') for name in imported_modules(path)), path

@@ -6,10 +6,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/pyproject.toml
 COPY packages/speech/pyproject.toml packages/speech/pyproject.toml
-COPY services/transcription/pyproject.toml services/transcription/pyproject.toml
+COPY apps/transcription/pyproject.toml apps/transcription/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --package meetmind-transcription --no-install-workspace
 COPY packages/speech/src packages/speech/src
-COPY services/transcription/src services/transcription/src
+COPY apps/transcription/src apps/transcription/src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --package meetmind-transcription --no-editable
 # CUDA=1 adds the NVIDIA libraries that CTranslate2 loads (infra/compose/worker-transcription.gpu.yaml).
 ARG CUDA=0
