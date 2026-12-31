@@ -33,7 +33,7 @@ make api-local
 make web-local
 ```
 
-`make attendee` chuẩn bị bot (Docker). `config/api/local.yaml` là cấu hình adapter local, root `.env` chứa khóa dùng chung; `config/env/api.env` và `config/env/transcription.env` là local override không commit. Nếu muốn dùng template override: sao chép file `*.env.example` tương ứng thành `*.env`.
+`make attendee` chuẩn bị bot (Docker). `infra/config/api/local.yaml` là cấu hình adapter local, root `.env` chứa khóa dùng chung; `infra/config/env/api.env` và `infra/config/env/transcription.env` là local override không commit. Nếu muốn dùng template override: sao chép file `*.env.example` tương ứng thành `*.env`.
 
 Dữ liệu local nằm trong `.local/api`. Prompt đóng gói cùng API. Không chạy lệnh `cd backend`, không dùng các import `app.*`, `core.*` hoặc `adapters.*` cũ.
 

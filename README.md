@@ -101,27 +101,21 @@ Hướng dẫn: [cài đặt](docs/getting-started.md), [Docker và mạng](docs
 
 ```text
 apps/
-  api/src/meetmind/
-    domain/                 # mô hình và quy tắc thuần Python
-    application/            # use case, services và ports
-    infrastructure/         # database, bot, LLM, storage, email, ASR adapters
-    api/                    # FastAPI, WebSocket, routes và composition root
-    prompts/                # prompt có phiên bản, đóng gói cùng wheel
-  web/src/
-    app/                    # Next.js routes
-    features/meetings/      # phụ đề, phòng họp, thành viên, hooks và styles
-    features/documents/     # tài liệu và PDF viewer
-    components/layout/      # khung giao diện
-    components/ui/          # thành phần dùng chung
-services/transcription/     # HTTP/WebSocket service, không phụ thuộc API nghiệp vụ
-packages/speech/            # engine và kết quả ASR dùng chung
-config/                    # template và local overrides
-infra/                     # Dockerfile, Compose overlays và Make modules
-scripts/                   # bootstrap, vận hành và tích hợp Attendee
-third_party/attendee/       # upstream đã ghim, không commit source vendor vào repo này
-tests/                     # API, realtime integration và dependency boundaries
-docs/                      # kiến trúc, vận hành và migration
-.local/                    # dữ liệu/chế độ chạy cục bộ; không phải mã nguồn
+  api/            # API nghiệp vụ (FastAPI): app/, modules/<chức năng>/, integrations/, prompts/
+  web/            # giao diện Next.js
+  transcription/  # dịch vụ phiên âm HTTP/WebSocket, không phụ thuộc API nghiệp vụ
+packages/speech/  # engine và kết quả ASR dùng chung
+infra/
+  attendee/       # bot Meet/Zoom; upstream/ là bản tải về đã ghim, không commit
+  compose/        # các lớp Compose bổ sung cho compose.yaml
+  config/         # cấu hình mẫu và cấu hình local
+  docker/         # Dockerfile
+  make/           # các nhóm lệnh make
+  nginx/          # gateway và cân bằng tải
+  scripts/        # khởi tạo, vận hành, tích hợp Attendee
+tests/            # API, realtime, công cụ và ranh giới kiến trúc
+docs/             # kiến trúc, vận hành, ảnh chụp
+.local/           # dữ liệu và cache cục bộ, không phải mã nguồn
 ```
 
 Hướng phụ thuộc và giao thức giữa dịch vụ: [architecture.md](docs/architecture.md). Ánh xạ từ cấu trúc cũ: [migration.md](docs/migration.md).
@@ -155,6 +149,6 @@ Chế độ `bridge` dùng DNS container và cần địa chỉ Postgres/MinIO/O
 
 Muốn dùng cho thương mại, liên hệ tác giả qua [GitHub](https://github.com/tranvanhuy-hichan).
 
-Thành phần của bên thứ ba giữ giấy phép riêng. [Attendee](third_party/README.md) (bot Meet/Zoom, không nằm trong repo này) theo Elastic License 2.0.
+Thành phần của bên thứ ba giữ giấy phép riêng. [Attendee](infra/attendee/README.md) (bot Meet/Zoom, không nằm trong repo này) theo Elastic License 2.0.
 
 *English: source-available for reference and noncommercial use only, under PolyForm Noncommercial 1.0.0. Commercial use requires the author's permission.*

@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["apps/api", "services/transcription", "packages/speech"]
+members = ["apps/api", "apps/transcription", "packages/speech"]
 
 [tool.uv.sources]
 meetmind-api = { workspace = true }
@@ -21,4 +21,5 @@ dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "pytest-timeout>=2.3,<3", "fa
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+cache_dir = ".local/pytest_cache"
 addopts = "--import-mode=importlib"

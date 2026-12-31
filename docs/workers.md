@@ -6,7 +6,7 @@ Worker là máy khác nhận bớt việc của **máy chính** (máy chạy ngi
 |---|---|---|
 | Thêm khi | Nhiều người cùng mở web, vào phòng | Nhiều phiên họp cùng ghi, hoặc có máy GPU |
 | Ai chia việc | nginx, theo máy đang ít kết nối nhất | API, theo máy đang ít phiên họp nhất |
-| Env | `config/env/worker-api.env` | `config/env/worker-transcription.env` |
+| Env | `infra/config/env/worker-api.env` | `infra/config/env/worker-transcription.env` |
 | Bí mật cần có | Gần như cả `.env` của máy chính | Chỉ `WHISPER_API_KEY` |
 
 Hai máy phải chung **mạng riêng** (LAN hoặc VPN như Tailscale, WireGuard). Âm thanh, database và Redis đi giữa hai máy không mã hóa, nên mạng không tin cậy thì dùng VPN. Đặt IP cố định cho cả hai máy. Mọi máy phải cùng phiên bản code.
@@ -16,7 +16,7 @@ Hai máy phải chung **mạng riêng** (LAN hoặc VPN như Tailscale, WireGuar
 Trên máy worker, cần Docker và bản sao của repo:
 
 ```bash
-cp config/env/worker-transcription.env.example config/env/worker-transcription.env
+cp infra/config/env/worker-transcription.env.example infra/config/env/worker-transcription.env
 # điền SERVER_URL, WORKER_IP, WORKER_NAME, WHISPER_API_KEY
 make worker-transcription          # CPU
 make worker-transcription GPU=1    # NVIDIA, cần driver và NVIDIA Container Toolkit
@@ -45,7 +45,7 @@ Lệnh này mở PostgreSQL (5432), Redis (6380), Attendee (8010) và Ollama (11
 Trên **máy worker**:
 
 ```bash
-cp config/env/worker-api.env.example config/env/worker-api.env    # điền theo ghi chú trong file
+cp infra/config/env/worker-api.env.example infra/config/env/worker-api.env    # điền theo ghi chú trong file
 make worker-api
 ```
 

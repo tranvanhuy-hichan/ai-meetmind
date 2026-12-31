@@ -151,7 +151,7 @@ def test_without_a_key_nobody_can_announce_a_worker(client, monkeypatch):
 
 
 def test_attendee_may_send_audio_to_private_addresses_only(monkeypatch):
-    script = Path(__file__).resolve().parents[2] / "scripts/attendee/patch_whisper.py"
+    script = Path(__file__).resolve().parents[2] / "infra/scripts/attendee/patch_whisper.py"
     spec = importlib.util.spec_from_file_location("patch_whisper", script)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

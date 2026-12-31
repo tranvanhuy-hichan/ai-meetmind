@@ -1,11 +1,11 @@
 .env
 .env.*
 !.env.example
-config/env/*.env
-config/api/runtime.yaml
+infra/config/env/*.env
+infra/config/api/runtime.yaml
 .local/
 .venv/
-third_party/attendee/
+infra/attendee/upstream/
 **/node_modules/
 **/.next/
 **/.next-*/

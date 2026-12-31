@@ -36,7 +36,7 @@ UPLOAD_CHUNK_BYTES = 64 * 1024
 
 
 class WhisperSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="WHISPER_", env_file=(".env", "config/env/transcription.env"), extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="WHISPER_", env_file=(".env", "infra/config/env/transcription.env"), extra="ignore")
 
     api_key: str = ""
     model: str = "small"                           # a model name or a local faster-whisper/CTranslate2 model directory

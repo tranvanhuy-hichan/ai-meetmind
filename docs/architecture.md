@@ -13,7 +13,7 @@ flowchart LR
     API --> Store[(MinIO)]
     API --> LLM[Ollama / LLM API]
     API -->|join / leave / status| Bot[Attendee]
-    Bot -->|PCM theo người nói| ASR[services/transcription]
+    Bot -->|PCM theo người nói| ASR[apps/transcription]
     API <-->|phiên audio + bản tạm / bản cuối| ASR
     ASR --> Speech[packages/speech]
 ```

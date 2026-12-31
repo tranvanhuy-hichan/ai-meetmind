@@ -20,7 +20,7 @@ services:
       - ./apps/web/public:/app/public:ro
   transcription:
     environment:
-      PYTHONPATH: /workspace/services/transcription/src:/workspace/packages/speech/src
+      PYTHONPATH: /workspace/apps/transcription/src:/workspace/packages/speech/src
     volumes:
-      - ./services/transcription/src:/workspace/services/transcription/src:ro
+      - ./apps/transcription/src:/workspace/apps/transcription/src:ro
       - ./packages/speech/src:/workspace/packages/speech/src:ro

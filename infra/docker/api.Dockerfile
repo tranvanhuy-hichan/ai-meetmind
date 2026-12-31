@@ -6,7 +6,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/pyproject.toml
 COPY packages/speech/pyproject.toml packages/speech/pyproject.toml
-COPY services/transcription/pyproject.toml services/transcription/pyproject.toml
+COPY apps/transcription/pyproject.toml apps/transcription/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --package meetmind-api --extra postgres --no-install-workspace
 COPY apps/api/src apps/api/src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --package meetmind-api --extra postgres --no-editable

@@ -14,7 +14,7 @@ Trạng thái: **đã làm cả năm**, ngày 30/12/2026. Còn phải thử trê
 
 **Người dùng thấy:** ở biên bản, dòng "Lan nói lúc 12:30" có nút nghe. Bấm là nghe đúng đoạn đó ngay tại chỗ, không chuyển thẻ. Câu không nằm trong lúc ghi âm thì không có nút.
 
-**Vướng mắc:** `start_ms` của một câu tính từ mẩu tiếng đầu tiên của phiên phiên âm (`base_ts` trong `services/transcription/.../realtime.py`), không tính từ lúc bấm ghi âm. Hai mốc này hiện không đổi qua lại được.
+**Vướng mắc:** `start_ms` của một câu tính từ mẩu tiếng đầu tiên của phiên phiên âm (`base_ts` trong `apps/transcription/.../realtime.py`), không tính từ lúc bấm ghi âm. Hai mốc này hiện không đổi qua lại được.
 
 **Cách làm:**
 - Dịch vụ phiên âm trả thêm `spoken_at_ms = base_ts + start_ms` (giờ thật).

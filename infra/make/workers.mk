@@ -1,6 +1,6 @@
 # Extra machines that take over work. See docs/workers.md.
-WORKER_API_ENV := config/env/worker-api.env
-WORKER_TRANSCRIPTION_ENV := config/env/worker-transcription.env
+WORKER_API_ENV := infra/config/env/worker-api.env
+WORKER_TRANSCRIPTION_ENV := infra/config/env/worker-transcription.env
 WORKER_API = $(DOCKER_COMPOSE) --env-file $(WORKER_API_ENV) -f compose.yaml -f infra/compose/worker-api.yaml
 WORKER_TRANSCRIPTION = $(DOCKER_COMPOSE) --env-file $(WORKER_TRANSCRIPTION_ENV) -f infra/compose/worker-transcription.yaml $(if $(GPU),-f infra/compose/worker-transcription.gpu.yaml)
 

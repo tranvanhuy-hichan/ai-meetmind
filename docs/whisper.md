@@ -36,7 +36,7 @@ Không chạy `make whisper-local` cùng `make whisper-start`/`make up`, vì cù
 make install
 ```
 
-Cấu hình bot trong `config/api/runtime.yaml` hoặc `config/api/local.yaml`:
+Cấu hình bot trong `infra/config/api/runtime.yaml` hoặc `infra/config/api/local.yaml`:
 
 ```yaml
 bot:
@@ -50,7 +50,7 @@ bot:
   # whisper_language: vi  # bỏ trống: chọn trong WHISPER_LANGUAGES; vi: cố định tiếng Việt
 ```
 
-Giữ các phần `llm`, `storage`, `translator` hiện có. `whisper_ws_base_url` là địa chỉ nhìn từ **container Attendee**. `whisper_health_url` là địa chỉ nhìn từ backend. Token chung được `make whisper-setup` tạo và đồng bộ vào `.env`, `config/env/api.env`; từng socket audio dùng token riêng cho phiên, không đưa token chung vào URL.
+Giữ các phần `llm`, `storage`, `translator` hiện có. `whisper_ws_base_url` là địa chỉ nhìn từ **container Attendee**. `whisper_health_url` là địa chỉ nhìn từ backend. Token chung được `make whisper-setup` tạo và đồng bộ vào `.env`, `infra/config/env/api.env`; từng socket audio dùng token riêng cho phiên, không đưa token chung vào URL.
 
 Attendee được patch để gửi tên người nói, nhận WebSocket nội bộ `ws://` chỉ với localhost/127.0.0.1/host.docker.internal DNS nội bộ transcription hoặc IP trong mạng riêng ([worker phiên âm](workers.md)), giữ audio đầu khi đang kết nối và không chạy đồng thời phiên âm HTTP theo đoạn khi đã bật raw streaming. Các địa chỉ khác vẫn cần `wss://`.
 
@@ -66,7 +66,7 @@ Attendee được patch để gửi tên người nói, nhận WebSocket nội b
 | `WHISPER_PARTIAL_INTERVAL` | `0.35` | Thời gian tối thiểu giữa các lần giải mã tạm |
 | `WHISPER_SILENCE_SECONDS` | `0.6` | Khoảng im lặng để chốt câu |
 
-Chạy trực tiếp: đặt các biến trong `config/env/transcription.env`, rồi khởi động lại Whisper. Docker: đặt trong `.env`, tạo lại service Whisper; compose hiện dùng CPU/int8. Model lưu trong cache Hugging Face khi chạy trực tiếp, volume model do `compose.yaml` khai báo khi chạy Docker. Có thể dùng đường dẫn model CTranslate2 đã có; file `.pt` của `openai-whisper` không dùng trực tiếp được.
+Chạy trực tiếp: đặt các biến trong `infra/config/env/transcription.env`, rồi khởi động lại Whisper. Docker: đặt trong `.env`, tạo lại service Whisper; compose hiện dùng CPU/int8. Model lưu trong cache Hugging Face khi chạy trực tiếp, volume model do `compose.yaml` khai báo khi chạy Docker. Có thể dùng đường dẫn model CTranslate2 đã có; file `.pt` của `openai-whisper` không dùng trực tiếp được.
 
 CPU được giữ làm mặc định để dành GPU 4 GB cho Ollama. Model chạy tuần tự; nhiều người nói đồng thời hoặc nhiều cuộc họp sẽ tăng độ trễ. Số phiên, người nói, audio mỗi câu, hàng đợi câu cuối và lịch sử sự kiện đều có giới hạn; nếu quá tải sẽ báo lỗi thay vì âm thầm bỏ câu cuối.
 

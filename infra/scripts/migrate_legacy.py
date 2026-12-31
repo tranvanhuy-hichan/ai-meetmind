@@ -1,13 +1,13 @@
 from pathlib import Path
 import argparse
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MOVES = [
-    ('backend/.env', 'config/env/api.env'),
-    ('backend/config/config.yaml', 'config/api/runtime.yaml'),
-    ('backend/config/config.local.yaml', 'config/api/local.yaml'),
+    ('backend/.env', 'infra/config/env/api.env'),
+    ('backend/config/config.yaml', 'infra/config/api/runtime.yaml'),
+    ('backend/config/config.local.yaml', 'infra/config/api/local.yaml'),
     ('backend/data', '.local/api'),
-    ('attendee-src', 'third_party/attendee'),
+    ('attendee-src', 'infra/attendee/upstream'),
 ]
 
 
@@ -58,12 +58,12 @@ def _move(planned: list[tuple[Path, Path]]) -> None:
 
 
 def _update_old_paths() -> None:
-    env = ROOT / 'config/env/api.env'
+    env = ROOT / 'infra/config/env/api.env'
     if not env.exists():
         return
     text = env.read_text()
-    text = text.replace('config/config.local.yaml', 'config/api/local.yaml')
-    text = text.replace('config/config.yaml', 'config/api/local.yaml')
+    text = text.replace('config/config.local.yaml', 'infra/config/api/local.yaml')
+    text = text.replace('config/config.yaml', 'infra/config/api/local.yaml')
     text = text.replace('sqlite+aiosqlite:///./data/', 'sqlite+aiosqlite:///./.local/api/')
     env.write_text(text)
 

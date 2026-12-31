@@ -109,7 +109,7 @@ def _patch_bot_controller(source: str) -> str:
 
 
 def main() -> None:
-    root = Path("third_party/attendee")
+    root = Path("infra/attendee/upstream")
     if len(sys.argv) > 1:
         root = Path(sys.argv[1])
 
