@@ -14,7 +14,7 @@
 | `frontend` | `apps/web` |
 | `backend/tests` | `tests/api`, `tests/integration`, fixtures ở `tests/conftest.py` |
 | `backend/config` | `infra/config/api` |
-| `backend/.env` | `infra/config/env/api.env` |
+| `backend/.env` | `infra/config/env/api/api.env` |
 | `backend/data` | `.local/api` |
 | `deploy` | `infra/scripts` (vận hành), `infra` (cấu hình container) |
 | `attendee-src` | `infra/attendee/upstream` |

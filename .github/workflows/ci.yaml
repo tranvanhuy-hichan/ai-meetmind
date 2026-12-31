@@ -34,8 +34,8 @@ jobs:
           MINIO_SECRET_KEY: ci-minio-secret
           DATABASE_URL: postgresql+asyncpg://ci:ci@localhost/ci
         run: |
-          docker compose --env-file .env -f compose.yaml --profile ai config -q
-          docker compose --env-file .env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
+          docker compose --env-file infra/config/env/main/main.env -f compose.yaml --profile ai config -q
+          docker compose --env-file infra/config/env/main/main.env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
       - uses: docker/build-push-action@v6
         with:
           context: .

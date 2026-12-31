@@ -12,7 +12,7 @@ BUCKET = 'attendee'
 
 
 def main() -> None:
-    values = {**dotenv_values(ROOT / '.env'), **os.environ}
+    values = {**dotenv_values(ROOT / 'infra/config/env/main/main.env'), **os.environ}
     env = Path(sys.argv[1]) / '.env'
     if not env.exists():
         _write_env(env, values)

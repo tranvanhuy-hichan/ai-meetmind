@@ -88,7 +88,7 @@ def main():
     parser.add_argument('--mode', choices=['host', 'bridge'], default='host')
     mode = parser.parse_args().mode
 
-    values = {**dotenv_values(ROOT / '.env'), **os.environ}
+    values = {**dotenv_values(ROOT / 'infra/config/env/main/main.env'), **os.environ}
     _ensure_docker(values)
     _ensure_database(values, mode)
     _ensure_storage(values, mode)

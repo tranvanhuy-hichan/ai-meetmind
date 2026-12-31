@@ -50,7 +50,7 @@ services:
     entrypoint: [sh, -c]
     command:
       - |
-        if [ -z "$$SERVER_IP" ] || [ -z "$$WORKER_NETWORK" ]; then echo "Set SERVER_IP and WORKER_NETWORK in .env"; exit 1; fi
+        if [ -z "$$SERVER_IP" ] || [ -z "$$WORKER_NETWORK" ]; then echo "Set SERVER_IP and WORKER_NETWORK in infra/config/env/main/main.env"; exit 1; fi
         sed "s|SERVER_IP|$$SERVER_IP|; s|WORKER_NETWORK|$$WORKER_NETWORK|; s|REDIS_PORT|$$REDIS_PORT|g" /etc/nginx/worker-access.conf > /tmp/access.conf
         exec nginx -c /tmp/access.conf -g "daemon off;"
   redis:

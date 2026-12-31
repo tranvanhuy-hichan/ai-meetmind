@@ -189,6 +189,19 @@ def build_llm(
     raise ValueError(f"unknown llm adapter: {kind}")
 
 
+def chat_settings(cfg: dict[str, Any]) -> dict[str, Any]:
+    # For minutes, questions and translation. Embeddings keep the local settings.
+    provider = cfg.get("provider", "local")
+    if provider == "local":
+        return cfg
+    if provider == "gemini":
+        gemini = cfg.get("gemini", {})
+        if not gemini.get("api_key"):
+            raise ValueError("LLM_PROVIDER=gemini needs GEMINI_API_KEY")
+        return {**cfg, **gemini}
+    raise ValueError(f"unknown llm provider: {provider}")
+
+
 def build_embedder(cfg: dict[str, Any]) -> Embedder:
     if cfg.get("adapter", "demo") == "demo":
         return DemoEmbedder()

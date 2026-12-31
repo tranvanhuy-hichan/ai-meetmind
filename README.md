@@ -74,7 +74,7 @@ Trong phòng LiveKit, chủ trì bấm **Ghi âm** khi đang họp: tiếng các
 
 ## Chạy hằng ngày
 
-Sau khi đã cấu hình `.env`, từ thư mục gốc chỉ cần:
+Sau khi đã cấu hình `infra/config/env/main/main.env`, từ thư mục gốc chỉ cần:
 
 ```bash
 make
@@ -88,7 +88,7 @@ Cần Python 3.12, uv, Node.js 24, Docker Engine và Docker Compose hỗ trợ `
 
 ```bash
 make setup                  # tạo file còn thiếu, không ghi đè cấu hình có sẵn
-# Điền .env: DATABASE_URL, MINIO_ACCESS_KEY, MINIO_SECRET_KEY.
+# Điền infra/config/env/main/main.env: DATABASE_URL, MINIO_ACCESS_KEY, MINIO_SECRET_KEY.
 make install                # cài từ uv.lock và package-lock.json
 make up                     # chế độ host cho máy Linux đang dùng dịch vụ cài sẵn
 ```

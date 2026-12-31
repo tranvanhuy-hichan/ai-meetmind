@@ -3,7 +3,7 @@ import argparse
 
 ROOT = Path(__file__).resolve().parents[2]
 MOVES = [
-    ('backend/.env', 'infra/config/env/api.env'),
+    ('backend/.env', 'infra/config/env/api/api.env'),
     ('backend/config/config.yaml', 'infra/config/api/runtime.yaml'),
     ('backend/config/config.local.yaml', 'infra/config/api/local.yaml'),
     ('backend/data', '.local/api'),
@@ -58,7 +58,7 @@ def _move(planned: list[tuple[Path, Path]]) -> None:
 
 
 def _update_old_paths() -> None:
-    env = ROOT / 'infra/config/env/api.env'
+    env = ROOT / 'infra/config/env/api/api.env'
     if not env.exists():
         return
     text = env.read_text()

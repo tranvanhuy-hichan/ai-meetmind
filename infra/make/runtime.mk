@@ -83,3 +83,15 @@ host-services: setup ## Bật Docker, PostgreSQL và MinIO đã cài nếu đang
 
 ready: ## Kiểm tra toàn bộ dịch vụ sau khi khởi động
 	@python3 infra/scripts/runtime.py ready -- $(COMPOSE) --profile ai --profile tunnel
+
+.PHONY: use-gemini use-local
+use-gemini: ## Biên bản, hỏi đáp, dịch bằng Gemini (cần GEMINI_API_KEY trong infra/config/env/main/main.env)
+	@grep -qE '^GEMINI_API_KEY=.+' $(ENV_FILE) || { echo "Điền GEMINI_API_KEY trong infra/config/env/main/main.env trước"; exit 1; }
+	@python3 infra/scripts/set_env.py $(ENV_FILE) LLM_PROVIDER gemini
+	$(COMPOSE) up -d --no-build --wait api-1
+	@echo "Đang dùng Gemini. Phiên âm vẫn chạy trên máy này."
+
+use-local: ## Biên bản, hỏi đáp, dịch bằng Ollama trên máy này
+	@python3 infra/scripts/set_env.py $(ENV_FILE) LLM_PROVIDER local
+	$(COMPOSE) up -d --no-build --wait api-1
+	@echo "Đang dùng model local."

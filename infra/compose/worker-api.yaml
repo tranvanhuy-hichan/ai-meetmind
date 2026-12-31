@@ -1,5 +1,5 @@
 # API worker on another machine. Combine with compose.yaml:
-#   docker compose --env-file infra/config/env/worker-api.env -f compose.yaml -f infra/compose/worker-api.yaml up -d api-1
+#   docker compose --env-file infra/config/env/worker-api/worker-api.env -f compose.yaml -f infra/compose/worker-api.yaml up -d api-1
 name: meetmind-worker-api
 
 services:

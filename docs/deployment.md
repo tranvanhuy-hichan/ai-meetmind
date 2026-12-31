@@ -29,7 +29,7 @@ Máy hiện tại dùng các dịch vụ host đã cài sẵn nên Make mặc đ
 ```bash
 make up
 # Tương đương:
-docker compose --env-file .env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
+docker compose --env-file infra/config/env/main/main.env -f compose.yaml -f infra/compose/host.yaml --profile ai config -q
 ```
 
 Overlay host chỉ đưa gateway, API (và tunnel nếu bật) lên host network: gateway ở cổng 8000, `api-1` ở `127.0.0.1:8001`, Redis ở `127.0.0.1:6380`. Web và transcription vẫn chạy bridge. Transcription publish cổng 8178 trên host để worker ở project Attendee truy cập bằng `host.docker.internal`; token bắt buộc cho phiên âm và từng audio socket.
@@ -39,7 +39,7 @@ Overlay host chỉ đưa gateway, API (và tunnel nếu bật) lên host network
 - `infra/config/api/docker.yaml`: template container, không chứa secret.
 - `infra/config/api/runtime.yaml`: bản override local được tạo khi setup và mount `/config/api.yaml:ro`.
 - `infra/config/api/local.yaml`: chạy API trực tiếp; `infra/config/api/example.yaml`: các adapter tùy chọn.
-- `.env`: giá trị Compose/chung. `infra/config/env/*.env`: override cho process chạy trực tiếp, không đi vào image.
+- `infra/config/env/main/main.env`: giá trị Compose/chung. `infra/config/env/*/*.env`: override cho process chạy trực tiếp, không đi vào image.
 - Profile `ai`: dịch vụ transcription. Profile `tunnel`: cloudflared. `make up` tự bật tunnel khi đã có `CLOUDFLARE_TUNNEL_TOKEN`; có thể dùng riêng `make tunnel-start`, `make tunnel-stop`, `make tunnel-logs`. `make start` chỉ chạy API/web; `make whisper-start` bật AI.
 - `PUBLIC_API_BASE`: địa chỉ **trình duyệt** gọi API, gắn lúc build web. `MEETMIND_APP_URL`, `PUBLIC_API_URL` và CORS phải khớp hostname thực tế.
 

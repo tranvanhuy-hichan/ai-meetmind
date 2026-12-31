@@ -205,7 +205,8 @@ def test_config_variables_use_the_environment_or_the_fallback(monkeypatch, tmp_p
 def test_config_variables_also_come_from_the_dotenv_file(monkeypatch, tmp_path):
     from meetmind.app.settings import load_config
 
-    (tmp_path / ".env").write_text("FROM_DOTENV=minio.local:9000\nBOTH=from-file\n", encoding="utf-8")
+    (tmp_path / "infra/config/env/main").mkdir(parents=True)
+    (tmp_path / "infra/config/env/main/main.env").write_text("FROM_DOTENV=minio.local:9000\nBOTH=from-file\n", encoding="utf-8")
     (tmp_path / "c.yaml").write_text("storage:\n  endpoint: ${FROM_DOTENV}\n  both: ${BOTH}\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("FROM_DOTENV", raising=False)

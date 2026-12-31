@@ -6,7 +6,7 @@ Dùng Python 3.12 (đã khai báo trong `.python-version`), uv, Node.js 24 và D
 
 ```bash
 make setup
-# Điền .env: DATABASE_URL, MINIO_ACCESS_KEY, MINIO_SECRET_KEY
+# Điền infra/config/env/main/main.env: DATABASE_URL, MINIO_ACCESS_KEY, MINIO_SECRET_KEY
 make install
 make check
 ```
@@ -33,7 +33,7 @@ make api-local
 make web-local
 ```
 
-`make attendee` chuẩn bị bot (Docker). `infra/config/api/local.yaml` là cấu hình adapter local, root `.env` chứa khóa dùng chung; `infra/config/env/api.env` và `infra/config/env/transcription.env` là local override không commit. Nếu muốn dùng template override: sao chép file `*.env.example` tương ứng thành `*.env`.
+`make attendee` chuẩn bị bot (Docker). `infra/config/api/local.yaml` là cấu hình adapter local, root `infra/config/env/main/main.env` chứa khóa dùng chung; `infra/config/env/api/api.env` và `infra/config/env/transcription/transcription.env` là local override không commit. Nếu muốn dùng template override: sao chép file `*.env.example` tương ứng thành `*.env`.
 
 Dữ liệu local nằm trong `.local/api`. Prompt đóng gói cùng API. Không chạy lệnh `cd backend`, không dùng các import `app.*`, `core.*` hoặc `adapters.*` cũ.
 

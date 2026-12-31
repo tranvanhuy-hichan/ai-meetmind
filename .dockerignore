@@ -3,7 +3,7 @@
 .env.*
 **/.env
 **/.env.*
-infra/config/env/*.env
+infra/config/env/**/*.env
 infra/config/api/runtime.yaml
 .local
 .venv

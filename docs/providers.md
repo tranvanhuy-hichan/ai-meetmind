@@ -35,7 +35,7 @@ Thiếu origin thì `The given origin is not allowed`; thiếu redirect URI thì
 
 ### 3.5 Khai báo trong MeetMind
 
-Trong `.env` (và `infra/config/env/api.env` khi chạy trực tiếp):
+Trong `infra/config/env/main/main.env` (và `infra/config/env/api/api.env` khi chạy trực tiếp):
 
 ```env
 GOOGLE_CLIENT_ID=<client id>
@@ -77,7 +77,7 @@ Cũng ở **Basic information → OAuth information**:
 - **OAuth allow lists**: **Add allow list**, điền đúng URL trên.
 - Bấm **Continue** ở cuối trang để lưu.
 
-Điểm dễ sai (đã gặp): Zoom **không nhận `http://localhost`** (ô nhập từ chối) và với `http://127.0.0.1` thì khi xin quyền Zoom báo `Invalid redirect URL`. Chỉ địa chỉ `https://` (qua Cloudflare Tunnel, mục 5) chạy ổn. Địa chỉ phải khớp từng ký tự với `ZOOM_REDIRECT_URI` trong `.env`, không có dấu `/` thừa ở cuối.
+Điểm dễ sai (đã gặp): Zoom **không nhận `http://localhost`** (ô nhập từ chối) và với `http://127.0.0.1` thì khi xin quyền Zoom báo `Invalid redirect URL`. Chỉ địa chỉ `https://` (qua Cloudflare Tunnel, mục 5) chạy ổn. Địa chỉ phải khớp từng ký tự với `ZOOM_REDIRECT_URI` trong `infra/config/env/main/main.env`, không có dấu `/` thừa ở cuối.
 
 ### 4.5 Bật Meeting SDK và thêm scope
 
@@ -87,7 +87,7 @@ Cũng ở **Basic information → OAuth information**:
 
 ### 4.6 Khai trong MeetMind
 
-Trong `.env`:
+Trong `infra/config/env/main/main.env`:
 
 ```env
 ZOOM_CLIENT_ID=<Client ID>
@@ -105,7 +105,7 @@ Bot Attendee cần chính cặp khóa này để vào họp Zoom. Cách nhanh nh
 make attendee-zoom
 ```
 
-Lệnh đọc `ZOOM_CLIENT_ID` và `ZOOM_CLIENT_SECRET` trong `.env` và nạp vào project của MeetMind trong Attendee (không in secret ra màn hình). **Chạy lại sau mỗi lần đổi secret.** Cách khác là nhập tay trong giao diện Attendee (http://localhost:8010, mục Settings → Credentials).
+Lệnh đọc `ZOOM_CLIENT_ID` và `ZOOM_CLIENT_SECRET` trong `infra/config/env/main/main.env` và nạp vào project của MeetMind trong Attendee (không in secret ra màn hình). **Chạy lại sau mỗi lần đổi secret.** Cách khác là nhập tay trong giao diện Attendee (http://localhost:8010, mục Settings → Credentials).
 
 Transcript Meet/Zoom hiện lấy từ audio theo từng người qua **Whisper cục bộ**, không cần bật caption hay nhập Deepgram key. Chạy `make up` để dựng cả Whisper, hoặc `make whisper-local` nếu chạy trực tiếp trên máy. Xem [whisper.md](whisper.md) để cấu hình và nối Attendee.
 
@@ -118,7 +118,7 @@ Vào https://zoom.us/profile/setting, mục **In Meeting (Basic)**:
 
 ### 4.9 LiveKit (họp ngay trong MeetMind)
 
-Tạo dự án ở cloud.livekit.io, vào **Settings → Keys**, tạo khóa rồi điền vào `.env`:
+Tạo dự án ở cloud.livekit.io, vào **Settings → Keys**, tạo khóa rồi điền vào `infra/config/env/main/main.env`:
 
 ```bash
 LIVEKIT_URL=wss://<du-an>.livekit.cloud
@@ -136,12 +136,12 @@ Cần khi dùng Zoom (callback phải `https://`). Tunnel nối một hostname c
 
 1. https://one.dash.cloudflare.com → **Networks → Tunnels → Create a tunnel** → loại **Cloudflared** → đặt tên (ví dụ `meetmind`).
 2. Chọn **Docker**. Ô lệnh có đoạn `--token eyJ...`: chuỗi dài bắt đầu bằng `eyJ` là **token**. Đây **không phải Tunnel ID** (dạng UUID có gạch ngang). Token cho phép chạy tunnel dưới tài khoản của bạn, giữ bí mật.
-3. Điền token vào `.env`: `CLOUDFLARE_TUNNEL_TOKEN=eyJ...`, rồi chạy:
+3. Điền token vào `infra/config/env/main/main.env`: `CLOUDFLARE_TUNNEL_TOKEN=eyJ...`, rồi chạy:
    ```bash
    docker compose -f compose.yaml -f infra/compose/host.yaml --profile tunnel up -d cloudflared
    ```
    Chạy bằng compose (mạng host) chứ không `docker run` thường: container ở mạng Docker thường sẽ không thấy `localhost:8000` của máy. Cloudflare báo tunnel **Healthy** là nối được. Nút Continue của Cloudflare chỉ sáng sau khi tunnel đã nối.
-4. Khi nghi lộ token: trang tunnel → **Rotate token**, rồi cập nhật `.env` và chạy lại `docker compose -f compose.yaml -f infra/compose/host.yaml --profile tunnel up -d --force-recreate cloudflared`.
+4. Khi nghi lộ token: trang tunnel → **Rotate token**, rồi cập nhật `infra/config/env/main/main.env` và chạy lại `docker compose -f compose.yaml -f infra/compose/host.yaml --profile tunnel up -d --force-recreate cloudflared`.
 
 ### 5.2 Tạo route (Routes → Add route → Published application)
 
@@ -153,7 +153,7 @@ Hai phương án:
 |---|---|---|
 | `apimeetmind.tenmiencuaban.com` | `api/zoom/callback` | `http://localhost:8000` |
 
-Path này là lớp bảo vệ: các đường dẫn khác của API (`/api/health`, đăng nhập...) bị chặn (404) qua tunnel. Trong `.env` chỉ cần `ZOOM_REDIRECT_URI`; `PUBLIC_API_URL` giữ `http://localhost:8000`. Sau khi Zoom xong, trình duyệt quay về `localhost:3000`.
+Path này là lớp bảo vệ: các đường dẫn khác của API (`/api/health`, đăng nhập...) bị chặn (404) qua tunnel. Trong `infra/config/env/main/main.env` chỉ cần `ZOOM_REDIRECT_URI`; `PUBLIC_API_URL` giữ `http://localhost:8000`. Sau khi Zoom xong, trình duyệt quay về `localhost:3000`.
 
 **B. Mở cả giao diện và API (dùng MeetMind hoàn toàn qua tên miền)**
 
@@ -162,7 +162,7 @@ Path này là lớp bảo vệ: các đường dẫn khác của API (`/api/heal
 | `meetmind.tenmiencuaban.com` | (để trống) | `http://localhost:3000` |
 | `apimeetmind.tenmiencuaban.com` | (để trống) | `http://localhost:8000` |
 
-Đặt trong `.env` rồi **dựng lại cả frontend** (địa chỉ API gắn cứng lúc build):
+Đặt trong `infra/config/env/main/main.env` rồi **dựng lại cả frontend** (địa chỉ API gắn cứng lúc build):
 
 ```env
 PUBLIC_API_URL=https://apimeetmind.tenmiencuaban.com
@@ -183,29 +183,29 @@ Với phương án B, cập nhật Google (mục 3.3) sang hai hostname này, v�
 
 | Khóa | Lấy ở | Điền vào | Bí mật? |
 |---|---|---|---|
-| Google Client ID | Google Cloud → Credentials | `GOOGLE_CLIENT_ID` (`.env`) | Không |
-| Google Client secret | Google Cloud → Credentials (thêm secret mới nếu mất) | `GOOGLE_CLIENT_SECRET` (`.env`) | **Có** |
-| Zoom Client ID | Zoom Marketplace → app → Basic information | `ZOOM_CLIENT_ID` (`.env`) | Không |
-| Zoom Client secret | Cùng trang (Show hoặc Regenerate) | `ZOOM_CLIENT_SECRET` (`.env`) **và** Attendee (`make attendee-zoom`) | **Có** |
-| Zoom redirect URL | Tự đặt theo hostname Cloudflare | `ZOOM_REDIRECT_URI` (`.env`) **và** app Zoom (OAuth redirect URL + allow list) | Không |
-| Cloudflare tunnel token | Cloudflare → Tunnels → lệnh Docker (`--token`) | `CLOUDFLARE_TUNNEL_TOKEN` (`.env`) | **Có** |
-| Attendee API key | `make up` tự tạo | `ATTENDEE_API_KEY` (`.env`, tự ghi) | **Có** |
-| MinIO, PostgreSQL | Của máy bạn | `MINIO_*`, `DATABASE_URL` (`.env`) | **Có** |
+| Google Client ID | Google Cloud → Credentials | `GOOGLE_CLIENT_ID` (`infra/config/env/main/main.env`) | Không |
+| Google Client secret | Google Cloud → Credentials (thêm secret mới nếu mất) | `GOOGLE_CLIENT_SECRET` (`infra/config/env/main/main.env`) | **Có** |
+| Zoom Client ID | Zoom Marketplace → app → Basic information | `ZOOM_CLIENT_ID` (`infra/config/env/main/main.env`) | Không |
+| Zoom Client secret | Cùng trang (Show hoặc Regenerate) | `ZOOM_CLIENT_SECRET` (`infra/config/env/main/main.env`) **và** Attendee (`make attendee-zoom`) | **Có** |
+| Zoom redirect URL | Tự đặt theo hostname Cloudflare | `ZOOM_REDIRECT_URI` (`infra/config/env/main/main.env`) **và** app Zoom (OAuth redirect URL + allow list) | Không |
+| Cloudflare tunnel token | Cloudflare → Tunnels → lệnh Docker (`--token`) | `CLOUDFLARE_TUNNEL_TOKEN` (`infra/config/env/main/main.env`) | **Có** |
+| Attendee API key | `make up` tự tạo | `ATTENDEE_API_KEY` (`infra/config/env/main/main.env`, tự ghi) | **Có** |
+| MinIO, PostgreSQL | Của máy bạn | `MINIO_*`, `DATABASE_URL` (`infra/config/env/main/main.env`) | **Có** |
 
-Tất cả các khóa bí mật chỉ nằm trong `.env` (đã nằm trong `.gitignore`). Khi đổi Zoom secret: sửa `.env`, `make start`, rồi `make attendee-zoom`.
+Tất cả các khóa bí mật chỉ nằm trong `infra/config/env/main/main.env` (đã nằm trong `.gitignore`). Khi đổi Zoom secret: sửa `infra/config/env/main/main.env`, `make start`, rồi `make attendee-zoom`.
 
 ## 7. Chạy với bot thật (Attendee)
 
 ```bash
-make setup                 # lần đầu, rồi điền .env: khóa MinIO, DATABASE_URL
+make setup                 # lần đầu, rồi điền infra/config/env/main/main.env: khóa MinIO, DATABASE_URL
 make db-help               # in lệnh tạo người dùng và CSDL PostgreSQL
 make up                    # dựng tất cả
 make attendee-zoom         # nếu dùng Zoom (mục 4.7)
 ```
 
-`make up` lần lượt: bảo đảm Ollama và mô hình, tải Attendee đúng phiên bản đã ghim vào `./infra/attendee/upstream`, tạo cấu hình, build (khoảng 5 phút lần đầu), chạy ở cổng 8010, **tự tạo API key** và ghi vào `.env`, rồi dựng backend và giao diện.
+`make up` lần lượt: bảo đảm Ollama và mô hình, tải Attendee đúng phiên bản đã ghim vào `./infra/attendee/upstream`, tạo cấu hình, build (khoảng 5 phút lần đầu), chạy ở cổng 8010, **tự tạo API key** và ghi vào `infra/config/env/main/main.env`, rồi dựng backend và giao diện.
 
-Lệnh hay dùng: `make status`, `make logs`, `make restart` (sau khi sửa `.env` hay config), `make attendee-rekey` (khi báo 401), `make attendee-logs`, `make down`, `make use-demo` / `make use-attendee` để đổi bot.
+Lệnh hay dùng: `make status`, `make logs`, `make restart` (sau khi sửa `infra/config/env/main/main.env` hay config), `make attendee-rekey` (khi báo 401), `make attendee-logs`, `make down`, `make use-demo` / `make use-attendee` để đổi bot.
 
 ### Dùng thử Zoom
 
@@ -231,7 +231,7 @@ Whisper tự nhận diện ngôn ngữ theo từng đoạn audio, hoặc cố đ
 - Ứng dụng Google ở chế độ **Testing** chỉ cho các email trong **Test users** đăng nhập. Đó là lớp chặn mặc định; kiểm tra danh sách chỉ có người bạn muốn. Có thể giới hạn thêm bằng `GOOGLE_ALLOWED_DOMAINS`.
 - Nên thêm **Cloudflare Access** (Zero Trust → Access → Applications) trước hostname giao diện, chỉ cho email của bạn.
 - Phương án A ở mục 5.2 là phương án an toàn nhất: chỉ đúng một đường dẫn của API ra internet.
-- Token Cloudflare, Zoom secret, Google secret: nếu lộ, đổi ngay (Rotate token, Regenerate, thêm secret mới) và cập nhật `.env`.
+- Token Cloudflare, Zoom secret, Google secret: nếu lộ, đổi ngay (Rotate token, Regenerate, thêm secret mới) và cập nhật `infra/config/env/main/main.env`.
 - Token đăng nhập MeetMind lưu trong `localStorage` của trình duyệt.
 
 ## 9. Cơ sở dữ liệu và MinIO
@@ -246,7 +246,7 @@ MinIO: `storage.adapter: minio` cùng endpoint, khóa và bucket trong `infra/co
 |---|---|---|
 | Zoom: `Chuyển hướng không hợp lệ (4.700)` / `Invalid redirect URL` | URL không khớp từng ký tự, hoặc chưa lưu, hoặc dùng `http://` | Mục 4.4: dùng `https://` qua Cloudflare, khớp `ZOOM_REDIRECT_URI`, bấm Continue để lưu |
 | Ô redirect của Zoom không cho gõ `localhost` | Zoom từ chối `localhost` | Dùng hostname Cloudflare (mục 5) |
-| Cloudflare: `no tunnel` / `502` | `cloudflared` không chạy, hoặc dùng tunnel tạm đã hết hạn | `docker compose -f compose.yaml -f infra/compose/host.yaml --profile tunnel logs cloudflared`; kiểm tra token trong `.env` |
+| Cloudflare: `no tunnel` / `502` | `cloudflared` không chạy, hoặc dùng tunnel tạm đã hết hạn | `docker compose -f compose.yaml -f infra/compose/host.yaml --profile tunnel logs cloudflared`; kiểm tra token trong `infra/config/env/main/main.env` |
 | `cloudflared` thoát liên tục, log "requires the ID or name of the tunnel" | `CLOUDFLARE_TUNNEL_TOKEN` trống | Điền token (chuỗi `eyJ...`), `docker compose -f compose.yaml -f infra/compose/host.yaml --profile tunnel up -d --force-recreate cloudflared` |
 | "Zoom không trả về mã xác nhận" | Vào callback không qua nút tạo phòng của MeetMind | Bắt đầu lại từ nút tạo phòng; không dùng Local test của Zoom |
 | "Zoom không cho tạo cuộc họp" | Thiếu scope `meeting:write:meeting` | Mục 4.5 |
@@ -261,7 +261,7 @@ MinIO: `storage.adapter: minio` cùng endpoint, khóa và bucket trong `infra/co
 | `401` khi gọi bot | API key Attendee mất | `make attendee-rekey`, rồi `make attendee-zoom` |
 | Bot vào Meet rồi ra, "You can't join this video call" | Google chặn khách ẩn danh | `make attendee-logs`; tạo phòng bằng nút **Tạo phòng Meet** (chế độ `OPEN`); kiểm tra phòng không chỉ cho người trong tổ chức |
 | Word/PowerPoint không mở | Thiếu LibreOffice | Cài `soffice` |
-| Giao diện cũ sau khi sửa code hoặc `.env` | Docker dùng bản đã build; địa chỉ API gắn cứng lúc build | `make start` |
+| Giao diện cũ sau khi sửa code hoặc `infra/config/env/main/main.env` | Docker dùng bản đã build; địa chỉ API gắn cứng lúc build | `make start` |
 
 ## 11. Việc còn lại
 
