@@ -4,7 +4,7 @@ Phòng họp và trợ lý họp AI. Họp ngay trên trình duyệt (LiveKit), 
 
 > **Mã nguồn công khai để tham khảo, không được dùng cho mục đích thương mại.** Xem [Giấy phép](#giấy-phép).
 
-![Phòng họp đang mở tài liệu chung, phụ đề tiếng Anh ở bên phải](docs/images/01-tai-lieu-phu-de.webp)
+![MeetMind trên máy tính và điện thoại](docs/images/00-thumbnail.webp)
 
 ## Tính năng
 
@@ -29,6 +29,10 @@ Giao diện dùng được trên máy tính và điện thoại.
 ## Hình ảnh
 
 Chụp với dữ liệu mẫu.
+
+Phòng họp đang mở tài liệu chung, phụ đề tiếng Anh ở bên phải:
+
+![Phòng họp đang mở tài liệu chung, phụ đề tiếng Anh ở bên phải](docs/images/01-tai-lieu-phu-de.webp)
 
 | Phòng họp và hội thoại | Chat và bỏ phiếu |
 |---|---|
